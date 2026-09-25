@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../utils/config_reserva.dart';
 import '../models/espacio.dart';
 import '../models/reserva.dart';
 import '../services/espacio_service.dart';
@@ -154,7 +155,7 @@ class _ReservarScreenState extends State<ReservarScreen> {
       // Hora del servidor: el vencimiento no depende del reloj del celular.
       final ahora = RelojServidor.ahora();
       final numeroReserva = 'RES-${ahora.millisecondsSinceEpoch}';
-      final fechaExpiracion = ahora.toUtc().add(const Duration(minutes: 10));
+      final fechaExpiracion = ahora.toUtc().add(ConfigReserva.duracion);
 
       final reserva = Reserva(
         numeroReserva: numeroReserva,

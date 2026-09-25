@@ -22,13 +22,16 @@ Flutter (exclusivo Android por ahora), Firebase (Auth, Realtime Database) en pla
 
 ## Decisiones de diseño ya tomadas (no reabrir sin avisar)
 
-- **Roles:** `estudiante`, `admin`, `super_admin`. Nunca se autoasignan por dominio de correo — un `super_admin` promueve usuarios desde la app. El primer `super_admin` se crea manualmente en Firebase.
+- **Roles:** `estudiante`, `admin`, `super_admin`. Nunca se autoasignan por dominio de correo. El primer `super_admin` se crea manualmente en Firebase.
+- **Quién crea cuentas (25/09/2026):** solo los usuarios normales se registran solos. El `super_admin`, desde su panel, **crea cuentas** de `admin` y de `super_admin` (nombre, correo, contraseña temporal; sin cerrar su propia sesión) y **cambia el rol** de usuarios existentes.
+- **Correos institucionales (25/09/2026):** `@uts.edu.co` = estudiantes, `@correo.uts.edu.co` = docentes. Ambos son usuarios normales con los mismos permisos (rol `estudiante` en la BD); el dominio solo se usa para mostrar "Estudiante"/"Docente" (`lib/utils/correo_institucional.dart`). `@admin.uts.edu.co` ya no se acepta.
 - **Selección de espacio:** 100% manual por el usuario (evita que muchos converjan sobre "el espacio óptimo"). La geolocalización no filtra, oculta ni ordena espacios.
-- **"Asignación dinámica" del F-DC 124 = opción (c), decidida por el usuario (24/09/2026):** la **duración de la reserva** (plazo para validar el ingreso con el QR) depende del tiempo estimado de llegada, en vez de 10 min fijos para todos. Esto **reemplaza** la regla anterior "el único control de tiempo es el QR de 10 min" y hace que la geolocalización ya no sea solo informativa. Parámetros propuestos (confirmar): plazo = máx(10 min, llegada estimada + 5 min), con tope de 30 min; sin permiso de ubicación o sin GPS → 10 min. Se calcula una vez al reservar. **Requiere las coordenadas de la entrada al parqueadero** (pendiente del usuario).
+- **Duración de la reserva (25/09/2026, reemplaza la opción (c), que se descartó):** igual para todos, **10 min** por ahora, en una sola constante fácil de cambiar (`lib/utils/config_reserva.dart` → `ConfigReserva.duracion`; máximo 30 min por las reglas). El usuario prefirió que la app funcione así y ajustar el F-DC 124 si hace falta.
+- **Requisito de llegada para reservar (25/09/2026):** al entrar a Reservar, la app obtiene la ubicación del usuario y calcula el tiempo estimado de llegada a la entrada del parqueadero **considerando el tráfico**. Si ese tiempo es **menor o igual** a la duración de la reserva, puede elegir espacio y reservar; si es **mayor**, no puede reservar (ni seleccionar espacio). Coordenadas de la entrada: **7.105830, -73.123216**. Se guardan `distanciaEstimada` y `tiempoEstimadoLlegada` en la reserva.
 - **Estados de espacio:** `0 disponible | 1 ocupado | 2 reservado`. No hay un cuarto estado de "mantenimiento" — un espacio dañado se elimina (CRUD) en vez de marcarse.
 - **Capacidad:** edificio de 2 sótanos, 100 espacios cada uno, numerados 1–100 **dentro de cada sótano** (200 total). No depende de las cifras citadas en la justificación académica (el F-DC 124 menciona ~450).
 - **Datos actuales en Firebase son de prueba** (confirmado por el usuario): se pueden borrar; no hace falta migrarlos.
-- **Sin contador de permanencia:** no se mide cuánto tiempo se queda la moto. El único control de tiempo es el plazo del QR para validar el ingreso (ver opción (c) arriba).
+- **Sin contador de permanencia:** no se mide cuánto tiempo se queda la moto. El único control de tiempo es el plazo del QR para validar el ingreso.
 - **`super_admin`** puede hacer CRUD de espacios (crear/eliminar) y forzar el cambio de estado de un espacio bloqueado por error — siempre pidiendo un motivo, que queda en un historial de auditoría.
 - **Panel del `super_admin`:** no es una pantalla separada. Es el mismo panel de admin, con las secciones de CRUD de espacios, override y gestión de roles visibles solo si el rol es `super_admin`.
 - **Eliminar un espacio** con una reserva `activa` o `en_curso`: nunca se borra sin resolverlo. Se bloquea el borrado, o se fuerza antes la cancelación de esa reserva (`cancelada_admin`).
@@ -85,7 +88,7 @@ Los modelos toleran el formato viejo (espacios `"1"`…`"24"` y reservas con `se
 
 - `geolocator` — ubicación GPS, permisos, y `Geolocator.distanceBetween()` para la distancia (Haversine).
 - `flutter_map` (OpenStreetMap) — sin costo ni API key, preferido sobre `google_maps_flutter` por presupuesto académico.
-- Tiempo estimado = distancia ÷ velocidad promedio asumida (ej. 25-30 km/h en tráfico urbano). No se usa API de rutas externa por ahora.
+- Tiempo estimado **con tráfico** (lo pide el usuario): API de rutas. Google Routes exige cuenta de facturación (descartado); propuesta TomTom (plan gratuito sin tarjeta). Respaldo si la API falla: distancia ÷ 25 km/h.
 
 ## Plan de 8 pasos (metodología Scrum, alineada al F-DC 124)
 
@@ -107,19 +110,20 @@ Orden por dependencias. Al cerrar cada fase: `flutter analyze` + `flutter build 
 - ✅ **Fase B — Expiración (bug 5):** hora del servidor (`.info/serverTimeOffset`) para calcular y comparar `fechaExpiracion`; el admin rechaza (y expira) un QR vencido; expiración perezosa de reservas `activa` vencidas al leer espacios/reservas.
 - ✅ **Fase C — Consultas por usuario (#15):** reservas del usuario por consulta indexada, no descargando todo `reservas/`. Prerrequisito de la fase E.
 - ✅ **Fase D — Sótanos y capacidad (paso 6 + bug 2):** `sotano`/`numero` en espacios y reservas, capacidad = nodos en `espacios/`, quitar los `24`, reservar con lista filtrable, migrar los espacios existentes.
-- ⬜ **Fase C2 — Opción (c): plazo de reserva según llegada estimada:** `geolocator` + permisos Android, distancia Haversine a la entrada del parqueadero, llegada estimada = distancia ÷ 25 km/h, plazo según los parámetros de "Decisiones de diseño". Bloqueada hasta tener las coordenadas de la entrada.
+- ✅ **Fase A2 — Correos y duración configurable:** acepta `@uts.edu.co` y `@correo.uts.edu.co` (antes los docentes eran rechazados), quita `@admin.uts.edu.co`, muestra Estudiante/Docente; `ConfigReserva.duracion` única; textos "Parking UTS" → GeoPark.
+- ⬜ **Fase C2 — Requisito de llegada para reservar:** `geolocator` + permisos Android; tiempo de llegada con tráfico (propuesta: TomTom Routing API, gratis 2.500 consultas/día sin tarjeta, `travelMode=motorcycle`, `traffic=true`; respaldo sin API: distancia ÷ 25 km/h); bloquear Reservar si llegada > `ConfigReserva.duracion`. Pendiente: que el usuario cree la cuenta/clave de TomTom y confirme qué pasa sin permiso de ubicación.
 - 🔄 **Fase E — Reglas de seguridad (paso 7 + bugs 6 y 13):** escritas en `database.rules.json` (+ `firebase.json`, `.firebaserc`, pruebas en `test/reglas/reglas_test.mjs` contra el emulador: **51/51 correctas** con `firebase emulators:exec --only database "node test/reglas/reglas_test.mjs"`); falta desplegar. Listo para desplegar cuando el usuario haga `firebase login`. `database.rules.json` para los 3 roles + validación de transiciones + índices; `firebase.json`; despliegue con Firebase CLI (el login lo hace el usuario). Requisitos que dejaron las fases B/C: `.indexOn: ["usuarioId"]` en `reservas`; **cualquier usuario autenticado** debe poder hacer `activa→expirada` de una reserva ajena (y liberar su espacio) solo si `expiraEn < now`; registrar la entrada solo si `now <= expiraEn` (así expiración y entrada quedan mutuamente excluidas con la hora del servidor).
 - ⬜ **Fase F — Super admin y geolocalización (paso 8):** secciones de `super_admin` en el panel admin (CRUD con bloqueo de borrado, override con motivo + `historialAuditoria`, gestión de roles); `geolocator` + `flutter_map`, distancia y tiempo estimado informativos.
 - ⬜ **Fase G — Calidad:** bug 7 (tests de modelos y lógica pura), #18 (un solo lugar para la navegación de sesión), warnings del analizador, reemplazar los `Map<String, String>` entre pantallas por modelos.
 
 **Tareas manuales del usuario** (la consola de Firebase ignora las reglas, así que estas ediciones siempre funcionan):
-1. ⬜ Crear su `super_admin`: Authentication → copiar su *User UID* → Realtime Database → `usuarios/<uid>/rol` = `"super_admin"`.
-2. ⬜ Revisar `usuarios/`: bajar a `"estudiante"` a quien tenga `"admin"` sin serlo (bug 1); poner `"admin"` a cada admin real.
-3. ⬜ Borrar los nodos `espacios` y `reservas` (datos de prueba) y abrir la app con la cuenta `super_admin` → se crean los 200 espacios.
+1. ✅ Crear su `super_admin`: Authentication → copiar su *User UID* → Realtime Database → `usuarios/<uid>/rol` = `"super_admin"`.
+2. ✅ Revisar `usuarios/` (borró todas las cuentas salvo el super_admin y una de usuario; no hay admin): bajar a `"estudiante"` a quien tenga `"admin"` sin serlo (bug 1); poner `"admin"` a cada admin real.
+3. 🔄 Borrados `espacios` y `reservas` ✅; falta abrir la versión nueva y abrir la app con la cuenta `super_admin` → se crean los 200 espacios.
 4. ⬜ Probar en el celular las fases A, B/C y D (checklists en la conversación).
 5. ⬜ Fase E: autorizar la descarga del emulador; `firebase login` (lo hace el usuario); confirmar el despliegue de reglas; probar la app después.
-6. ⬜ Opción (c): pasar coordenadas de la entrada al parqueadero y confirmar parámetros.
-7. ⬜ Avisar al chat de documentación el cambio de la opción (c) (SRS).
+6. ✅ Coordenadas de la entrada: 7.105830, -73.123216. (Opción (c) descartada.)
+7. ⬜ Avisar al chat de documentación: opción (c) descartada; duración fija configurable + requisito de llegada con tráfico; dominios estudiante/docente; super_admin crea cuentas (SRS y F-DC 124).
 8. ⬜ Antes del F-DC 125: unificar el nombre de la institución en el F-DC 124 y quitar la frase suelta "Esta separación queda mucho más limpia…".
 9. ⬜ Al final: crear un repositorio privado en GitHub (entregable).
 

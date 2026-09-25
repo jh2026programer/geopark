@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../utils/correo_institucional.dart';
 import '../services/auth_service.dart';
 import '../services/usuario_service.dart';
 
@@ -200,7 +201,7 @@ class _EditarPerfilScreenState extends State<EditarPerfilScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Estudiante UTS · ${widget.correo}',
+                          '${CorreoInstitucional.tipo(widget.correo)?.etiqueta ?? 'Usuario'} UTS · ${widget.correo}',
                           style: const TextStyle(
                             color: Color(0xFF3D6E9E),
                             fontSize: 11,

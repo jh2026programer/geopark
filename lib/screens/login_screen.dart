@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../utils/correo_institucional.dart';
 import '../services/auth_service.dart';
 import '../services/usuario_service.dart';
 import 'register_screen.dart';
@@ -50,9 +51,8 @@ class _AuthScreenState extends State<AuthScreen> {
       return;
     }
 
-    if (!email.endsWith('@uts.edu.co') &&
-        !email.endsWith('@admin.uts.edu.co')) {
-      _mostrarError('Usa tu correo institucional (@uts.edu.co)');
+    if (!CorreoInstitucional.esValido(email)) {
+      _mostrarError(CorreoInstitucional.mensajeError);
       return;
     }
 
@@ -334,7 +334,7 @@ class _AuthScreenState extends State<AuthScreen> {
                               label: 'Correo institucional',
                               icon: Icons.email_outlined,
                               controller: emailController,
-                              hint: 'estudiante@uts.edu.co',
+                              hint: 'usuario@uts.edu.co',
                             ),
                             const SizedBox(height: 12),
                             // Campo contraseña

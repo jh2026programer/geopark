@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../utils/config_reserva.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class AyudaSoporteScreen extends StatefulWidget {
@@ -224,8 +225,8 @@ class _AyudaSoporteScreenState extends State<AyudaSoporteScreen> {
                           // Opción 2: Mostrar contenido en diálogo
                           _mostrarContenido(
                             'Guía de usuario',
-                            'Parking UTS - Manual de Usuario\n\n'
-                                '1. Registro: Usa tu correo institucional (@uts.edu.co)\n'
+                            'GeoPark - Manual de Usuario\n\n'
+                                '1. Registro: Usa tu correo institucional (@uts.edu.co para estudiantes o @correo.uts.edu.co para docentes)\n'
                                 '2. Reserva: Selecciona un espacio disponible y confirma\n'
                                 '3. QR: Muéstralo al admin para entrar/salir\n'
                                 '4. Historial: Revisa todas tus reservas\n'
@@ -244,11 +245,11 @@ class _AyudaSoporteScreenState extends State<AyudaSoporteScreen> {
                           _mostrarContenido(
                             'Términos y condiciones',
                             'TÉRMINOS Y CONDICIONES DE USO\n\n'
-                                '1. Uso de la aplicación: Parking UTS es un servicio exclusivo para estudiantes y personal de las Unidades Tecnológicas de Santander.\n\n'
-                                '2. Reservas: Cada usuario puede tener solo una reserva activa a la vez. Las reservas expiran después de 10 minutos si no se confirma la entrada.\n\n'
+                                '1. Uso de la aplicación: GeoPark es un servicio exclusivo para estudiantes y personal de las Unidades Tecnológicas de Santander.\n\n'
+                                '2. Reservas: Cada usuario puede tener solo una reserva activa a la vez. Las reservas expiran después de ${ConfigReserva.duracion.inMinutes} minutos si no se confirma la entrada.\n\n'
                                 '3. Responsabilidad: El usuario es responsable del uso de su cuenta y QR. No compartir con terceros.\n\n'
                                 '4. Cancelaciones: Puedes cancelar tu reserva en cualquier momento desde la app.\n\n'
-                                '5. Modificaciones: Parking UTS se reserva el derecho de modificar estos términos en cualquier momento.',
+                                '5. Modificaciones: GeoPark se reserva el derecho de modificar estos términos en cualquier momento.',
                           );
                         },
                         iconBg: const Color(0xFF22C55E).withOpacity(0.12),
@@ -262,7 +263,7 @@ class _AyudaSoporteScreenState extends State<AyudaSoporteScreen> {
                           _mostrarContenido(
                             'Política de privacidad',
                             'POLÍTICA DE PRIVACIDAD\n\n'
-                                '1. Datos recopilados: Parking UTS recopila tu correo institucional, nombre, placa del vehículo y fotos de perfil.\n\n'
+                                '1. Datos recopilados: GeoPark recopila tu correo institucional, nombre, placa del vehículo y fotos de perfil.\n\n'
                                 '2. Uso de datos: Los datos se utilizan exclusivamente para gestionar reservas y mejorar el servicio.\n\n'
                                 '3. Seguridad: Tus datos están protegidos mediante Firebase Authentication y Realtime Database.\n\n'
                                 '4. Tus derechos: Puedes solicitar la eliminación de tu cuenta y datos en cualquier momento.\n\n'

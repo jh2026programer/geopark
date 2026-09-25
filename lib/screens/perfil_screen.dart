@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../utils/correo_institucional.dart';
 import '../models/reserva.dart';
 import '../services/auth_service.dart';
 import '../services/reserva_service.dart';
@@ -457,7 +458,8 @@ class _PerfilScreenState extends State<PerfilScreen> {
                           iconBg: const Color(0xFFF59E0B).withOpacity(0.1),
                           iconColor: const Color(0xFFF59E0B),
                           label: 'Tipo de usuario',
-                          value: 'Estudiante UTS',
+                          value:
+                              '${CorreoInstitucional.tipo(widget.correo)?.etiqueta ?? 'Usuario'} UTS',
                         ),
                       ],
                     ),

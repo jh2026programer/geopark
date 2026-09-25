@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../utils/correo_institucional.dart';
 import '../services/auth_service.dart';
 
 class OlvideContrasenaScreen extends StatefulWidget {
@@ -29,12 +30,8 @@ class _OlvideContrasenaScreenState extends State<OlvideContrasenaScreen> {
       return;
     }
 
-    if (!email.endsWith('@uts.edu.co') &&
-        !email.endsWith('@admin.uts.edu.co')) {
-      _mostrarMensaje(
-        'Usa tu correo institucional (@uts.edu.co)',
-        isError: true,
-      );
+    if (!CorreoInstitucional.esValido(email)) {
+      _mostrarMensaje(CorreoInstitucional.mensajeError, isError: true);
       return;
     }
 
@@ -235,7 +232,7 @@ class _OlvideContrasenaScreenState extends State<OlvideContrasenaScreen> {
                   label: 'Correo institucional',
                   icon: Icons.email_outlined,
                   controller: emailController,
-                  hint: 'estudiante@uts.edu.co',
+                  hint: 'usuario@uts.edu.co',
                 ),
 
                 const SizedBox(height: 28),

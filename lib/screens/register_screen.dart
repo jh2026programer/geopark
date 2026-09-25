@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../utils/correo_institucional.dart';
 import '../models/usuario.dart';
 import '../services/auth_service.dart';
 import '../services/usuario_service.dart';
@@ -40,9 +41,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return;
     }
 
-    if (!emailController.text.endsWith('@uts.edu.co') &&
-        !emailController.text.endsWith('@admin.uts.edu.co')) {
-      _mostrarError('Debes usar tu correo institucional (@uts.edu.co)');
+    // Estudiantes (@uts.edu.co) y docentes (@correo.uts.edu.co) se registran
+    // igual; el personal admin lo crea un super_admin desde su panel.
+    if (!CorreoInstitucional.esValido(emailController.text)) {
+      _mostrarError(CorreoInstitucional.mensajeError);
       return;
     }
 
@@ -263,7 +265,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       label: 'CORREO INSTITUCIONAL',
                       icon: Icons.email_outlined,
                       controller: emailController,
-                      hint: 'estudiante@uts.edu.co',
+                      hint: 'usuario@uts.edu.co',
                     ),
                     const SizedBox(height: 14),
                     _buildField(

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../utils/config_reserva.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../models/reserva.dart';
 import '../services/auth_service.dart';
@@ -49,7 +50,7 @@ class _QRScreenState extends State<QRScreen> {
     if (widget.reservas.isNotEmpty) {
       _reservaId = widget.reservas.last['numeroReserva'];
       _fechaExpiracion = widget.reservas.last['fechaExpiracion'];
-      // Si ya se registró la entrada, no hay temporizador de 10 min que
+      // Si ya se registró la entrada, no hay temporizador de ingreso que
       // correr (si no, al abrir esta pantalla tarde se "expiraría").
       _esModoSalida =
           widget.reservas.last['estado'] == EstadoReserva.enCurso.valor;
@@ -104,7 +105,7 @@ class _QRScreenState extends State<QRScreen> {
       }
     } catch (e) {
       print("Error calculando tiempo: $e");
-      _segundosRestantes = 600;
+      _segundosRestantes = ConfigReserva.duracion.inSeconds;
     }
   }
 

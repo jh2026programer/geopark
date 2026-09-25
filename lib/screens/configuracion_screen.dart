@@ -266,7 +266,7 @@ class _ConfiguracionScreenState extends State<ConfiguracionScreen> {
     final Uri emailUri = Uri(
       scheme: 'mailto',
       path: 'soporte@uts.edu.co',
-      query: 'subject=Consulta%20sobre%20ParkingUTS',
+      query: 'subject=Consulta%20sobre%20GeoPark',
     );
     if (await canLaunchUrl(emailUri)) {
       await launchUrl(emailUri);
