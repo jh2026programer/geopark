@@ -37,6 +37,7 @@ class Espacio {
     this.usuarioId,
     this.reservaId,
     this.horaEntrada,
+    this.expiraEn,
   });
 
   /// Número del espacio; es la clave del nodo (`"1"`, `"2"`, ...).
@@ -46,10 +47,23 @@ class Espacio {
   final String? reservaId;
   final DateTime? horaEntrada;
 
+  /// Mientras está `reservado`: el límite de la reserva para validar el
+  /// ingreso (copia de `Reserva.fechaExpiracion`). Está en el espacio porque
+  /// `espacios/` lo puede leer cualquiera; así cualquier cliente detecta una
+  /// reserva vencida sin leer las reservas ajenas. Se guarda en milisegundos.
+  final DateTime? expiraEn;
+
   String get id => numero.toString();
+
+  /// Reservado con el límite de ingreso ya pasado.
+  bool reservaVencidaEn(DateTime ahora) =>
+      estado == EstadoEspacio.reservado &&
+      expiraEn != null &&
+      ahora.isAfter(expiraEn!);
 
   factory Espacio.fromMap(int numero, Map<dynamic, dynamic> map) {
     final horaEntrada = map['horaEntrada'];
+    final expiraEn = map['expiraEn'];
     return Espacio(
       numero: numero,
       estado: EstadoEspacio.fromValor(map['estado']),
@@ -58,6 +72,9 @@ class Espacio {
       horaEntrada: horaEntrada == null
           ? null
           : DateTime.tryParse(horaEntrada.toString()),
+      expiraEn: expiraEn is num
+          ? DateTime.fromMillisecondsSinceEpoch(expiraEn.toInt(), isUtc: true)
+          : null,
     );
   }
 
@@ -92,6 +109,7 @@ class Espacio {
       'usuarioId': usuarioId,
       'reservaId': reservaId,
       'horaEntrada': horaEntrada?.toIso8601String(),
+      'expiraEn': expiraEn?.millisecondsSinceEpoch,
     };
   }
 }

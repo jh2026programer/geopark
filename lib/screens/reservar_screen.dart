@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/reserva.dart';
 import '../services/espacio_service.dart';
+import '../services/reloj_servidor.dart';
 import '../services/reserva_service.dart';
 
 class ReservarScreen extends StatefulWidget {
@@ -30,11 +31,29 @@ class _ReservarScreenState extends State<ReservarScreen> {
   final List<StreamSubscription> _listeners = [];
   final _espacioService = EspacioService();
   final _reservaService = ReservaService();
+  Timer? _timerVencidas;
 
   @override
   void initState() {
     super.initState();
     _escucharEstadosEspacios();
+    // Expiración perezosa: al abrir y cada minuto mientras se ve la pantalla,
+    // libera los espacios con reservas vencidas (los listeners de arriba
+    // reflejan el cambio).
+    _expirarVencidas();
+    _timerVencidas = Timer.periodic(
+      const Duration(minutes: 1),
+      (_) => _expirarVencidas(),
+    );
+  }
+
+  Future<void> _expirarVencidas() async {
+    try {
+      final espacios = await _espacioService.obtenerEspacios();
+      await _reservaService.expirarVencidas(espacios);
+    } catch (e) {
+      print("Error revisando reservas vencidas: $e");
+    }
   }
 
   void _escucharEstadosEspacios() {
@@ -53,6 +72,7 @@ class _ReservarScreenState extends State<ReservarScreen> {
 
   @override
   void dispose() {
+    _timerVencidas?.cancel();
     for (final listener in _listeners) {
       listener.cancel();
     }
@@ -105,11 +125,10 @@ class _ReservarScreenState extends State<ReservarScreen> {
     setState(() => isLoading = true);
 
     try {
-      final ahora = DateTime.now();
+      // Hora del servidor: el vencimiento no depende del reloj del celular.
+      final ahora = RelojServidor.ahora();
       final numeroReserva = 'RES-${ahora.millisecondsSinceEpoch}';
-      final fechaExpiracion = DateTime.now().toUtc().add(
-        const Duration(minutes: 10),
-      );
+      final fechaExpiracion = ahora.toUtc().add(const Duration(minutes: 10));
 
       final reserva = Reserva(
         numeroReserva: numeroReserva,

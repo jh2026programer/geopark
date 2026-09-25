@@ -4,6 +4,7 @@ import 'package:firebase_database/firebase_database.dart';
 
 import '../models/espacio.dart';
 import '../models/reserva.dart';
+import 'reloj_servidor.dart';
 
 /// El espacio que se intentó reservar ya no está disponible (otro usuario lo
 /// tomó primero, o no existe).
@@ -41,9 +42,21 @@ class ReservaService {
     return _listaDesdeValor(snapshot.exists ? snapshot.value : null);
   }
 
+  /// Solo las reservas de [uid], con una consulta: no descarga las de otros
+  /// usuarios (privacidad; y las reglas de seguridad no permiten a un
+  /// estudiante leer `reservas/` completo). Requiere `.indexOn: ["usuarioId"]`
+  /// en las reglas; sin él Firebase filtra en el cliente y avisa en el log.
   Future<List<Reserva>> obtenerReservasDeUsuario(String uid) async {
-    final reservas = await obtenerReservas();
-    return reservas.where((r) => r.usuarioId == uid).toList();
+    final snapshot = await _reservas
+        .orderByChild('usuarioId')
+        .equalTo(uid)
+        .get();
+    final reservas = <Reserva>[];
+    for (final hijo in snapshot.children) {
+      final reserva = _reservaODescartar(hijo.key!, hijo.value);
+      if (reserva != null) reservas.add(reserva);
+    }
+    return reservas;
   }
 
   /// Emite la lista completa cada vez que cambia cualquier reserva.
@@ -92,6 +105,7 @@ class ReservaService {
       espacio['estado'] = EstadoEspacio.reservado.valor;
       espacio['usuarioId'] = reserva.usuarioId;
       espacio['reservaId'] = reserva.id;
+      espacio['expiraEn'] = reserva.fechaExpiracion.millisecondsSinceEpoch;
       return Transaction.success(espacio);
     });
 
@@ -133,11 +147,60 @@ class ReservaService {
     final reserva = await obtenerReserva(reservaId);
     if (reserva == null || reserva.estado != EstadoReserva.activa) return false;
 
-    await _root.update({
-      'reservas/$reservaId/estado': EstadoReserva.expirada.valor,
-      ..._rutasLiberarEspacio(reserva.espacio.toString()),
-    });
+    await _marcarExpirada(reservaId, reserva.espacio.toString());
     return true;
+  }
+
+  /// Expiración "perezosa": revisa [espacios] (recién leídos) y expira las
+  /// reservas cuyo límite para validar el ingreso ya pasó. La llama cualquier
+  /// pantalla que lea `espacios/`, así ningún espacio queda reservado para
+  /// siempre aunque el dueño de la reserva cierre la app. Devuelve cuántas
+  /// expiró. Los errores de una reserva no detienen las demás.
+  ///
+  /// Mientras no existan las reglas de seguridad (paso 7), una entrada
+  /// registrada en el mismo instante del vencimiento podría cruzarse con la
+  /// expiración; las reglas lo impiden comparando `expiraEn` con `now` del
+  /// servidor en ambas operaciones.
+  Future<int> expirarVencidas(Iterable<Espacio> espacios) async {
+    final ahora = RelojServidor.ahora();
+    var expiradas = 0;
+
+    for (final espacio in espacios) {
+      final reservaId = espacio.reservaId;
+      if (espacio.estado != EstadoEspacio.reservado || reservaId == null) {
+        continue;
+      }
+      try {
+        if (espacio.expiraEn != null) {
+          if (!espacio.reservaVencidaEn(ahora)) continue;
+          await _marcarExpirada(reservaId, espacio.id);
+          expiradas++;
+        } else {
+          // Reservas creadas antes de guardar `expiraEn` en el espacio: hay
+          // que leer la reserva (con las reglas del paso 7 solo podrá un
+          // admin o el dueño; para los demás falla y se ignora).
+          final reserva = await obtenerReserva(reservaId);
+          if (reserva != null && reserva.vencidaEn(ahora)) {
+            await _marcarExpirada(reservaId, espacio.id);
+            expiradas++;
+          }
+        }
+      } catch (e) {
+        developer.log(
+          'No se pudo expirar la reserva $reservaId: $e',
+          name: 'ReservaService',
+        );
+      }
+    }
+    return expiradas;
+  }
+
+  /// Reserva `expirada` + espacio libre, en un solo `update()`.
+  Future<void> _marcarExpirada(String reservaId, String espacioId) {
+    return _root.update({
+      'reservas/$reservaId/estado': EstadoReserva.expirada.valor,
+      ..._rutasLiberarEspacio(espacioId),
+    });
   }
 
   /// Registra el ingreso al parqueadero (atómico): sobrescribe el nodo del
@@ -186,6 +249,7 @@ class ReservaService {
     'espacios/$espacioId/estado': EstadoEspacio.disponible.valor,
     'espacios/$espacioId/usuarioId': null,
     'espacios/$espacioId/reservaId': null,
+    'espacios/$espacioId/expiraEn': null,
   };
 
   /// Deshace el reclamo de [crearReserva]: libera el espacio solo si sigue

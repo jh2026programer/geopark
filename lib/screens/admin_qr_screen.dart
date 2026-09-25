@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import '../models/reserva.dart';
+import '../services/reloj_servidor.dart';
 import '../services/reserva_service.dart';
 import '../utils/codigo_qr.dart';
 
@@ -79,7 +80,17 @@ class _AdminQRScreenState extends State<AdminQRScreen>
 
       print("📢 Reserva: ${reserva.id}, Estado: ${estadoReserva.valor}");
 
-      if (estadoReserva == EstadoReserva.activa) {
+      if (reserva.vencidaEn(RelojServidor.ahora())) {
+        // Pasó el límite para validar el ingreso: se rechaza y, de paso, se
+        // expira (libera el espacio) si nadie lo había hecho aún.
+        await _reservaService.expirarReserva(reserva.id);
+        _mostrarError(
+          'QR vencido',
+          'El plazo para ingresar terminó a las '
+              '${_formatearHora(reserva.fechaExpiracion.toLocal())}. '
+              'La reserva quedó expirada y el espacio se liberó.',
+        );
+      } else if (estadoReserva == EstadoReserva.activa) {
         await _marcarEntrada(reserva);
       } else if (estadoReserva == EstadoReserva.enCurso) {
         await _marcarSalida(reserva);

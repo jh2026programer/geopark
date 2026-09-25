@@ -63,7 +63,10 @@ class Reserva {
   final String horaInicio;
   final DateTime fechaReserva;
 
-  /// Límite (UTC) para validar el ingreso con el QR.
+  /// Límite (UTC) para validar el ingreso con el QR. Se guarda dos veces:
+  /// `fechaExpiracion` (texto ISO, formato histórico) y `expiraEn`
+  /// (milisegundos desde epoch; es el que pueden comparar las reglas de
+  /// seguridad con `now`).
   final DateTime fechaExpiracion;
   final DateTime? horaEntrada;
   final DateTime? horaSalida;
@@ -76,6 +79,10 @@ class Reserva {
   /// `activa` o `en_curso`.
   bool get estaVigente =>
       estado == EstadoReserva.activa || estado == EstadoReserva.enCurso;
+
+  /// Sigue `activa` pero ya pasó su límite para validar el ingreso.
+  bool vencidaEn(DateTime ahora) =>
+      estado == EstadoReserva.activa && ahora.isAfter(fechaExpiracion);
 
   /// Lanza [FormatException] si faltan campos obligatorios o no son válidos.
   factory Reserva.fromMap(String id, Map<dynamic, dynamic> map) {
@@ -92,7 +99,10 @@ class Reserva {
       fecha: map['fecha']?.toString() ?? '',
       horaInicio: map['horaInicio']?.toString() ?? '',
       fechaReserva: _parseFechaRequerida(id, 'fechaReserva', map),
-      fechaExpiracion: _parseFechaRequerida(id, 'fechaExpiracion', map),
+      // Las reservas anteriores a `expiraEn` solo tienen el texto ISO.
+      fechaExpiracion:
+          _desdeMilisegundos(map['expiraEn']) ??
+          _parseFechaRequerida(id, 'fechaExpiracion', map),
       horaEntrada: _parseFecha(map['horaEntrada']),
       horaSalida: _parseFecha(map['horaSalida']),
       tiempoTotal: map['tiempoTotal']?.toString(),
@@ -110,6 +120,7 @@ class Reserva {
       'horaInicio': horaInicio,
       'fechaReserva': fechaReserva.toIso8601String(),
       'fechaExpiracion': fechaExpiracion.toIso8601String(),
+      'expiraEn': fechaExpiracion.millisecondsSinceEpoch,
       'horaEntrada': horaEntrada?.toIso8601String(),
       'horaSalida': horaSalida?.toIso8601String(),
       'tiempoTotal': tiempoTotal,
@@ -118,6 +129,10 @@ class Reserva {
 
   static DateTime? _parseFecha(Object? valor) =>
       valor == null ? null : DateTime.tryParse(valor.toString());
+
+  static DateTime? _desdeMilisegundos(Object? valor) => valor is num
+      ? DateTime.fromMillisecondsSinceEpoch(valor.toInt(), isUtc: true)
+      : null;
 
   static DateTime _parseFechaRequerida(
     String id,

@@ -174,7 +174,12 @@ class _MyHomePageState extends State<MyHomePage> {
 
   Future<void> _cargarCupos() async {
     try {
-      final espacios = await _espacioService.obtenerEspacios();
+      var espacios = await _espacioService.obtenerEspacios();
+      // Expiración perezosa: si había reservas vencidas, se liberan y se
+      // vuelve a leer para contar los cupos ya actualizados.
+      if (await _reservaService.expirarVencidas(espacios) > 0) {
+        espacios = await _espacioService.obtenerEspacios();
+      }
 
       int libres = 0;
       int ocupados = 0;

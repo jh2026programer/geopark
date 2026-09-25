@@ -29,12 +29,31 @@ class _AdminHomePageState extends State<AdminHomePage> {
   final _authService = AuthService();
   final _espacioService = EspacioService();
   final _reservaService = ReservaService();
+  Timer? _timerVencidas;
 
   @override
   void initState() {
     super.initState();
     _inicializarEspaciosSiNoExisten();
     _iniciarListeners();
+    // Expiración perezosa: mientras el panel admin esté abierto (normalmente
+    // en la entrada del parqueadero) se revisan las reservas vencidas cada
+    // minuto, aunque ningún estudiante abra la app.
+    _revisarVencidas();
+    _timerVencidas = Timer.periodic(
+      const Duration(minutes: 1),
+      (_) => _revisarVencidas(),
+    );
+  }
+
+  Future<void> _revisarVencidas() async {
+    try {
+      final espacios = await _espacioService.obtenerEspacios();
+      final expiradas = await _reservaService.expirarVencidas(espacios);
+      if (expiradas > 0) print("⏰ $expiradas reserva(s) vencida(s) expirada(s)");
+    } catch (e) {
+      print("❌ Error revisando vencidas: $e");
+    }
   }
 
   Future<void> _inicializarEspaciosSiNoExisten() async {
@@ -106,6 +125,7 @@ class _AdminHomePageState extends State<AdminHomePage> {
 
   @override
   void dispose() {
+    _timerVencidas?.cancel();
     for (final listener in _listeners) {
       listener.cancel();
     }

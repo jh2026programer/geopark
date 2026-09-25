@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../models/reserva.dart';
 import '../services/auth_service.dart';
+import '../services/reloj_servidor.dart';
 import '../services/reserva_service.dart';
 import '../utils/codigo_qr.dart';
 
@@ -93,7 +94,7 @@ class _QRScreenState extends State<QRScreen> {
 
     try {
       final expiracion = DateTime.parse(_fechaExpiracion!);
-      final ahora = DateTime.now().toUtc();
+      final ahora = RelojServidor.ahora().toUtc();
       final diferencia = expiracion.difference(ahora).inSeconds;
 
       if (diferencia <= 0) {
