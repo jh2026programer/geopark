@@ -1,6 +1,4 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import '../services/auth_service.dart';
 import '../services/usuario_service.dart';
 
@@ -8,15 +6,13 @@ class EditarPerfilScreen extends StatefulWidget {
   final String nombre;
   final String correo;
   final String placa;
-  final String? fotoUrl;
-  final Function(String, String, String?) onGuardar;
+  final Function(String nombre, String placa) onGuardar;
 
   const EditarPerfilScreen({
     super.key,
     required this.nombre,
     required this.correo,
     required this.placa,
-    this.fotoUrl,
     required this.onGuardar,
   });
 
@@ -28,9 +24,6 @@ class _EditarPerfilScreenState extends State<EditarPerfilScreen> {
   late TextEditingController nombreController;
   late TextEditingController placaController;
   bool _isLoading = false;
-  File? _selectedImage;
-  String? _fotoUrlActual;
-  final ImagePicker _picker = ImagePicker();
   final _authService = AuthService();
   final _usuarioService = UsuarioService();
 
@@ -39,7 +32,6 @@ class _EditarPerfilScreenState extends State<EditarPerfilScreen> {
     super.initState();
     nombreController = TextEditingController(text: widget.nombre);
     placaController = TextEditingController(text: widget.placa);
-    _fotoUrlActual = widget.fotoUrl;
   }
 
   @override
@@ -47,75 +39,6 @@ class _EditarPerfilScreenState extends State<EditarPerfilScreen> {
     nombreController.dispose();
     placaController.dispose();
     super.dispose();
-  }
-
-  Future<void> _seleccionarImagen() async {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: const Color(0xFF1A1A2A),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(
-                Icons.photo_library,
-                color: Color(0xFF2171E5),
-              ),
-              title: const Text(
-                'Galería',
-                style: TextStyle(color: Colors.white),
-              ),
-              onTap: () async {
-                Navigator.pop(context);
-                final XFile? image = await _picker.pickImage(
-                  source: ImageSource.gallery,
-                  imageQuality: 80,
-                );
-                if (image != null) {
-                  setState(() {
-                    _selectedImage = File(image.path);
-                  });
-                }
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.camera_alt, color: Color(0xFF2171E5)),
-              title: const Text(
-                'Cámara',
-                style: TextStyle(color: Colors.white),
-              ),
-              onTap: () async {
-                Navigator.pop(context);
-                final XFile? image = await _picker.pickImage(
-                  source: ImageSource.camera,
-                  imageQuality: 80,
-                );
-                if (image != null) {
-                  setState(() {
-                    _selectedImage = File(image.path);
-                  });
-                }
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<String?> _subirImagen(String userId) async {
-    if (_selectedImage == null) return _fotoUrlActual;
-
-    try {
-      return await _usuarioService.subirFotoPerfil(userId, _selectedImage!);
-    } catch (e) {
-      print("Error subiendo imagen: $e");
-      return null;
-    }
   }
 
   Future<void> _guardar() async {
@@ -136,19 +59,14 @@ class _EditarPerfilScreenState extends State<EditarPerfilScreen> {
         return;
       }
 
-      // Subir imagen si hay una nueva
-      final nuevaFotoUrl = await _subirImagen(userId);
-
-      // Guardar en Firebase Database
       await _usuarioService.actualizarPerfil(
         userId,
         nombre: nuevoNombre,
         placa: nuevaPlaca,
-        fotoUrl: nuevaFotoUrl,
       );
 
       // Notificar a la pantalla principal
-      widget.onGuardar(nuevoNombre, nuevaPlaca, nuevaFotoUrl);
+      widget.onGuardar(nuevoNombre, nuevaPlaca);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -177,10 +95,6 @@ class _EditarPerfilScreenState extends State<EditarPerfilScreen> {
     final inicial = widget.nombre.isNotEmpty
         ? widget.nombre[0].toUpperCase()
         : 'U';
-    final imageToShow = _selectedImage != null
-        ? FileImage(_selectedImage!)
-        : (_fotoUrlActual != null ? NetworkImage(_fotoUrlActual!) : null)
-              as ImageProvider?;
 
     return Scaffold(
       backgroundColor: const Color(0xFF0A0A0F),
@@ -247,72 +161,32 @@ class _EditarPerfilScreenState extends State<EditarPerfilScreen> {
                     padding: const EdgeInsets.fromLTRB(14, 20, 14, 14),
                     child: Column(
                       children: [
-                        GestureDetector(
-                          onTap: _seleccionarImagen,
-                          child: Stack(
-                            children: [
-                              Container(
-                                width: 80,
-                                height: 80,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  gradient: const LinearGradient(
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                    colors: [
-                                      Color(0xFF1A5CB0),
-                                      Color(0xFF0D2D6E),
-                                    ],
-                                  ),
-                                  border: Border.all(
-                                    color: const Color(
-                                      0xFF2171E5,
-                                    ).withOpacity(0.5),
-                                    width: 2,
-                                  ),
-                                ),
-                                child: ClipOval(
-                                  child: imageToShow != null
-                                      ? Image(
-                                          image: imageToShow,
-                                          fit: BoxFit.cover,
-                                          width: 80,
-                                          height: 80,
-                                        )
-                                      : Center(
-                                          child: Text(
-                                            inicial,
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 32,
-                                              fontWeight: FontWeight.w900,
-                                            ),
-                                          ),
-                                        ),
-                                ),
+                        // Sin foto de perfil (Storage no está disponible en
+                        // el plan gratuito): se muestra la inicial del nombre.
+                        Container(
+                          width: 80,
+                          height: 80,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: const LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [Color(0xFF1A5CB0), Color(0xFF0D2D6E)],
+                            ),
+                            border: Border.all(
+                              color: const Color(0xFF2171E5).withOpacity(0.5),
+                              width: 2,
+                            ),
+                          ),
+                          child: Center(
+                            child: Text(
+                              inicial,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 32,
+                                fontWeight: FontWeight.w900,
                               ),
-                              Positioned(
-                                bottom: 0,
-                                right: 0,
-                                child: Container(
-                                  width: 26,
-                                  height: 26,
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF2171E5),
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: const Color(0xFF0A0A0F),
-                                      width: 2,
-                                    ),
-                                  ),
-                                  child: const Icon(
-                                    Icons.camera_alt,
-                                    color: Colors.white,
-                                    size: 14,
-                                  ),
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
                         ),
                         const SizedBox(height: 12),

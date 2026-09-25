@@ -4,7 +4,7 @@ App móvil académica (UTS, Bucaramanga) para gestión y reserva del parqueadero
 
 ## Stack
 
-Flutter (exclusivo Android por ahora), Firebase (Auth, Realtime Database, Storage). Sin librerías de geolocalización/mapas todavía — se agregan en este trabajo.
+Flutter (exclusivo Android por ahora), Firebase (Auth, Realtime Database) en plan Spark (sin costo). Storage ya no se usa. Sin librerías de geolocalización/mapas todavía — se agregan en este trabajo.
 
 ## Estado actual del código
 
@@ -36,6 +36,7 @@ Flutter (exclusivo Android por ahora), Firebase (Auth, Realtime Database, Storag
 - **Capacidad:** se deriva del número de nodos en `espacios/`. No hay un valor configurado aparte.
 - **Expiración de reservas (bug 5):** expiración "perezosa" en el cliente (quien lea reservas/espacios expira las vencidas que encuentre) + el admin rechaza un QR vencido al escanear. **Sin Cloud Functions ni plan Blaze: el proyecto no usa servicios de pago.**
 - **Nombres de campo:** el SRS no exige nombres literales; se mantienen los nombres reales actuales (`nombre`, `email`, …). No se migran datos por nombres.
+- **Sin foto de perfil (opción B, 24/09/2026):** Cloud Storage requiere plan Blaze; se quitó la foto (y las dependencias `firebase_storage` e `image_picker`). El perfil muestra la inicial del nombre.
 - **Sin sesión de un solo dispositivo:** ni el SRS ni el F-DC 124 la mencionan. El campo `dispositivoId` se elimina.
 
 ## Modelo de datos objetivo en Firebase Realtime Database
@@ -107,7 +108,7 @@ Orden por dependencias. Al cerrar cada fase: `flutter analyze` + `flutter build 
 - ✅ **Fase C — Consultas por usuario (#15):** reservas del usuario por consulta indexada, no descargando todo `reservas/`. Prerrequisito de la fase E.
 - ✅ **Fase D — Sótanos y capacidad (paso 6 + bug 2):** `sotano`/`numero` en espacios y reservas, capacidad = nodos en `espacios/`, quitar los `24`, reservar con lista filtrable, migrar los espacios existentes.
 - ⬜ **Fase C2 — Opción (c): plazo de reserva según llegada estimada:** `geolocator` + permisos Android, distancia Haversine a la entrada del parqueadero, llegada estimada = distancia ÷ 25 km/h, plazo según los parámetros de "Decisiones de diseño". Bloqueada hasta tener las coordenadas de la entrada.
-- 🔄 **Fase E — Reglas de seguridad (paso 7 + bugs 6 y 13):** escritas en `database.rules.json` (+ `firebase.json`, `.firebaserc`, pruebas en `test/reglas/reglas_test.mjs` contra el emulador: **51/51 correctas** con `firebase emulators:exec --only database "node test/reglas/reglas_test.mjs"`); falta desplegar. **Antes de desplegar:** decidir qué pasa con el nodo `contacts` (ver abajo) y guardar copia de las reglas actuales de la consola. `database.rules.json` para los 3 roles + validación de transiciones + índices; `firebase.json`; despliegue con Firebase CLI (el login lo hace el usuario). Requisitos que dejaron las fases B/C: `.indexOn: ["usuarioId"]` en `reservas`; **cualquier usuario autenticado** debe poder hacer `activa→expirada` de una reserva ajena (y liberar su espacio) solo si `expiraEn < now`; registrar la entrada solo si `now <= expiraEn` (así expiración y entrada quedan mutuamente excluidas con la hora del servidor).
+- 🔄 **Fase E — Reglas de seguridad (paso 7 + bugs 6 y 13):** escritas en `database.rules.json` (+ `firebase.json`, `.firebaserc`, pruebas en `test/reglas/reglas_test.mjs` contra el emulador: **51/51 correctas** con `firebase emulators:exec --only database "node test/reglas/reglas_test.mjs"`); falta desplegar. Listo para desplegar cuando el usuario haga `firebase login`. `database.rules.json` para los 3 roles + validación de transiciones + índices; `firebase.json`; despliegue con Firebase CLI (el login lo hace el usuario). Requisitos que dejaron las fases B/C: `.indexOn: ["usuarioId"]` en `reservas`; **cualquier usuario autenticado** debe poder hacer `activa→expirada` de una reserva ajena (y liberar su espacio) solo si `expiraEn < now`; registrar la entrada solo si `now <= expiraEn` (así expiración y entrada quedan mutuamente excluidas con la hora del servidor).
 - ⬜ **Fase F — Super admin y geolocalización (paso 8):** secciones de `super_admin` en el panel admin (CRUD con bloqueo de borrado, override con motivo + `historialAuditoria`, gestión de roles); `geolocator` + `flutter_map`, distancia y tiempo estimado informativos.
 - ⬜ **Fase G — Calidad:** bug 7 (tests de modelos y lógica pura), #18 (un solo lugar para la navegación de sesión), warnings del analizador, reemplazar los `Map<String, String>` entre pantallas por modelos.
 
@@ -128,8 +129,8 @@ Orden por dependencias. Al cerrar cada fase: `flutter analyze` + `flutter build 
 - Authentication: 10 cuentas; `superadmin@uts.edu.co` creada desde la consola → **no tiene nodo en `usuarios/`** (el nodo solo lo crea el registro de la app); hay que crearlo a mano con `rol: "super_admin"`.
 - `usuarios/`: `admin@admin.uts.edu.co` tiene `rol: "admin"` (sirve como admin de prueba); el resto `estudiante`.
 - `espacios/` (formato viejo 1–24) y `reservas/` (con `seccion`) → a borrar.
-- **Nodo `contacts`** (nombre, número, url de foto): **no es de GeoPark**. Las reglas nuevas lo dejan inaccesible; hay que saber si otra app lo usa antes de desplegar.
-- **Storage no disponible en Spark:** la consola pide actualizar a Blaze para recuperar el bucket. Hoy la subida de foto de perfil (`UsuarioService.subirFotoPerfil`) falla y `editar_perfil_screen` lo ignora en silencio. Pendiente decidir alternativa sin costo.
+- Nodo `contacts` (no era de GeoPark): el usuario lo borró. Reglas que había en la consola antes de la fase E: respaldo en `docs/reglas_consola_antes_de_fase_E.json` (tenían un nodo raíz `notificaciones` que la app no usa).
+- **Storage no disponible en Spark** (la consola pide Blaze para recuperar el bucket) → resuelto quitando la foto de perfil.
 
 ## Documentación relacionada (fuera de este repo, en otro chat del Project)
 

@@ -37,7 +37,6 @@ class Usuario {
     this.rol = RolUsuario.estudiante,
     this.fechaRegistro,
     this.ultimoAcceso,
-    this.fotoUrl,
   });
 
   /// UID de Firebase Auth; es la clave del nodo, no un campo dentro de él.
@@ -48,7 +47,6 @@ class Usuario {
   final RolUsuario rol;
   final DateTime? fechaRegistro;
   final DateTime? ultimoAcceso;
-  final String? fotoUrl;
 
   bool get esAdmin => rol.accedePanelAdmin;
   bool get esSuperAdmin => rol == RolUsuario.superAdmin;
@@ -62,7 +60,6 @@ class Usuario {
       rol: RolUsuario.fromValor(map['rol']),
       fechaRegistro: _parseFecha(map['fechaRegistro']),
       ultimoAcceso: _parseFecha(map['ultimoAcceso']),
-      fotoUrl: map['fotoUrl']?.toString(),
     );
   }
 
@@ -74,7 +71,6 @@ class Usuario {
       'rol': rol.valor,
       'fechaRegistro': fechaRegistro?.toIso8601String(),
       'ultimoAcceso': ultimoAcceso?.toIso8601String(),
-      'fotoUrl': fotoUrl,
     };
   }
 

@@ -35,7 +35,6 @@ class _MyHomePageState extends State<MyHomePage> {
   bool _isLoadingCancel = false;
   String _nombre = '';
   String _placa = '';
-  String? _fotoUrl;
 
   // Variables para cupos
   int _espaciosLibres = 0;
@@ -216,7 +215,6 @@ class _MyHomePageState extends State<MyHomePage> {
               ? usuario.nombre
               : widget.email.split('@').first;
           _placa = usuario.placa;
-          _fotoUrl = usuario.fotoUrl;
         });
       } else {
         setState(() {
@@ -304,15 +302,10 @@ class _MyHomePageState extends State<MyHomePage> {
     setState(() => _selectedIndex = 3);
   }
 
-  void _actualizarPerfil(
-    String nuevoNombre,
-    String nuevaPlaca,
-    String? nuevaFotoUrl,
-  ) {
+  void _actualizarPerfil(String nuevoNombre, String nuevaPlaca) {
     setState(() {
       _nombre = nuevoNombre;
       _placa = nuevaPlaca;
-      if (nuevaFotoUrl != null) _fotoUrl = nuevaFotoUrl;
     });
   }
 
@@ -464,7 +457,6 @@ class _MyHomePageState extends State<MyHomePage> {
         nombre: _nombre,
         correo: widget.email,
         placa: _placa,
-        fotoUrl: _fotoUrl,
         notificaciones: notificaciones, // ✅ PASAR NOTIFICACIONES
         onCerrarSesion: widget.onCerrarSesion,
         onActualizar: _actualizarPerfil,

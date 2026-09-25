@@ -12,17 +12,15 @@ class PerfilScreen extends StatefulWidget {
   final String nombre;
   final String correo;
   final String placa;
-  final String? fotoUrl;
   final List<Map<String, dynamic>> notificaciones;
   final VoidCallback onCerrarSesion;
-  final Function(String, String, String?) onActualizar;
+  final Function(String nombre, String placa) onActualizar;
 
   const PerfilScreen({
     super.key,
     required this.nombre,
     required this.correo,
     required this.placa,
-    this.fotoUrl,
     required this.notificaciones,
     required this.onCerrarSesion,
     required this.onActualizar,
@@ -40,7 +38,6 @@ class _PerfilScreenState extends State<PerfilScreen> {
   bool _isLoading = true;
   String _nombre = '';
   String _placa = '';
-  String? _fotoUrl;
   final _authService = AuthService();
   final _usuarioService = UsuarioService();
   final _reservaService = ReservaService();
@@ -50,7 +47,6 @@ class _PerfilScreenState extends State<PerfilScreen> {
     super.initState();
     _nombre = widget.nombre;
     _placa = widget.placa;
-    _fotoUrl = widget.fotoUrl;
     _cargarEstadisticas();
     _cargarDatosActualizados();
   }
@@ -65,7 +61,6 @@ class _PerfilScreenState extends State<PerfilScreen> {
         setState(() {
           _nombre = usuario.nombre.isNotEmpty ? usuario.nombre : widget.nombre;
           _placa = usuario.placa.isNotEmpty ? usuario.placa : widget.placa;
-          _fotoUrl = usuario.fotoUrl;
         });
       }
     } catch (e) {
@@ -147,16 +142,13 @@ class _PerfilScreenState extends State<PerfilScreen> {
     return 'Enero 2026';
   }
 
-  void _actualizarPerfil(
-    String nuevoNombre,
-    String nuevaPlaca,
-    String? nuevaFotoUrl,
-  ) {
+  void _actualizarPerfil(String nuevoNombre, String nuevaPlaca) {
     setState(() {
       _nombre = nuevoNombre;
       _placa = nuevaPlaca;
-      if (nuevaFotoUrl != null) _fotoUrl = nuevaFotoUrl;
     });
+    // Para que Inicio (saludo) también muestre el nombre nuevo.
+    widget.onActualizar(nuevoNombre, nuevaPlaca);
   }
 
   @override
@@ -229,7 +221,6 @@ class _PerfilScreenState extends State<PerfilScreen> {
                                         nombre: _nombre,
                                         correo: widget.correo,
                                         placa: _placa,
-                                        fotoUrl: _fotoUrl,
                                         onGuardar: _actualizarPerfil,
                                       ),
                                     ),
@@ -298,16 +289,7 @@ class _PerfilScreenState extends State<PerfilScreen> {
                                   ),
                                 ),
                                 child: ClipOval(
-                                  child: _fotoUrl != null
-                                      ? Image.network(
-                                          _fotoUrl!,
-                                          fit: BoxFit.cover,
-                                          width: 60,
-                                          height: 60,
-                                          errorBuilder: (_, __, ___) =>
-                                              _avatarPlaceholder(inicial),
-                                        )
-                                      : _avatarPlaceholder(inicial),
+                                  child: _avatarPlaceholder(inicial),
                                 ),
                               ),
                               const SizedBox(width: 14),
