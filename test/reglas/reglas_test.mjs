@@ -1,0 +1,192 @@
+// Pruebas de las reglas de seguridad (database.rules.json) contra el
+// emulador local de Realtime Database. No toca la base de datos real.
+//
+// Ejecutar desde la raíz del proyecto:
+//   firebase emulators:exec --only database "node test/reglas/reglas_test.mjs"
+//
+// Cada caso dice si la operación DEBE permitirse (✔) o rechazarse (✘).
+
+const NS = 'testfirebase-61235-default-rtdb';
+const BASE = `http://127.0.0.1:${process.env.FIREBASE_DATABASE_EMULATOR_PORT ?? 9000}`;
+const MIN = 60 * 1000;
+const ahora = Date.now();
+
+// ---- Cliente REST del emulador ----------------------------------------------
+
+/** `como`: 'owner' (salta reglas), null (sin sesión) o un uid. */
+async function pedir(metodo, ruta, { como = null, cuerpo, consulta = {} } = {}) {
+  const params = new URLSearchParams({ ns: NS, ...consulta });
+  const headers = { 'Content-Type': 'application/json' };
+  if (como === 'owner') {
+    headers.Authorization = 'Bearer owner';
+  } else if (como) {
+    // Simula una sesión de Firebase Auth con ese uid.
+    headers.Authorization = 'Bearer owner';
+    params.set('auth_variable_override', JSON.stringify({ uid: como }));
+  }
+  const res = await fetch(`${BASE}/${ruta}.json?${params}`, {
+    method: metodo,
+    headers,
+    body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
+  });
+  const texto = await res.text();
+  return { ok: res.ok, status: res.status, cuerpo: texto };
+}
+
+const leer = (ruta, como, consulta) => pedir('GET', ruta, { como, consulta });
+const escribir = (ruta, cuerpo, como) => pedir('PUT', ruta, { como, cuerpo });
+const actualizar = (ruta, cuerpo, como) => pedir('PATCH', ruta, { como, cuerpo });
+const borrar = (ruta, como) => pedir('DELETE', ruta, { como });
+
+// ---- Datos de partida --------------------------------------------------------
+
+const espacio = (numero, extra = {}) => ({ sotano: 1, numero, estado: 0, ...extra });
+const reserva = (usuarioId, espacioId, estado, expiraEn, extra = {}) => ({
+  usuarioId, espacio: espacioId, sotano: 1, numero: Number(espacioId.slice(3)),
+  estado, expiraEn, fecha: '1/1/2026', horaInicio: '08:00', ...extra,
+});
+
+async function sembrar() {
+  const r = await escribir('', {
+    usuarios: {
+      est1: { nombre: 'Est 1', email: 'e1@uts.edu.co', placa: 'AAA11A', rol: 'estudiante' },
+      est2: { nombre: 'Est 2', email: 'e2@uts.edu.co', placa: 'BBB22B', rol: 'estudiante' },
+      est4: { nombre: 'Est 4', email: 'e4@uts.edu.co', placa: 'DDD44D', rol: 'estudiante' },
+      adm: { nombre: 'Admin', email: 'a@admin.uts.edu.co', placa: '', rol: 'admin' },
+      sup: { nombre: 'Super', email: 's@admin.uts.edu.co', placa: '', rol: 'super_admin' },
+    },
+    espacios: {
+      'S1-001': espacio(1),
+      'S1-002': espacio(2, { estado: 2, usuarioId: 'est2', reservaId: 'R2', expiraEn: ahora + 10 * MIN }),
+      'S1-003': espacio(3, { estado: 2, usuarioId: 'est2', reservaId: 'R3', expiraEn: ahora - 1 * MIN }),
+      'S1-004': espacio(4, { estado: 1, usuarioId: 'est2', reservaId: 'R4' }),
+      'S1-005': espacio(5, { estado: 2, usuarioId: 'est2', reservaId: 'R5', expiraEn: ahora - 1 * MIN }),
+      'S1-006': espacio(6, { estado: 2, usuarioId: 'est2', reservaId: 'R6', expiraEn: ahora + 10 * MIN }),
+      'S1-007': espacio(7),
+    },
+    reservas: {
+      R2: reserva('est2', 'S1-002', 'activa', ahora + 10 * MIN),
+      R3: reserva('est2', 'S1-003', 'activa', ahora - 1 * MIN),
+      R4: reserva('est2', 'S1-004', 'en_curso', ahora - 30 * MIN),
+      R5: reserva('est2', 'S1-005', 'activa', ahora - 1 * MIN),
+      R6: reserva('est2', 'S1-006', 'activa', ahora + 10 * MIN),
+    },
+  }, 'owner');
+  if (!r.ok) throw new Error(`No se pudo sembrar: ${r.status} ${r.cuerpo}`);
+}
+
+// ---- Casos -------------------------------------------------------------------
+
+const resultados = [];
+async function caso(descripcion, debePermitir, operacion) {
+  const r = await operacion();
+  const paso = r.ok === debePermitir;
+  resultados.push(paso);
+  const marca = debePermitir ? '✔' : '✘';
+  console.log(`${paso ? 'OK  ' : 'FALLA'} [${marca}] ${descripcion}` +
+    (paso ? '' : `  → status ${r.status} ${r.cuerpo.slice(0, 120)}`));
+}
+
+const liberar = (id) => ({
+  [`espacios/${id}/estado`]: 0,
+  [`espacios/${id}/usuarioId`]: null,
+  [`espacios/${id}/reservaId`]: null,
+  [`espacios/${id}/expiraEn`]: null,
+});
+
+async function main() {
+  await sembrar();
+
+  console.log('\n— usuarios —');
+  await caso('estudiante lee su propio usuario', true, () => leer('usuarios/est1', 'est1'));
+  await caso('estudiante lee otro usuario', false, () => leer('usuarios/est2', 'est1'));
+  await caso('admin lee un usuario', true, () => leer('usuarios/est1', 'adm'));
+  await caso('estudiante lista todos los usuarios', false, () => leer('usuarios', 'est1'));
+  await caso('super_admin lista todos los usuarios', true, () => leer('usuarios', 'sup'));
+  await caso('estudiante edita su nombre', true, () => actualizar('usuarios/est1', { nombre: 'Nuevo' }, 'est1'));
+  await caso('estudiante se pone rol admin', false, () => actualizar('usuarios/est1', { rol: 'admin' }, 'est1'));
+  await caso('registro nuevo como estudiante', true, () =>
+    escribir('usuarios/nuevo1', { nombre: 'N', email: 'n@uts.edu.co', placa: 'X', rol: 'estudiante' }, 'nuevo1'));
+  await caso('registro nuevo con rol admin', false, () =>
+    escribir('usuarios/nuevo2', { nombre: 'N', email: 'n@admin.uts.edu.co', placa: 'X', rol: 'admin' }, 'nuevo2'));
+  await caso('admin promueve a un usuario', false, () => actualizar('usuarios/est4', { rol: 'admin' }, 'adm'));
+  await caso('super_admin promueve a un usuario', true, () => actualizar('usuarios/est4', { rol: 'admin' }, 'sup'));
+
+  console.log('\n— espacios —');
+  await caso('sin sesión no lee espacios', false, () => leer('espacios', null));
+  await caso('estudiante lee espacios', true, () => leer('espacios', 'est1'));
+  await caso('estudiante reserva un espacio libre', true, () =>
+    actualizar('espacios/S1-001', { estado: 2, usuarioId: 'est1', reservaId: 'R1', expiraEn: ahora + 10 * MIN }, 'est1'));
+  await caso('estudiante reserva un espacio ya reservado', false, () =>
+    actualizar('espacios/S1-002', { estado: 2, usuarioId: 'est1', reservaId: 'RX', expiraEn: ahora + 10 * MIN }, 'est1'));
+  await caso('estudiante reserva a nombre de otro', false, () =>
+    actualizar('espacios/S1-007', { estado: 2, usuarioId: 'est2', reservaId: 'RX', expiraEn: ahora + 10 * MIN }, 'est1'));
+  await caso('estudiante reserva con plazo de 2 horas', false, () =>
+    actualizar('espacios/S1-007', { estado: 2, usuarioId: 'est1', reservaId: 'RX', expiraEn: ahora + 120 * MIN }, 'est1'));
+  await caso('estudiante crea un espacio', false, () => escribir('espacios/S9-999', { sotano: 9, numero: 999, estado: 0 }, 'est1'));
+  await caso('admin crea un espacio', false, () => escribir('espacios/S9-999', { sotano: 9, numero: 999, estado: 0 }, 'adm'));
+  await caso('super_admin crea un espacio', true, () => escribir('espacios/S9-999', { sotano: 9, numero: 999, estado: 0 }, 'sup'));
+  await caso('admin elimina un espacio', false, () => borrar('espacios/S9-999', 'adm'));
+  await caso('super_admin elimina un espacio', true, () => borrar('espacios/S9-999', 'sup'));
+  await caso('admin cambia el sótano de un espacio', false, () => actualizar('espacios/S1-007', { sotano: 2 }, 'adm'));
+  await caso('estudiante ocupa un espacio (entrada)', false, () => actualizar('espacios/S1-007', { estado: 1 }, 'est1'));
+
+  console.log('\n— reservas: creación y lectura —');
+  await caso('estudiante crea su reserva (espacio ya reclamado por ella)', true, () =>
+    escribir('reservas/R1', reserva('est1', 'S1-001', 'activa', ahora + 10 * MIN), 'est1'));
+  await caso('estudiante crea reserva sin haber reclamado el espacio', false, () =>
+    escribir('reservas/R9', reserva('est1', 'S1-002', 'activa', ahora + 10 * MIN), 'est1'));
+  await caso('estudiante crea reserva a nombre de otro', false, () =>
+    escribir('reservas/R8', reserva('est2', 'S1-001', 'activa', ahora + 10 * MIN), 'est1'));
+  await caso('estudiante lee su reserva', true, () => leer('reservas/R1', 'est1'));
+  await caso('estudiante lee reserva ajena', false, () => leer('reservas/R2', 'est1'));
+  await caso('admin lee reserva ajena', true, () => leer('reservas/R2', 'adm'));
+  await caso('estudiante consulta sus reservas (orderBy usuarioId)', true, () =>
+    leer('reservas', 'est1', { orderBy: '"usuarioId"', equalTo: '"est1"' }));
+  await caso('estudiante consulta reservas de otro', false, () =>
+    leer('reservas', 'est1', { orderBy: '"usuarioId"', equalTo: '"est2"' }));
+  await caso('estudiante lee todas las reservas', false, () => leer('reservas', 'est1'));
+  await caso('admin lee todas las reservas', true, () => leer('reservas', 'adm'));
+
+  console.log('\n— reservas: transiciones —');
+  await caso('estudiante expira reserva ajena NO vencida', false, () =>
+    actualizar('', { 'reservas/R2/estado': 'expirada', ...liberar('S1-002') }, 'est1'));
+  await caso('estudiante expira reserva ajena vencida (perezosa)', true, () =>
+    actualizar('', { 'reservas/R3/estado': 'expirada', ...liberar('S1-003') }, 'est1'));
+  await caso('estudiante cancela reserva ajena', false, () =>
+    actualizar('', { 'reservas/R2/estado': 'cancelada', ...liberar('S1-002') }, 'est1'));
+  await caso('estudiante marca su reserva como completada', false, () =>
+    actualizar('reservas/R1', { estado: 'completada' }, 'est1'));
+  await caso('estudiante cancela y a la vez cambia el espacio', false, () =>
+    actualizar('reservas/R1', { estado: 'cancelada', espacio: 'S1-007' }, 'est1'));
+  await caso('estudiante cambia el usuario de su reserva (ruta hija)', false, () =>
+    actualizar('', { 'reservas/R1/usuarioId': 'est2' }, 'est1'));
+  await caso('dueña cancela su reserva', true, () =>
+    actualizar('', { 'reservas/R2/estado': 'cancelada', ...liberar('S1-002') }, 'est2'));
+  await caso('admin registra entrada de reserva vencida', false, () =>
+    actualizar('', { 'reservas/R5/estado': 'en_curso', 'espacios/S1-005/estado': 1, 'espacios/S1-005/expiraEn': null }, 'adm'));
+  await caso('admin registra entrada de reserva vigente', true, () =>
+    actualizar('', { 'reservas/R6/estado': 'en_curso', 'espacios/S1-006/estado': 1, 'espacios/S1-006/expiraEn': null }, 'adm'));
+  await caso('admin registra salida', true, () =>
+    actualizar('', { 'reservas/R4/estado': 'completada', ...liberar('S1-004') }, 'adm'));
+  await caso('admin cancela una reserva (cancelada_admin)', true, () =>
+    actualizar('', { 'reservas/R1/estado': 'cancelada_admin', ...liberar('S1-001') }, 'adm'));
+  await caso('estado de reserva inventado', false, () => actualizar('reservas/R6', { estado: 'pausada' }, 'adm'));
+
+  console.log('\n— historial de auditoría —');
+  const log = { espacioId: 'S1-007', superAdminId: 'sup', estadoAnterior: 2, estadoNuevo: 0, motivo: 'Bloqueado por error', timestamp: ahora };
+  await caso('admin escribe en la auditoría', false, () => escribir('historialAuditoria/L1', { ...log, superAdminId: 'adm' }, 'adm'));
+  await caso('super_admin registra un override', true, () => escribir('historialAuditoria/L1', log, 'sup'));
+  await caso('super_admin modifica un registro existente', false, () => escribir('historialAuditoria/L1', { ...log, motivo: 'otro' }, 'sup'));
+  await caso('super_admin registra sin motivo', false, () => escribir('historialAuditoria/L2', { ...log, motivo: '' }, 'sup'));
+  await caso('estudiante lee la auditoría', false, () => leer('historialAuditoria', 'est1'));
+
+  const fallas = resultados.filter((p) => !p).length;
+  console.log(`\n${resultados.length - fallas}/${resultados.length} casos correctos`);
+  process.exit(fallas === 0 ? 0 : 1);
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

@@ -1,0 +1,70 @@
+{
+  "rules": {
+    "usuarios": {
+      ".read": "(auth != null && root.child('usuarios').child(auth.uid).child('rol').val() === 'super_admin')",
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || (auth != null && (root.child('usuarios').child(auth.uid).child('rol').val() === 'admin' || root.child('usuarios').child(auth.uid).child('rol').val() === 'super_admin')))",
+        ".write": "auth != null && (auth.uid === $uid || (auth != null && root.child('usuarios').child(auth.uid).child('rol').val() === 'super_admin'))",
+        "rol": {
+          ".validate": "newData.isString() && newData.val().matches(/^(estudiante|admin|super_admin)$/) && ((auth != null && root.child('usuarios').child(auth.uid).child('rol').val() === 'super_admin') || data.val() === newData.val() || (!data.exists() && newData.val() === 'estudiante'))"
+        }
+      }
+    },
+    "espacios": {
+      ".read": "auth != null",
+      ".write": "(auth != null && root.child('usuarios').child(auth.uid).child('rol').val() === 'super_admin')",
+      "$espacioId": {
+        ".write": "auth != null && data.exists() && newData.exists() && (((auth != null && (root.child('usuarios').child(auth.uid).child('rol').val() === 'admin' || root.child('usuarios').child(auth.uid).child('rol').val() === 'super_admin')) && !(data.child('estado').val() === 2 && newData.child('estado').val() === 1 && (data.child('expiraEn').exists() && data.child('expiraEn').val() < now))) || (data.child('estado').val() === 0 && newData.child('estado').val() === 2 && newData.child('usuarioId').val() === auth.uid && newData.child('reservaId').isString() && newData.child('expiraEn').isNumber()) || (data.child('estado').val() === 2 && newData.child('estado').val() === 0 && data.child('usuarioId').val() === auth.uid) || (data.child('estado').val() === 2 && newData.child('estado').val() === 0 && (data.child('expiraEn').exists() && data.child('expiraEn').val() < now)))",
+        ".validate": "(auth != null && root.child('usuarios').child(auth.uid).child('rol').val() === 'super_admin') || !data.exists() || (newData.child('sotano').val() === data.child('sotano').val() && newData.child('numero').val() === data.child('numero').val())",
+        "sotano": {
+          ".validate": "newData.isNumber()"
+        },
+        "numero": {
+          ".validate": "newData.isNumber()"
+        },
+        "estado": {
+          ".validate": "newData.isNumber() && (newData.val() === 0 || newData.val() === 1 || newData.val() === 2)"
+        },
+        "usuarioId": {
+          ".validate": "newData.isString()"
+        },
+        "reservaId": {
+          ".validate": "newData.isString()"
+        },
+        "horaEntrada": {
+          ".validate": "newData.isString()"
+        },
+        "expiraEn": {
+          ".validate": "newData.isNumber() && newData.val() <= now + 1860000"
+        },
+        "$otro": {
+          ".validate": false
+        }
+      }
+    },
+    "reservas": {
+      ".read": "(auth != null && (root.child('usuarios').child(auth.uid).child('rol').val() === 'admin' || root.child('usuarios').child(auth.uid).child('rol').val() === 'super_admin')) || (auth != null && query.orderByChild === 'usuarioId' && query.equalTo === auth.uid)",
+      ".indexOn": [
+        "usuarioId"
+      ],
+      "$reservaId": {
+        ".read": "auth != null && (data.child('usuarioId').val() === auth.uid || (auth != null && (root.child('usuarios').child(auth.uid).child('rol').val() === 'admin' || root.child('usuarios').child(auth.uid).child('rol').val() === 'super_admin')))",
+        ".write": "auth != null && ((auth != null && root.child('usuarios').child(auth.uid).child('rol').val() === 'super_admin') || (!data.exists() && newData.child('usuarioId').val() === auth.uid && newData.child('estado').val() === 'activa' && newData.child('expiraEn').isNumber() && root.child('espacios').child(newData.child('espacio').val()).child('reservaId').val() === $reservaId) || (data.exists() && newData.exists() && (((auth != null && (root.child('usuarios').child(auth.uid).child('rol').val() === 'admin' || root.child('usuarios').child(auth.uid).child('rol').val() === 'super_admin')) && (data.child('estado').val() === newData.child('estado').val() || (data.child('estado').val() === 'activa' && (newData.child('estado').val() === 'cancelada_admin' || newData.child('estado').val() === 'expirada' || (newData.child('estado').val() === 'en_curso' && !(data.child('expiraEn').exists() && data.child('expiraEn').val() < now)))) || (data.child('estado').val() === 'en_curso' && (newData.child('estado').val() === 'completada' || newData.child('estado').val() === 'cancelada_admin')))) || (data.child('usuarioId').val() === auth.uid && data.child('estado').val() === 'activa' && newData.child('estado').val() === 'cancelada') || (data.child('estado').val() === 'activa' && newData.child('estado').val() === 'expirada' && (data.child('expiraEn').exists() && data.child('expiraEn').val() < now)))))",
+        ".validate": "(auth != null && root.child('usuarios').child(auth.uid).child('rol').val() === 'super_admin') || !data.exists() || (newData.child('usuarioId').val() === data.child('usuarioId').val() && newData.child('espacio').val() === data.child('espacio').val() && newData.child('expiraEn').val() === data.child('expiraEn').val())",
+        "estado": {
+          ".validate": "newData.isString() && newData.val().matches(/^(activa|en_curso|completada|cancelada|cancelada_admin|expirada)$/)"
+        },
+        "expiraEn": {
+          ".validate": "newData.isNumber() && newData.val() <= now + 1860000"
+        }
+      }
+    },
+    "historialAuditoria": {
+      ".read": "(auth != null && root.child('usuarios').child(auth.uid).child('rol').val() === 'super_admin')",
+      "$logId": {
+        ".write": "(auth != null && root.child('usuarios').child(auth.uid).child('rol').val() === 'super_admin') && !data.exists()",
+        ".validate": "newData.hasChildren(['espacioId', 'superAdminId', 'estadoNuevo', 'motivo', 'timestamp']) && newData.child('superAdminId').val() === auth.uid && newData.child('motivo').isString() && newData.child('motivo').val().length > 0"
+      }
+    }
+  }
+}

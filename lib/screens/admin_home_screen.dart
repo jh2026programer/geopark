@@ -59,11 +59,17 @@ class _AdminHomePageState extends State<AdminHomePage> {
   }
 
   Future<void> _inicializarEspaciosSiNoExisten() async {
-    if (!await _espacioService.existenEspacios()) {
-      // Solo con `espacios/` vacío: distribución inicial del edificio.
-      print("🟢 Inicializando espacios (2 sótanos × 100)...");
-      await _espacioService.crearEspaciosIniciales();
-      print("✅ Espacios creados");
+    try {
+      if (!await _espacioService.existenEspacios()) {
+        // Solo con `espacios/` vacío: distribución inicial del edificio.
+        // Las reglas solo permiten crear espacios al super_admin; para un
+        // admin normal esto falla y se registra en el log.
+        print("🟢 Inicializando espacios (2 sótanos × 100)...");
+        await _espacioService.crearEspaciosIniciales();
+        print("✅ Espacios creados");
+      }
+    } catch (e) {
+      print("❌ No se pudieron crear los espacios iniciales: $e");
     }
   }
 

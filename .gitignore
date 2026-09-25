@@ -46,3 +46,8 @@ app.*.map.json
 
 # Salidas de compilación de Gradle dentro de android/
 /android/build/
+
+# Logs de Firebase CLI y emuladores
+firebase-debug.log
+database-debug.log
+*-debug.log

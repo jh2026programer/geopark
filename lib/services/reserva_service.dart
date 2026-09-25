@@ -204,8 +204,11 @@ class ReservaService {
     });
   }
 
-  /// Registra el ingreso al parqueadero (atómico): sobrescribe el nodo del
-  /// espacio como ocupado y pasa la reserva a `en_curso`.
+  /// Registra el ingreso al parqueadero (atómico): marca el espacio como
+  /// ocupado y pasa la reserva a `en_curso`.
+  ///
+  /// Se escribe campo por campo (no el nodo completo) para conservar
+  /// `sotano` y `numero` del espacio.
   Future<void> registrarEntrada({
     required String reservaId,
     required String espacioId,
@@ -213,21 +216,19 @@ class ReservaService {
     required DateTime ahora,
   }) {
     return _root.update({
-      // Ruta al nodo completo: reemplaza el espacio, igual que un set().
-      'espacios/$espacioId': {
-        'estado': EstadoEspacio.ocupado.valor,
-        'usuarioId': usuarioId,
-        'reservaId': reservaId,
-        'horaEntrada': ahora.toIso8601String(),
-      },
+      'espacios/$espacioId/estado': EstadoEspacio.ocupado.valor,
+      'espacios/$espacioId/usuarioId': usuarioId,
+      'espacios/$espacioId/reservaId': reservaId,
+      'espacios/$espacioId/horaEntrada': ahora.toIso8601String(),
+      'espacios/$espacioId/expiraEn': null,
       'reservas/$reservaId/horaEntrada': ahora.toIso8601String(),
       'reservas/$reservaId/estado': EstadoReserva.enCurso.valor,
       'reservas/$reservaId/fecha': _fechaTexto(ahora),
     });
   }
 
-  /// Registra la salida (atómico): deja el nodo del espacio solo con estado
-  /// disponible y pasa la reserva a `completada`.
+  /// Registra la salida (atómico): deja el espacio disponible y pasa la
+  /// reserva a `completada`.
   Future<void> registrarSalida({
     required String reservaId,
     required String espacioId,
@@ -235,8 +236,8 @@ class ReservaService {
     required String tiempoTotal,
   }) {
     return _root.update({
-      // Ruta al nodo completo: reemplaza el espacio, igual que un set().
-      'espacios/$espacioId': {'estado': EstadoEspacio.disponible.valor},
+      ..._rutasLiberarEspacio(espacioId),
+      'espacios/$espacioId/horaEntrada': null,
       'reservas/$reservaId/horaSalida': ahora.toIso8601String(),
       'reservas/$reservaId/estado': EstadoReserva.completada.valor,
       'reservas/$reservaId/tiempoTotal': tiempoTotal,
@@ -264,7 +265,13 @@ class ReservaService {
         if (actual is! Map || actual['reservaId'] != reservaId) {
           return Transaction.abort();
         }
-        return Transaction.success({'estado': EstadoEspacio.disponible.valor});
+        // Conserva sotano/numero; quita solo los datos de la reserva.
+        final espacio = Map<String, dynamic>.from(actual)
+          ..['estado'] = EstadoEspacio.disponible.valor
+          ..remove('usuarioId')
+          ..remove('reservaId')
+          ..remove('expiraEn');
+        return Transaction.success(espacio);
       });
     } catch (e) {
       developer.log(

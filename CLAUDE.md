@@ -107,11 +107,20 @@ Orden por dependencias. Al cerrar cada fase: `flutter analyze` + `flutter build 
 - ✅ **Fase C — Consultas por usuario (#15):** reservas del usuario por consulta indexada, no descargando todo `reservas/`. Prerrequisito de la fase E.
 - ✅ **Fase D — Sótanos y capacidad (paso 6 + bug 2):** `sotano`/`numero` en espacios y reservas, capacidad = nodos en `espacios/`, quitar los `24`, reservar con lista filtrable, migrar los espacios existentes.
 - ⬜ **Fase C2 — Opción (c): plazo de reserva según llegada estimada:** `geolocator` + permisos Android, distancia Haversine a la entrada del parqueadero, llegada estimada = distancia ÷ 25 km/h, plazo según los parámetros de "Decisiones de diseño". Bloqueada hasta tener las coordenadas de la entrada.
-- ⬜ **Fase E — Reglas de seguridad (paso 7 + bugs 6 y 13):** `database.rules.json` para los 3 roles + validación de transiciones + índices; `firebase.json`; despliegue con Firebase CLI (el login lo hace el usuario). Requisitos que dejaron las fases B/C: `.indexOn: ["usuarioId"]` en `reservas`; **cualquier usuario autenticado** debe poder hacer `activa→expirada` de una reserva ajena (y liberar su espacio) solo si `expiraEn < now`; registrar la entrada solo si `now <= expiraEn` (así expiración y entrada quedan mutuamente excluidas con la hora del servidor).
+- 🔄 **Fase E — Reglas de seguridad (paso 7 + bugs 6 y 13):** escritas en `database.rules.json` (+ `firebase.json`, `.firebaserc`, pruebas en `test/reglas/reglas_test.mjs` contra el emulador); falta ejecutarlas y desplegar. `database.rules.json` para los 3 roles + validación de transiciones + índices; `firebase.json`; despliegue con Firebase CLI (el login lo hace el usuario). Requisitos que dejaron las fases B/C: `.indexOn: ["usuarioId"]` en `reservas`; **cualquier usuario autenticado** debe poder hacer `activa→expirada` de una reserva ajena (y liberar su espacio) solo si `expiraEn < now`; registrar la entrada solo si `now <= expiraEn` (así expiración y entrada quedan mutuamente excluidas con la hora del servidor).
 - ⬜ **Fase F — Super admin y geolocalización (paso 8):** secciones de `super_admin` en el panel admin (CRUD con bloqueo de borrado, override con motivo + `historialAuditoria`, gestión de roles); `geolocator` + `flutter_map`, distancia y tiempo estimado informativos.
 - ⬜ **Fase G — Calidad:** bug 7 (tests de modelos y lógica pura), #18 (un solo lugar para la navegación de sesión), warnings del analizador, reemplazar los `Map<String, String>` entre pantallas por modelos.
 
-**Tareas manuales del usuario (consola de Firebase):** revisar en `usuarios/` quién tiene `rol: 'admin'` por el bug 1 y bajarlo a `estudiante`; asegurar `rol: 'admin'` en cada admin legítimo; crear el primer `super_admin`.
+**Tareas manuales del usuario** (la consola de Firebase ignora las reglas, así que estas ediciones siempre funcionan):
+1. ⬜ Crear su `super_admin`: Authentication → copiar su *User UID* → Realtime Database → `usuarios/<uid>/rol` = `"super_admin"`.
+2. ⬜ Revisar `usuarios/`: bajar a `"estudiante"` a quien tenga `"admin"` sin serlo (bug 1); poner `"admin"` a cada admin real.
+3. ⬜ Borrar los nodos `espacios` y `reservas` (datos de prueba) y abrir la app con la cuenta `super_admin` → se crean los 200 espacios.
+4. ⬜ Probar en el celular las fases A, B/C y D (checklists en la conversación).
+5. ⬜ Fase E: autorizar la descarga del emulador; `firebase login` (lo hace el usuario); confirmar el despliegue de reglas; probar la app después.
+6. ⬜ Opción (c): pasar coordenadas de la entrada al parqueadero y confirmar parámetros.
+7. ⬜ Avisar al chat de documentación el cambio de la opción (c) (SRS).
+8. ⬜ Antes del F-DC 125: unificar el nombre de la institución en el F-DC 124 y quitar la frase suelta "Esta separación queda mucho más limpia…".
+9. ⬜ Al final: crear un repositorio privado en GitHub (entregable).
 
 ## Documentación relacionada (fuera de este repo, en otro chat del Project)
 
