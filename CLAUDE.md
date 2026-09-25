@@ -1,0 +1,117 @@
+# GeoPark — Contexto del proyecto
+
+App móvil académica (UTS, Bucaramanga) para gestión y reserva del parqueadero de motocicletas del campus. Basada en un proyecto previo ("Parking UTS") que se está renombrando, refactorizando y ampliando con geolocalización, según el documento F-DC 124.
+
+## Stack
+
+Flutter (exclusivo Android por ahora), Firebase (Auth, Realtime Database, Storage). Sin librerías de geolocalización/mapas todavía — se agregan en este trabajo.
+
+## Estado actual del código
+
+- Proyecto renombrado de `parkinguts` a `geopark` (`pubspec.yaml`, nombre visible en `AndroidManifest.xml` y `MaterialApp`).
+- **`applicationId`/`namespace` de Android sigue en `com.example.parkinguts` — NO TOCAR.** Está registrado tal cual en `google-services.json`; cambiarlo rompe la conexión con Firebase.
+- Estructura de `lib/`:
+  - `main.dart` — solo inicializa Firebase (`Firebase.initializeApp`) y enruta según sesión/rol.
+  - `screens/` (16 archivos) — UI. Ya no importan paquetes de Firebase; usan los servicios.
+  - `models/` — `Usuario` (+ enum `RolUsuario`), `Espacio` (+ `EstadoEspacio`), `Reserva` (+ `EstadoReserva`). Reflejan los datos **tal como están hoy** en Firebase, no el modelo objetivo.
+  - `services/` — único punto de acceso a Firebase: `AuthService`, `UsuarioService` (incluye foto en Storage y notificaciones), `EspacioService`, `ReservaService` (incluye los cambios de `espacios/` que acompañan a una reserva). `auth_service.dart` re-exporta `FirebaseAuthException` y `User`.
+  - `widgets/`, `utils/` — vacías (con `.gitkeep`).
+- Las pantallas siguen pasándose reservas como `Map<String, String>` entre sí (home → QR, inicio, reservar); los servicios devuelven modelos y las pantallas los convierten a esos mapas. Reemplazar los mapas por modelos queda para un refactor posterior.
+- Datos reales en Firebase hoy (difieren del modelo objetivo): `usuarios/{uid}` usa `nombre`/`email` (no `nombreCompleto`/`correo`) + `fechaRegistro`, `ultimoAcceso`, `dispositivoId`, `fotoUrl`, `notificaciones` (lista). `espacios/{n}` tiene `estado`, `usuarioId`, `reservaId`, `horaEntrada` (sin sótano; la "Sección A/B" la deriva la UI del número). `reservas/{RES-<ms>}` guarda `espacio` como String, `fecha` (`d/m/yyyy`), `horaInicio` (`HH:mm`), `fechaReserva`, `fechaExpiracion` (UTC), `horaEntrada`, `horaSalida`, `tiempoTotal`.
+
+## Decisiones de diseño ya tomadas (no reabrir sin avisar)
+
+- **Roles:** `estudiante`, `admin`, `super_admin`. Nunca se autoasignan por dominio de correo — un `super_admin` promueve usuarios desde la app. El primer `super_admin` se crea manualmente en Firebase.
+- **Selección de espacio:** 100% manual por el usuario. La geolocalización solo calcula y muestra un tiempo estimado de llegada informativo — no filtra, oculta ni ordena espacios.
+- **Estados de espacio:** `0 disponible | 1 ocupado | 2 reservado`. No hay un cuarto estado de "mantenimiento" — un espacio dañado se elimina (CRUD) en vez de marcarse.
+- **Capacidad:** edificio de 2 sótanos, ~100 espacios cada uno (~200 total). Valor de trabajo configurable, no depende de las cifras citadas en la justificación académica.
+- **Sin contador de permanencia:** el único control de tiempo es el temporizador del código QR (10 min para validar el ingreso).
+- **`super_admin`** puede hacer CRUD de espacios (crear/eliminar) y forzar el cambio de estado de un espacio bloqueado por error — siempre pidiendo un motivo, que queda en un historial de auditoría.
+- **Panel del `super_admin`:** no es una pantalla separada. Es el mismo panel de admin, con las secciones de CRUD de espacios, override y gestión de roles visibles solo si el rol es `super_admin`.
+- **Eliminar un espacio** con una reserva `activa` o `en_curso`: nunca se borra sin resolverlo. Se bloquea el borrado, o se fuerza antes la cancelación de esa reserva (`cancelada_admin`).
+- **Pantalla de reservar:** con ~200 espacios la grilla actual de botones no escala. Se reemplaza por una lista filtrable (por sótano/estado/número), no una grilla completa.
+- **Capacidad:** se deriva del número de nodos en `espacios/`. No hay un valor configurado aparte.
+- **Expiración de reservas (bug 5):** expiración "perezosa" en el cliente (quien lea reservas/espacios expira las vencidas que encuentre) + el admin rechaza un QR vencido al escanear. **Sin Cloud Functions ni plan Blaze: el proyecto no usa servicios de pago.**
+- **Nombres de campo:** el SRS no exige nombres literales; se mantienen los nombres reales actuales (`nombre`, `email`, …). No se migran datos por nombres.
+- **Sin sesión de un solo dispositivo:** ni el SRS ni el F-DC 124 la mencionan. El campo `dispositivoId` se elimina.
+
+## Modelo de datos objetivo en Firebase Realtime Database
+
+Usa los nombres de campo reales actuales (decisión de la revisión: el SRS no exige nombres literales). Lo marcado *(nuevo)* aún no existe en el código.
+
+```
+usuarios/{uid}: nombre, email, placa, rol (estudiante|admin|super_admin),
+  fechaRegistro, ultimoAcceso, fotoUrl, notificaciones (lista)
+espacios/{espacioId}: sotano (1|2) (nuevo), numero (nuevo), estado (0|1|2),
+  usuarioId, reservaId, horaEntrada
+reservas/{reservaId}: usuarioId, espacio (= espacioId), sotano (nuevo), numero (nuevo),
+  estado (activa|en_curso|completada|cancelada|cancelada_admin|expirada),
+  fecha, horaInicio, fechaReserva, fechaExpiracion, horaEntrada, horaSalida, tiempoTotal,
+  distanciaEstimada (nuevo), tiempoEstimadoLlegada (nuevo)
+historialAuditoria/{logId} (nuevo): espacioId, superAdminId, estadoAnterior, estadoNuevo, motivo, timestamp
+```
+
+El formato de la clave `espacioId` con sótano se define en la fase D (paso 6).
+
+## Bugs conocidos, encontrados en la revisión del código original
+
+> Tras el paso 4, la lógica Firebase de estos bugs vive en `lib/services/` (p. ej. el #4 está en `ReservaService.crearReserva`, el #5 en `ReservaService.registrarEntrada`); la pantalla citada es donde se origina la llamada.
+
+1. ✅ **Corregido.** `register_screen.dart` asignaba `rol='admin'` si el correo terminaba en `@admin.uts.edu.co`; ahora todo registro nuevo es `estudiante`. El dominio `@admin.uts.edu.co` se sigue aceptando como correo institucional válido en registro/login/recuperación (no otorga permisos). **Pendiente fuera del código:** los usuarios que se registraron con ese dominio antes del arreglo siguen teniendo `rol: 'admin'` en Firebase — revisar `usuarios/` a mano.
+2. Capacidad hardcodeada en `24` en ~5 archivos (`admin_home_screen.dart`, `reservar_screen.dart`, `inicio_screen.dart`) — debe salir de una fuente única.
+3. `pubspec.yaml` referencia `assets: Imagen/`, carpeta que no existe en el proyecto.
+4. ✅ **Corregido.** Condición de carrera al reservar el mismo espacio casi a la vez. `ReservaService.crearReserva` ahora reclama el espacio con `runTransaction` sobre `espacios/{n}` (solo confirma si está `disponible`) y después escribe la reserva; si esa escritura falla, libera el espacio con otra transacción que solo actúa si sigue reservado por esa reserva. Si pierde la carrera lanza `EspacioNoDisponibleException` y `reservar_screen` muestra "Espacio no disponible". Riesgo residual: si la app muere entre el reclamo y la escritura de la reserva (o falla la liberación), el espacio queda `reservado` con un `reservaId` inexistente — lo resolverá el override del `super_admin` (paso 8).
+5. La expiración de 10 min solo existe en el celular del usuario: `expirarReserva` solo se llama desde `qr_screen` (con su `Timer`). Si el usuario reserva y cierra la app, **nadie expira la reserva y el espacio queda `reservado` para siempre**. Además `admin_qr_screen` no valida `fechaExpiracion` al escanear, y la fecha se calcula con el reloj del celular. Solución decidida: expiración perezosa + rechazo en el admin (ver "Decisiones de diseño").
+6. No existe `database.rules.json` versionado en el repo.
+7. `test/widget_test.dart` sigue siendo el test de plantilla por defecto de Flutter (busca un contador que no existe en la app real).
+8. ✅ **Corregido.** `QRScreen` usaba un solo callback (`onCancelarReserva`) tanto para "el usuario pide cancelar" como para "la reserva ya terminó", así que `home_screen` sobrescribía `completada`/`expirada` con `cancelada`. Además, abrir la pestaña QR >10 min después de reservar con la reserva ya `en_curso` disparaba la "expiración" y **cancelaba una reserva en curso**, y desde `reservas_screen` el botón "Sí, cancelar" nunca escribía en Firebase. Ahora hay dos callbacks: `onCancelarReserva` (el padre escribe la cancelación) y `onReservaFinalizada(estado)` (solo estado local + notificación acorde). `QRScreen` arranca en modo salida si la reserva ya está `en_curso`, y `ReservaService.expirarReserva` devuelve si realmente expiró.
+9. ✅ **Corregido.** Cancelar, entrada, salida y expirar hacían dos escrituras separadas. Ahora cada una es un único `update()` multi-ruta desde la raíz (todo o nada). Crear reserva no puede serlo (RTDB no tiene transacciones sobre varios nodos): ver #4.
+10. ✅ **Corregido.** `main.dart` (leía `rol == 'admin'`) y `login_screen.dart` (miraba el dominio del correo) decidían el panel admin distinto. Ahora ambos usan `UsuarioService.tieneAccesoAdmin(uid)`: panel admin si el rol en BD es `admin` o `super_admin` (`RolUsuario.accedePanelAdmin`); si el rol no se puede leer o falta el nodo, panel de estudiante. Antes un `super_admin` entraba al panel de estudiante.
+11. ✅ **Corregido.** `home_screen` solo se enteraba de que la reserva terminó si la pestaña QR estaba abierta. Ahora `home_screen` tiene su propio listener sobre la reserva vigente (`_escucharReservaVigente`), activo en cualquier pestaña: actualiza el `estado` local al pasar a `en_curso` y llama a `_onReservaFinalizada` al terminar. El listener de `QRScreen` se mantiene (lo necesita la ruta del historial); `_onReservaFinalizada` es idempotente. De paso se corrigió `hayReservaActiva`, que solo miraba `'activa'`: con una reserva `en_curso` cargada al abrir la app permitía reservar un segundo espacio.
+12. ✅ **Corregido.** Al abrir el QR desde el historial (`reservas_screen`, ruta con `Navigator.push`), después de cancelar o finalizar seguía mostrando el QR viejo. Ahora `_abrirQR` guarda la ruta y la cierra (una sola vez, solo si sigue abierta) al cancelar con éxito o al recibir `onReservaFinalizada`; si la cancelación falla, el QR queda abierto para reintentar. La notificación la agrega el listener de `home_screen` (#11).
+13. Las transiciones de estado solo se validan en el cliente, leyendo antes de escribir: p. ej. `expirarReserva` lee `activa` y luego escribe, así que si el admin registra la entrada en ese mismo instante la expiración puede pisarla; y nada impide cancelar una reserva ya `completada`. Las escrituras ya son multi-ruta, así que basta con que `database.rules.json` (#6, paso 7) valide las transiciones permitidas (`activa→en_curso|cancelada|expirada`, `en_curso→completada`, espacio `0→2` solo al reservar, etc.) para que el servidor rechace la operación completa.
+14. **Seguridad:** `admin_qr_screen` busca la reserva por el `RES` del QR, pero escribe en el espacio `ESP` y con el usuario `UID` **tal como vienen en el QR** (texto plano, sin firma). Un QR alterado marca ocupado otro espacio. Usar `reserva.espacio`/`reserva.usuarioId` de la BD; el QR solo identifica la reserva.
+15. `ReservaService.obtenerReservasDeUsuario` (home, perfil, historial) descarga **todo** `reservas/` y filtra en el celular: cada estudiante recibe las reservas ajenas (privacidad) y, con reglas que limiten a cada estudiante a lo suyo (paso 7), esas pantallas dejan de funcionar. Usar `orderByChild('usuarioId').equalTo(uid)` + `.indexOn`. **Debe hacerse antes o junto con el paso 7.**
+16. `dispositivoId` es un campo muerto (solo se escribe `null`). Decidido: eliminarlo.
+17. El QR empieza por `PARKING-UTS` (nombre viejo). Cosmético.
+18. Navegación de sesión duplicada: `main.dart` decide la pantalla con un `StreamBuilder`, pero `login_screen` también navega (`pushReplacement` sobre la ruta raíz) y el cierre de sesión se hace de 3 formas (`main`, `login`, `admin_home` con `navigatorKey`). Funciona porque las decisiones coinciden (tras #10); dejar un solo lugar que decida.
+19. `admin_reservas_screen` escribe `cancelada` cuando cancela el admin; debe ser `cancelada_admin` (decidido hacerlo ya, sin esperar al paso 8).
+
+## Librerías a agregar para geolocalización
+
+- `geolocator` — ubicación GPS, permisos, y `Geolocator.distanceBetween()` para la distancia (Haversine).
+- `flutter_map` (OpenStreetMap) — sin costo ni API key, preferido sobre `google_maps_flutter` por presupuesto académico.
+- Tiempo estimado = distancia ÷ velocidad promedio asumida (ej. 25-30 km/h en tráfico urbano). No se usa API de rutas externa por ahora.
+
+## Plan de 8 pasos (metodología Scrum, alineada al F-DC 124)
+
+1. ✅ Renombrar proyecto (`parkinguts` → `geopark`), sin tocar `applicationId`
+2. ✅ Reestructurar `lib/` en `models/ services/ widgets/ utils/`
+3. ✅ Extraer modelos: `Usuario`, `Espacio`, `Reserva` como clases Dart
+4. ✅ Mover la lógica de Firebase de las pantallas a `services/` (sin cambiar comportamiento aún)
+5. ⬜ Corregir los bugs listados arriba
+6. ⬜ Migrar el modelo de espacios a sótano/número, quitar los `24` hardcodeados
+7. ⬜ Escribir `database.rules.json` para los 3 roles
+8. ⬜ Construir CRUD de espacios + override con auditoría (`super_admin`) + geolocalización
+
+## Plan de trabajo por fases (ejecución de los pasos 5–8)
+
+Orden por dependencias. Al cerrar cada fase: `flutter analyze` + `flutter build apk --debug`, checklist de prueba en dispositivo para el usuario, y marcar aquí la fase y los bugs.
+
+- ⬜ **Fase 0 — Control de versiones:** `git init` local + commit inicial, para revisar cada cambio como diff y poder revertir.
+- ⬜ **Fase A — Limpieza y arreglos chicos (paso 5):** bug 3 (`Imagen/`), #16 (quitar `dispositivoId`), #19 (`cancelada_admin`), #14 (el admin usa los datos de la reserva, no los del QR), #17 (prefijo del QR, aceptando el viejo durante la transición).
+- ⬜ **Fase B — Expiración (bug 5):** hora del servidor (`.info/serverTimeOffset`) para calcular y comparar `fechaExpiracion`; el admin rechaza (y expira) un QR vencido; expiración perezosa de reservas `activa` vencidas al leer espacios/reservas.
+- ⬜ **Fase C — Consultas por usuario (#15):** reservas del usuario por consulta indexada, no descargando todo `reservas/`. Prerrequisito de la fase E.
+- ⬜ **Fase D — Sótanos y capacidad (paso 6 + bug 2):** `sotano`/`numero` en espacios y reservas, capacidad = nodos en `espacios/`, quitar los `24`, reservar con lista filtrable, migrar los espacios existentes.
+- ⬜ **Fase E — Reglas de seguridad (paso 7 + bugs 6 y 13):** `database.rules.json` para los 3 roles + validación de transiciones + índices; `firebase.json`; despliegue con Firebase CLI (el login lo hace el usuario).
+- ⬜ **Fase F — Super admin y geolocalización (paso 8):** secciones de `super_admin` en el panel admin (CRUD con bloqueo de borrado, override con motivo + `historialAuditoria`, gestión de roles); `geolocator` + `flutter_map`, distancia y tiempo estimado informativos.
+- ⬜ **Fase G — Calidad:** bug 7 (tests de modelos y lógica pura), #18 (un solo lugar para la navegación de sesión), warnings del analizador, reemplazar los `Map<String, String>` entre pantallas por modelos.
+
+**Tareas manuales del usuario (consola de Firebase):** revisar en `usuarios/` quién tiene `rol: 'admin'` por el bug 1 y bajarlo a `estudiante`; asegurar `rol: 'admin'` en cada admin legítimo; crear el primer `super_admin`.
+
+## Documentación relacionada (fuera de este repo, en otro chat del Project)
+
+- **F-DC 124:** documento de propuesta del proyecto (ya entregado).
+- **SRS (formato IEEE 830):** especificación de requisitos ya redactada previamente, pendiente de actualizar con todas las decisiones de arriba.
+- **F-DC 125:** documento adicional aún no iniciado (más extenso que el F-DC 124).
+- **Manual de usuario:** pendiente de actualizar — quitar el selector de duración de reserva (45/90/135/180 min) que no se va a implementar.

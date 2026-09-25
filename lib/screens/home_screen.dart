@@ -1,0 +1,557 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import '../models/espacio.dart';
+import '../models/reserva.dart';
+import '../services/auth_service.dart';
+import '../services/espacio_service.dart';
+import '../services/reserva_service.dart';
+import '../services/usuario_service.dart';
+import 'reservar_screen.dart';
+import 'qr_screen.dart';
+import 'perfil_screen.dart';
+import 'reservas_screen.dart';
+import 'inicio_screen.dart';
+
+class MyHomePage extends StatefulWidget {
+  final String userId;
+  final String email;
+  final VoidCallback onCerrarSesion;
+
+  const MyHomePage({
+    super.key,
+    required this.userId,
+    required this.email,
+    required this.onCerrarSesion,
+  });
+
+  @override
+  State<MyHomePage> createState() => _MyHomePageState();
+}
+
+class _MyHomePageState extends State<MyHomePage> {
+  int _selectedIndex = 0;
+  List<Map<String, String>> reservas = [];
+  bool _isLoading = true;
+  bool _isLoadingCancel = false;
+  String _nombre = '';
+  String _placa = '';
+  String? _fotoUrl;
+
+  // Variables para cupos
+  int _espaciosLibres = 0;
+  int _espaciosOcupados = 0;
+
+  // ✅ NOTIFICACIONES - Inicializar como lista DINÁMICA
+  List<Map<String, dynamic>> notificaciones = [];
+  int sinLeer = 0;
+
+  final _authService = AuthService();
+  final _usuarioService = UsuarioService();
+  final _espacioService = EspacioService();
+  final _reservaService = ReservaService();
+
+  // Escucha la reserva vigente mientras exista, sin importar la pestaña
+  // abierta, para enterarse de la entrada/salida/expiración/cancelación.
+  StreamSubscription<Reserva?>? _reservaSubscription;
+  // Mientras el usuario cancela desde aquí, el listener ignora la
+  // `cancelada` resultante (ya la maneja `_cancelarReserva`).
+  bool _cancelandoReserva = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _cargarDatosUsuario();
+    _cargarReservaActiva();
+    _cargarCupos();
+    _cargarNotificaciones();
+  }
+
+  @override
+  void dispose() {
+    _reservaSubscription?.cancel();
+    super.dispose();
+  }
+
+  /// (Re)inicia el listener sobre la reserva vigente, o lo detiene si no hay.
+  void _escucharReservaVigente() {
+    _reservaSubscription?.cancel();
+    _reservaSubscription = null;
+    if (reservas.isEmpty) return;
+
+    final reservaId = reservas.last['numeroReserva'];
+    if (reservaId == null) return;
+
+    _reservaSubscription = _reservaService.escucharReserva(reservaId).listen((
+      reserva,
+    ) {
+      if (reserva == null || !mounted) return;
+      // Ignora eventos de una reserva que ya no es la vigente.
+      if (reservas.isEmpty || reservas.last['numeroReserva'] != reserva.id) {
+        return;
+      }
+
+      if (reserva.estaVigente) {
+        if (reservas.last['estado'] != reserva.estado.valor) {
+          setState(() {
+            reservas[reservas.length - 1] = {
+              ...reservas.last,
+              'estado': reserva.estado.valor,
+            };
+          });
+        }
+      } else if (!(reserva.estado == EstadoReserva.cancelada &&
+          _cancelandoReserva)) {
+        _onReservaFinalizada(reserva.estado);
+      }
+    });
+  }
+
+  /// Hay una reserva `activa` o `en_curso`: no se puede reservar otra.
+  bool get _hayReservaVigente => reservas.any(
+    (r) =>
+        r['estado'] == EstadoReserva.activa.valor ||
+        r['estado'] == EstadoReserva.enCurso.valor,
+  );
+
+  // ✅ Cargar notificaciones desde Firebase (convertir a lista dinámica)
+  Future<void> _cargarNotificaciones() async {
+    final userId = _authService.usuarioActual?.uid;
+    if (userId == null) return;
+
+    try {
+      final tempList = await _usuarioService.obtenerNotificaciones(userId);
+
+      setState(() {
+        notificaciones = tempList; // ✅ Asignar lista dinámica
+        sinLeer = notificaciones.where((n) => n['leida'] == false).length;
+      });
+    } catch (e) {
+      print("Error cargando notificaciones: $e");
+      setState(() {
+        notificaciones = [];
+        sinLeer = 0;
+      });
+    }
+  }
+
+  // ✅ Guardar notificaciones en Firebase
+  Future<void> _guardarNotificaciones() async {
+    final userId = _authService.usuarioActual?.uid;
+    if (userId == null) return;
+
+    try {
+      await _usuarioService.guardarNotificaciones(userId, notificaciones);
+    } catch (e) {
+      print("Error guardando notificaciones: $e");
+    }
+  }
+
+  // ✅ AGREGAR NOTIFICACIÓN
+  void _agregarNotificacion(
+    String titulo,
+    String mensaje, {
+    String tipo = 'confirmada',
+  }) {
+    final nuevaNoti = {
+      'tipo': tipo,
+      'titulo': titulo,
+      'mensaje': mensaje,
+      'tiempo': _getTiempoRelativo(),
+      'leida': false,
+    };
+
+    setState(() {
+      notificaciones.insert(0, nuevaNoti);
+      sinLeer++;
+    });
+
+    _guardarNotificaciones();
+  }
+
+  String _getTiempoRelativo() {
+    return 'Ahora mismo';
+  }
+
+  Future<void> _cargarCupos() async {
+    try {
+      final espacios = await _espacioService.obtenerEspacios();
+
+      int libres = 0;
+      int ocupados = 0;
+
+      for (final espacio in espacios) {
+        if (espacio.estado == EstadoEspacio.disponible) {
+          libres++;
+        } else if (espacio.estado == EstadoEspacio.ocupado) {
+          ocupados++;
+        }
+      }
+
+      setState(() {
+        _espaciosLibres = libres;
+        _espaciosOcupados = ocupados;
+      });
+    } catch (e) {
+      print("Error cargando cupos: $e");
+    }
+  }
+
+  Future<void> _cargarDatosUsuario() async {
+    final userId = _authService.usuarioActual?.uid;
+    if (userId == null) return;
+
+    try {
+      final usuario = await _usuarioService.obtenerUsuario(userId);
+      if (usuario != null) {
+        setState(() {
+          _nombre = usuario.nombre.isNotEmpty
+              ? usuario.nombre
+              : widget.email.split('@').first;
+          _placa = usuario.placa;
+          _fotoUrl = usuario.fotoUrl;
+        });
+      } else {
+        setState(() {
+          _nombre = widget.email.split('@').first;
+          _placa = '';
+        });
+      }
+    } catch (e) {
+      print("Error cargando datos: $e");
+      setState(() {
+        _nombre = widget.email.split('@').first;
+        _placa = '';
+      });
+    }
+  }
+
+  Future<void> _cargarReservaActiva() async {
+    final userId = _authService.usuarioActual?.uid;
+    if (userId == null) {
+      setState(() => _isLoading = false);
+      return;
+    }
+
+    setState(() => _isLoading = true);
+
+    try {
+      final reservasUsuario = await _reservaService.obtenerReservasDeUsuario(
+        userId,
+      );
+
+      if (mounted) {
+        List<Map<String, String>> tempReservas = [];
+
+        for (final reserva in reservasUsuario) {
+          if (reserva.estaVigente) {
+            tempReservas.add(_reservaAMapa(reserva));
+            break;
+          }
+        }
+
+        setState(() {
+          reservas = tempReservas;
+        });
+        _escucharReservaVigente();
+      }
+    } catch (e) {
+      print("Error cargando reserva: $e");
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  /// Forma de mapa que usan hoy las pantallas hijas (QR, Inicio, Reservar).
+  Map<String, String> _reservaAMapa(Reserva reserva) {
+    return {
+      'espacio': reserva.espacio.toString(),
+      'seccion': reserva.seccion,
+      'fecha': reserva.fecha,
+      'horaInicio': reserva.horaInicio,
+      'numeroReserva': reserva.id,
+      'estado': reserva.estado.valor,
+      'fechaExpiracion': reserva.fechaExpiracion.toIso8601String(),
+    };
+  }
+
+  void _onItemTapped(int index) {
+    setState(() => _selectedIndex = index);
+  }
+
+  void _agregarReserva(Map<String, String> reserva) {
+    setState(() {
+      reservas.clear();
+      reservas.add(reserva);
+    });
+    _escucharReservaVigente();
+
+    // ✅ NOTIFICACIÓN: Reserva confirmada
+    _agregarNotificacion(
+      '✅ Reserva confirmada',
+      'Tu espacio #${reserva['espacio']} ha sido reservado correctamente.',
+    );
+
+    _cargarCupos();
+    setState(() => _selectedIndex = 3);
+  }
+
+  void _actualizarPerfil(
+    String nuevoNombre,
+    String nuevaPlaca,
+    String? nuevaFotoUrl,
+  ) {
+    setState(() {
+      _nombre = nuevoNombre;
+      _placa = nuevaPlaca;
+      if (nuevaFotoUrl != null) _fotoUrl = nuevaFotoUrl;
+    });
+  }
+
+  Future<void> _cancelarReserva() async {
+    if (reservas.isEmpty) return;
+
+    final reserva = reservas.last;
+    final espacio = reserva['espacio'];
+    final numeroReserva = reserva['numeroReserva'];
+
+    setState(() => _isLoadingCancel = true);
+    _cancelandoReserva = true;
+
+    try {
+      await _reservaService.cancelarReserva(
+        reservaId: numeroReserva!,
+        espacioId: espacio!,
+      );
+
+      _cargarCupos();
+
+      if (mounted) {
+        setState(() {
+          reservas.clear();
+        });
+        _escucharReservaVigente();
+
+        // ✅ NOTIFICACIÓN: Reserva cancelada
+        _agregarNotificacion(
+          '❌ Reserva cancelada',
+          'Has cancelado tu reserva del espacio #$espacio.',
+          tipo: 'cancelada',
+        );
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('✅ Reserva cancelada'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      print("Error al cancelar: $e");
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+        );
+      }
+    } finally {
+      _cancelandoReserva = false;
+      if (mounted) setState(() => _isLoadingCancel = false);
+    }
+  }
+
+  /// La reserva terminó en Firebase (la finalizó el admin, expiró o la
+  /// canceló alguien más). Solo actualiza el estado local: no escribe en la
+  /// reserva. Puede llamarse varias veces para la misma reserva (listener de
+  /// esta pantalla, listener y temporizador de `QRScreen`), por eso sale si
+  /// ya no hay reserva.
+  void _onReservaFinalizada(EstadoReserva estadoFinal) {
+    if (reservas.isEmpty) return;
+
+    final espacio = reservas.last['espacio'];
+    setState(() => reservas.clear());
+    _escucharReservaVigente();
+    _cargarCupos();
+
+    switch (estadoFinal) {
+      case EstadoReserva.completada:
+        _agregarNotificacion(
+          '🏁 Reserva finalizada',
+          'Registraste la salida del espacio #$espacio.',
+        );
+      case EstadoReserva.expirada:
+        _agregarNotificacion(
+          '⏰ Reserva expirada',
+          'Tu reserva del espacio #$espacio expiró porque no se validó el ingreso a tiempo.',
+          tipo: 'expirada',
+        );
+      case EstadoReserva.cancelada:
+        _agregarNotificacion(
+          '❌ Reserva cancelada',
+          'Tu reserva del espacio #$espacio fue cancelada.',
+          tipo: 'cancelada',
+        );
+      case EstadoReserva.activa:
+      case EstadoReserva.enCurso:
+        break;
+    }
+  }
+
+  void _marcarLeidas() {
+    setState(() {
+      for (var i = 0; i < notificaciones.length; i++) {
+        notificaciones[i]['leida'] = true;
+      }
+      sinLeer = 0;
+    });
+    _guardarNotificaciones();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_isLoading) {
+      return const Scaffold(
+        backgroundColor: Color(0xFF0A0A0F),
+        body: Center(
+          child: CircularProgressIndicator(color: Color(0xFF2171E5)),
+        ),
+      );
+    }
+
+    final reservasActivas = reservas
+        .where((r) => r['estado'] == 'activa' || r['estado'] == 'en_curso')
+        .length;
+
+    final List<Widget> _pages = [
+      InicioScreen(
+        onNavegar: _onItemTapped,
+        notificaciones: notificaciones,
+        sinLeer: sinLeer,
+        onMarcarLeidas: _marcarLeidas,
+        nombre: _nombre,
+        cuposDisponibles: _espaciosLibres,
+        reservasActivas: reservasActivas,
+        historialReservas: reservas.toList(),
+      ),
+      ReservasScreen(),
+      ReservarScreen(
+        onReservaConfirmada: _agregarReserva,
+        onNavegar: _onItemTapped,
+        hayReservaActiva: _hayReservaVigente,
+        userId: widget.userId,
+      ),
+      QRScreen(
+        reservas: reservas,
+        onCancelarReserva: _cancelarReserva,
+        onReservaFinalizada: _onReservaFinalizada,
+      ),
+      PerfilScreen(
+        nombre: _nombre,
+        correo: widget.email,
+        placa: _placa,
+        fotoUrl: _fotoUrl,
+        notificaciones: notificaciones, // ✅ PASAR NOTIFICACIONES
+        onCerrarSesion: widget.onCerrarSesion,
+        onActualizar: _actualizarPerfil,
+      ),
+    ];
+
+    return WillPopScope(
+      onWillPop: () async {
+        if (_selectedIndex != 0) {
+          setState(() => _selectedIndex = 0);
+          return false;
+        } else {
+          final shouldPop = await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+              backgroundColor: const Color(0xFF1A1A2A),
+              title: const Text(
+                'Salir de la app',
+                style: TextStyle(color: Colors.white),
+              ),
+              content: const Text(
+                '¿Estás seguro que deseas salir?',
+                style: TextStyle(color: Color(0xFF9AB8D4)),
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text(
+                    'Cancelar',
+                    style: TextStyle(color: Color(0xFF3D6E9E)),
+                  ),
+                ),
+                ElevatedButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.red,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: const Text(
+                    'Salir',
+                    style: TextStyle(color: Colors.white),
+                  ),
+                ),
+              ],
+            ),
+          );
+          return shouldPop ?? false;
+        }
+      },
+      child: Scaffold(
+        backgroundColor: const Color(0xFF0A0A0F),
+        body: _pages[_selectedIndex],
+        bottomNavigationBar: BottomNavigationBar(
+          currentIndex: _selectedIndex,
+          onTap: _onItemTapped,
+          type: BottomNavigationBarType.fixed,
+          backgroundColor: const Color(0xFF1A1A2A),
+          selectedItemColor: const Color(0xFF2171E5),
+          unselectedItemColor: const Color(0xFF5B9BD5),
+          elevation: 0,
+          showSelectedLabels: true,
+          showUnselectedLabels: true,
+          selectedLabelStyle: const TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 11,
+          ),
+          unselectedLabelStyle: const TextStyle(
+            fontWeight: FontWeight.w500,
+            fontSize: 10,
+          ),
+          items: const [
+            BottomNavigationBarItem(
+              icon: Icon(Icons.home_outlined),
+              activeIcon: Icon(Icons.home),
+              label: 'Inicio',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.history_outlined),
+              activeIcon: Icon(Icons.history),
+              label: 'Reservas',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.local_parking_outlined),
+              activeIcon: Icon(Icons.local_parking),
+              label: 'Reservar',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.qr_code_outlined),
+              activeIcon: Icon(Icons.qr_code),
+              label: 'QR',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.person_outline),
+              activeIcon: Icon(Icons.person),
+              label: 'Perfil',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

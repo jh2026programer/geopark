@@ -1,0 +1,49 @@
+{
+  "project_info": {
+    "project_number": "873525097340",
+    "firebase_url": "https://testfirebase-61235-default-rtdb.firebaseio.com",
+    "project_id": "testfirebase-61235",
+    "storage_bucket": "testfirebase-61235.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:873525097340:android:292c35ea97977e3aebaaf9",
+        "android_client_info": {
+          "package_name": "com.example.parkinguts"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBsLcIWiOICMpNnWzvITomOUlbF0vQrB30"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:873525097340:android:181e1b2fbec07846ebaaf9",
+        "android_client_info": {
+          "package_name": "com.example.test_firebase"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBsLcIWiOICMpNnWzvITomOUlbF0vQrB30"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

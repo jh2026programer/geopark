@@ -1,0 +1,726 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import '../models/espacio.dart';
+import '../services/auth_service.dart';
+import '../services/espacio_service.dart';
+import '../services/reserva_service.dart';
+import '../services/usuario_service.dart';
+import 'admin_reservas_screen.dart';
+import 'admin_qr_screen.dart';
+import 'login_screen.dart';
+import '../main.dart';
+
+class AdminHomePage extends StatefulWidget {
+  final VoidCallback onCerrarSesion;
+  const AdminHomePage({required this.onCerrarSesion});
+
+  @override
+  State<AdminHomePage> createState() => _AdminHomePageState();
+}
+
+class _AdminHomePageState extends State<AdminHomePage> {
+  int _selectedIndex = 0;
+
+  int _espaciosLibres = 0;
+  int _espaciosOcupados = 0;
+  int _reservasHoy = 0;
+  bool _isLoading = true;
+
+  final List<StreamSubscription> _listeners = [];
+  final _authService = AuthService();
+  final _usuarioService = UsuarioService();
+  final _espacioService = EspacioService();
+  final _reservaService = ReservaService();
+
+  @override
+  void initState() {
+    super.initState();
+    _inicializarEspaciosSiNoExisten();
+    _iniciarListeners();
+  }
+
+  Future<void> _inicializarEspaciosSiNoExisten() async {
+    if (!await _espacioService.existenEspacios()) {
+      print("🟢 Inicializando 24 espacios...");
+      await _espacioService.crearEspacios(24);
+      print("✅ 24 espacios creados");
+    }
+  }
+
+  Future<void> _actualizarStats() async {
+    if (!mounted) return;
+
+    try {
+      final hoy = DateTime.now();
+      final fechaHoy = '${hoy.day}/${hoy.month}/${hoy.year}';
+
+      // Ambas lecturas se lanzan en paralelo.
+      final espaciosFuture = _espacioService.obtenerEspacios();
+      final reservasFuture = _reservaService.obtenerReservas();
+      final espacios = await espaciosFuture;
+      final reservas = await reservasFuture;
+
+      int libres = 0, ocupados = 0;
+      int reservasHoyCount = 0;
+
+      // Manejar espacios
+      for (final espacio in espacios) {
+        if (espacio.estado == EstadoEspacio.disponible) {
+          libres++;
+        } else if (espacio.estado == EstadoEspacio.ocupado) {
+          ocupados++;
+        }
+      }
+
+      // Contar reservas activas hoy
+      for (final reserva in reservas) {
+        if (reserva.fecha == fechaHoy && reserva.estaVigente) {
+          reservasHoyCount++;
+        }
+      }
+
+      print(
+        "📊 FINAL - Libres: $libres, Ocupados: $ocupados, ReservasHoy: $reservasHoyCount",
+      );
+
+      if (mounted) {
+        setState(() {
+          _espaciosLibres = libres;
+          _espaciosOcupados = ocupados;
+          _reservasHoy = reservasHoyCount;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      print("❌ Error: $e");
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  void _iniciarListeners() {
+    _listeners.add(
+      _espacioService.escucharEspacios().listen((_) => _actualizarStats()),
+    );
+    _listeners.add(
+      _reservaService.escucharReservas().listen((_) => _actualizarStats()),
+    );
+  }
+
+  @override
+  void dispose() {
+    for (final listener in _listeners) {
+      listener.cancel();
+    }
+    super.dispose();
+  }
+
+  void _onItemTapped(int index) {
+    setState(() => _selectedIndex = index);
+  }
+
+  void _cerrarSesionReal() async {
+    print("🟢 Admin cerrando sesión...");
+
+    try {
+      final user = _authService.usuarioActual;
+      if (user != null) {
+        await _usuarioService.limpiarDispositivo(user.uid);
+      }
+      await _authService.cerrarSesion();
+      await Future.delayed(const Duration(milliseconds: 300));
+      navigatorKey.currentState?.pushAndRemoveUntil(
+        MaterialPageRoute(builder: (context) => const AuthScreen()),
+        (route) => false,
+      );
+    } catch (e) {
+      print("❌ Error: $e");
+      navigatorKey.currentState?.pushAndRemoveUntil(
+        MaterialPageRoute(builder: (context) => const AuthScreen()),
+        (route) => false,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final List<Widget> _pages = [
+      AdminInicioScreen(
+        key: ValueKey('admin_inicio_${_reservasHoy}_${_espaciosLibres}'),
+        onCerrarSesion: _cerrarSesionReal,
+        espaciosLibres: _espaciosLibres,
+        espaciosOcupados: _espaciosOcupados,
+        reservasHoy: _reservasHoy,
+        isLoading: _isLoading,
+        onNavegar: _onItemTapped,
+      ),
+      AdminReservasScreen(),
+      AdminQRScreen(),
+    ];
+
+    return WillPopScope(
+      onWillPop: () async {
+        if (_selectedIndex != 0) {
+          setState(() => _selectedIndex = 0);
+          return false;
+        } else {
+          final shouldPop = await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+              backgroundColor: const Color(0xFF1A1A2A),
+              title: const Text(
+                'Salir de la app',
+                style: TextStyle(color: Colors.white),
+              ),
+              content: const Text(
+                '¿Estás seguro que deseas salir?',
+                style: TextStyle(color: Color(0xFF9AB8D4)),
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text(
+                    'Cancelar',
+                    style: TextStyle(color: Color(0xFF3D6E9E)),
+                  ),
+                ),
+                ElevatedButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.red,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: const Text(
+                    'Salir',
+                    style: TextStyle(color: Colors.white),
+                  ),
+                ),
+              ],
+            ),
+          );
+          return shouldPop ?? false;
+        }
+      },
+      child: Scaffold(
+        backgroundColor: const Color(0xFF0A0A0F),
+        body: _pages[_selectedIndex],
+        // ✅ MENÚ DE NAVEGACIÓN REDISEÑADO - Mismo estilo que usuario
+        bottomNavigationBar: BottomNavigationBar(
+          currentIndex: _selectedIndex,
+          onTap: _onItemTapped,
+          type: BottomNavigationBarType.fixed,
+          backgroundColor: const Color(
+            0xFF1A1A2A,
+          ), // Fondo oscuro que contrasta
+          selectedItemColor: const Color(
+            0xFF2171E5,
+          ), // Azul brillante para el seleccionado
+          unselectedItemColor: const Color(
+            0xFF5B9BD5,
+          ), // Azul claro para los demás
+          elevation: 0, // Sin sombra
+          showSelectedLabels: true,
+          showUnselectedLabels: true,
+          selectedLabelStyle: const TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 11,
+          ),
+          unselectedLabelStyle: const TextStyle(
+            fontWeight: FontWeight.w500,
+            fontSize: 10,
+          ),
+          items: const [
+            BottomNavigationBarItem(
+              icon: Icon(Icons.home_outlined),
+              activeIcon: Icon(Icons.home),
+              label: 'Inicio',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.list_alt_outlined),
+              activeIcon: Icon(Icons.list_alt),
+              label: 'Reservas',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.qr_code_scanner_outlined),
+              activeIcon: Icon(Icons.qr_code_scanner),
+              label: 'Escanear',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// AdminInicioScreen REDISEÑADO (sin cambios, ya estaba bien)
+class AdminInicioScreen extends StatelessWidget {
+  final VoidCallback onCerrarSesion;
+  final int espaciosLibres;
+  final int espaciosOcupados;
+  final int reservasHoy;
+  final bool isLoading;
+  final Function(int) onNavegar;
+
+  const AdminInicioScreen({
+    super.key,
+    required this.onCerrarSesion,
+    required this.espaciosLibres,
+    required this.espaciosOcupados,
+    required this.reservasHoy,
+    required this.isLoading,
+    required this.onNavegar,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final porcentajeLibres = espaciosLibres / 24;
+    final porcentajeOcupados = espaciosOcupados / 24;
+    final porcentajeReservas = reservasHoy / 24;
+
+    return Scaffold(
+      backgroundColor: const Color(0xFF0F0F17),
+      body: isLoading
+          ? const Center(
+              child: CircularProgressIndicator(color: Color(0xFF2171E5)),
+            )
+          : CustomScrollView(
+              slivers: [
+                // Hero Section
+                SliverToBoxAdapter(
+                  child: Container(
+                    decoration: const BoxDecoration(color: Color(0xFF0D1B3E)),
+                    child: Stack(
+                      children: [
+                        // Glow effects
+                        Positioned(
+                          top: -60,
+                          right: -50,
+                          child: Container(
+                            width: 200,
+                            height: 200,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF2171E5).withOpacity(0.18),
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          bottom: -40,
+                          left: -30,
+                          child: Container(
+                            width: 140,
+                            height: 140,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF0A3A8C).withOpacity(0.25),
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          top: 40,
+                          left: 80,
+                          child: Container(
+                            width: 90,
+                            height: 90,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF1A5CB0).withOpacity(0.12),
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                        // Content
+                        SafeArea(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
+                            child: Column(
+                              children: [
+                                // Top bar
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Container(
+                                          width: 36,
+                                          height: 36,
+                                          decoration: BoxDecoration(
+                                            color: Colors.white.withOpacity(
+                                              0.1,
+                                            ),
+                                            borderRadius: BorderRadius.circular(
+                                              11,
+                                            ),
+                                            border: Border.all(
+                                              color: Colors.white.withOpacity(
+                                                0.15,
+                                              ),
+                                            ),
+                                          ),
+                                          child: const Icon(
+                                            Icons.directions_car,
+                                            color: Colors.white,
+                                            size: 20,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 9),
+                                        Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: const [
+                                            Text(
+                                              'UTS Parking',
+                                              style: TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                            Text(
+                                              'ADMINISTRADOR',
+                                              style: TextStyle(
+                                                color: Color(0xFF5B9BD5),
+                                                fontSize: 8,
+                                                letterSpacing: 1.5,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                    GestureDetector(
+                                      onTap: onCerrarSesion,
+                                      child: Container(
+                                        width: 34,
+                                        height: 34,
+                                        decoration: BoxDecoration(
+                                          color: const Color(
+                                            0xFFEF4444,
+                                          ).withOpacity(0.12),
+                                          border: Border.all(
+                                            color: const Color(
+                                              0xFFEF4444,
+                                            ).withOpacity(0.2),
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            11,
+                                          ),
+                                        ),
+                                        child: const Icon(
+                                          Icons.logout,
+                                          color: Color(0xFFF87171),
+                                          size: 17,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 18),
+                                // Greeting
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(
+                                      0xFFFB923C,
+                                    ).withOpacity(0.15),
+                                    border: Border.all(
+                                      color: const Color(
+                                        0xFFFB923C,
+                                      ).withOpacity(0.3),
+                                    ),
+                                    borderRadius: BorderRadius.circular(99),
+                                  ),
+                                  child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.admin_panel_settings,
+                                        color: Color(0xFFFB923C),
+                                        size: 10,
+                                      ),
+                                      SizedBox(width: 5),
+                                      Text(
+                                        'Admin · Acceso total',
+                                        style: TextStyle(
+                                          color: Color(0xFFFB923C),
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                const Text(
+                                  'Panel de control',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: -0.4,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                const Text(
+                                  'Estado en tiempo real del parqueadero',
+                                  style: TextStyle(
+                                    color: Color(0xFF3D6E9E),
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                // Stats Grid usando SliverGrid
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(14, 16, 14, 0),
+                  sliver: SliverGrid(
+                    delegate: SliverChildListDelegate([
+                      _statCard(
+                        icon: Icons.local_parking,
+                        value: espaciosLibres,
+                        total: 24,
+                        label: 'Espacios libres',
+                        color: const Color(0xFF2171E5),
+                        progress: porcentajeLibres,
+                      ),
+                      _statCard(
+                        icon: Icons.two_wheeler,
+                        value: espaciosOcupados,
+                        total: 24,
+                        label: 'Ocupados ahora',
+                        color: const Color(0xFF22C55E),
+                        progress: porcentajeOcupados,
+                      ),
+                      _statCard(
+                        icon: Icons.calendar_today,
+                        value: reservasHoy,
+                        total: null,
+                        label: 'Reservas hoy',
+                        color: const Color(0xFFF59E0B),
+                        progress: porcentajeReservas,
+                      ),
+                      _statCard(
+                        icon: Icons.grid_on,
+                        value: 24,
+                        total: null,
+                        label: 'Espacios totales',
+                        color: const Color(0xFFA78BFA),
+                        progress: 1.0,
+                      ),
+                    ]),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          mainAxisSpacing: 8,
+                          crossAxisSpacing: 8,
+                          childAspectRatio: 1.5,
+                        ),
+                  ),
+                ),
+                // Acceso rápido
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 16, 14, 20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Acceso rápido',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        _quickAccessItem(
+                          icon: Icons.list_alt,
+                          title: 'Ver reservas activas',
+                          subtitle: 'Gestionar reservas en curso',
+                          count: reservasHoy,
+                          iconBg: const Color(0xFF2171E5).withOpacity(0.2),
+                          iconColor: const Color(0xFF5B9BD5),
+                          onTap: () => onNavegar(1),
+                        ),
+                        const SizedBox(height: 8),
+                        _quickAccessItem(
+                          icon: Icons.qr_code_scanner,
+                          title: 'Escanear código QR',
+                          subtitle: 'Registrar entrada / salida',
+                          count: null,
+                          iconBg: const Color(0xFF22C55E).withOpacity(0.15),
+                          iconColor: const Color(0xFF22C55E),
+                          onTap: () => onNavegar(2),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+
+  Widget _statCard({
+    required IconData icon,
+    required int value,
+    int? total,
+    required String label,
+    required Color color,
+    required double progress,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1A1A2A),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.white.withOpacity(0.05)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: color.withOpacity(0.15),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, color: color, size: 15),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                value.toString(),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w900,
+                  height: 1,
+                ),
+              ),
+              if (total != null)
+                Padding(
+                  padding: const EdgeInsets.only(left: 2),
+                  child: Text(
+                    '/$total',
+                    style: const TextStyle(
+                      color: Color(0xFF3D6E9E),
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: const TextStyle(color: Color(0xFF3D6E9E), fontSize: 9),
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: LinearProgressIndicator(
+              value: progress.clamp(0.0, 1.0),
+              minHeight: 2,
+              backgroundColor: Colors.white.withOpacity(0.06),
+              valueColor: AlwaysStoppedAnimation<Color>(color),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _quickAccessItem({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    int? count,
+    required Color iconBg,
+    required Color iconColor,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1A1A2A),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.white.withOpacity(0.05)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: iconBg,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, color: iconColor, size: 16),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      color: Color(0xFF3D6E9E),
+                      fontSize: 9,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (count != null)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF2171E5).withOpacity(0.2),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Text(
+                  count.toString(),
+                  style: const TextStyle(
+                    color: Color(0xFF5B9BD5),
+                    fontSize: 9,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            const Icon(Icons.chevron_right, color: Color(0xFF2A2A3D), size: 14),
+          ],
+        ),
+      ),
+    );
+  }
+}
