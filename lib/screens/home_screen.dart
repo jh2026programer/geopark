@@ -389,6 +389,12 @@ class _MyHomePageState extends State<MyHomePage> {
           'Tu reserva del espacio #$espacio fue cancelada.',
           tipo: 'cancelada',
         );
+      case EstadoReserva.canceladaAdmin:
+        _agregarNotificacion(
+          '❌ Reserva cancelada por administración',
+          'Un administrador canceló tu reserva del espacio #$espacio.',
+          tipo: 'cancelada',
+        );
       case EstadoReserva.activa:
       case EstadoReserva.enCurso:
         break;

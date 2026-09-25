@@ -4,6 +4,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../models/reserva.dart';
 import '../services/auth_service.dart';
 import '../services/reserva_service.dart';
+import '../utils/codigo_qr.dart';
 
 class QRScreen extends StatefulWidget {
   final List<Map<String, String>> reservas;
@@ -73,9 +74,9 @@ class _QRScreenState extends State<QRScreen> {
                 _esModoSalida = true;
                 _timer?.cancel();
               });
-            } else if (estado == EstadoReserva.cancelada ||
-                estado == EstadoReserva.completada ||
-                estado == EstadoReserva.expirada) {
+            } else if (!reserva.estaVigente) {
+              // Cualquier estado final: completada, expirada, cancelada o
+              // cancelada_admin.
               _timer?.cancel();
               final esCancelacionPropia =
                   estado == EstadoReserva.cancelada && _cancelacionPropia;
@@ -154,13 +155,13 @@ class _QRScreenState extends State<QRScreen> {
   }
 
   String _generarDatosQR(Map<String, String> reserva) {
-    final userId = _authService.usuarioActual?.uid ?? '';
-    return 'PARKING-UTS|ENTRADA|'
-        'RES:${reserva['numeroReserva']}|'
-        'ESP:${reserva['espacio']}|'
-        'SEC:${reserva['seccion']}|'
-        'HORA:${reserva['horaInicio']}|'
-        'UID:$userId';
+    return CodigoQrReserva.generar(
+      reservaId: reserva['numeroReserva'] ?? '',
+      espacio: reserva['espacio'] ?? '',
+      seccion: reserva['seccion'] ?? '',
+      horaInicio: reserva['horaInicio'] ?? '',
+      usuarioId: _authService.usuarioActual?.uid ?? '',
+    );
   }
 
   void _cancelarReservaManual() {

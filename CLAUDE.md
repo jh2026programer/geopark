@@ -15,9 +15,10 @@ Flutter (exclusivo Android por ahora), Firebase (Auth, Realtime Database, Storag
   - `screens/` (16 archivos) — UI. Ya no importan paquetes de Firebase; usan los servicios.
   - `models/` — `Usuario` (+ enum `RolUsuario`), `Espacio` (+ `EstadoEspacio`), `Reserva` (+ `EstadoReserva`). Reflejan los datos **tal como están hoy** en Firebase, no el modelo objetivo.
   - `services/` — único punto de acceso a Firebase: `AuthService`, `UsuarioService` (incluye foto en Storage y notificaciones), `EspacioService`, `ReservaService` (incluye los cambios de `espacios/` que acompañan a una reserva). `auth_service.dart` re-exporta `FirebaseAuthException` y `User`.
-  - `widgets/`, `utils/` — vacías (con `.gitkeep`).
+  - `utils/` — `codigo_qr.dart`: formato único del QR de reserva (generar/leer).
+  - `widgets/` — vacía (con `.gitkeep`).
 - Las pantallas siguen pasándose reservas como `Map<String, String>` entre sí (home → QR, inicio, reservar); los servicios devuelven modelos y las pantallas los convierten a esos mapas. Reemplazar los mapas por modelos queda para un refactor posterior.
-- Datos reales en Firebase hoy (difieren del modelo objetivo): `usuarios/{uid}` usa `nombre`/`email` (no `nombreCompleto`/`correo`) + `fechaRegistro`, `ultimoAcceso`, `dispositivoId`, `fotoUrl`, `notificaciones` (lista). `espacios/{n}` tiene `estado`, `usuarioId`, `reservaId`, `horaEntrada` (sin sótano; la "Sección A/B" la deriva la UI del número). `reservas/{RES-<ms>}` guarda `espacio` como String, `fecha` (`d/m/yyyy`), `horaInicio` (`HH:mm`), `fechaReserva`, `fechaExpiracion` (UTC), `horaEntrada`, `horaSalida`, `tiempoTotal`.
+- Datos reales en Firebase hoy (difieren del modelo objetivo): `usuarios/{uid}` usa `nombre`/`email` (no `nombreCompleto`/`correo`) + `fechaRegistro`, `ultimoAcceso`, `fotoUrl`, `notificaciones` (lista). (`dispositivoId` se eliminó del código; en Firebase nunca tuvo valores distintos de `null`.) `espacios/{n}` tiene `estado`, `usuarioId`, `reservaId`, `horaEntrada` (sin sótano; la "Sección A/B" la deriva la UI del número). `reservas/{RES-<ms>}` guarda `espacio` como String, `fecha` (`d/m/yyyy`), `horaInicio` (`HH:mm`), `fechaReserva`, `fechaExpiracion` (UTC), `horaEntrada`, `horaSalida`, `tiempoTotal`.
 
 ## Decisiones de diseño ya tomadas (no reabrir sin avisar)
 
@@ -59,7 +60,7 @@ El formato de la clave `espacioId` con sótano se define en la fase D (paso 6).
 
 1. ✅ **Corregido.** `register_screen.dart` asignaba `rol='admin'` si el correo terminaba en `@admin.uts.edu.co`; ahora todo registro nuevo es `estudiante`. El dominio `@admin.uts.edu.co` se sigue aceptando como correo institucional válido en registro/login/recuperación (no otorga permisos). **Pendiente fuera del código:** los usuarios que se registraron con ese dominio antes del arreglo siguen teniendo `rol: 'admin'` en Firebase — revisar `usuarios/` a mano.
 2. Capacidad hardcodeada en `24` en ~5 archivos (`admin_home_screen.dart`, `reservar_screen.dart`, `inicio_screen.dart`) — debe salir de una fuente única.
-3. `pubspec.yaml` referencia `assets: Imagen/`, carpeta que no existe en el proyecto.
+3. ✅ **Corregido.** `pubspec.yaml` referenciaba `assets: Imagen/`, carpeta inexistente y sin uso; se quitó la sección `assets`.
 4. ✅ **Corregido.** Condición de carrera al reservar el mismo espacio casi a la vez. `ReservaService.crearReserva` ahora reclama el espacio con `runTransaction` sobre `espacios/{n}` (solo confirma si está `disponible`) y después escribe la reserva; si esa escritura falla, libera el espacio con otra transacción que solo actúa si sigue reservado por esa reserva. Si pierde la carrera lanza `EspacioNoDisponibleException` y `reservar_screen` muestra "Espacio no disponible". Riesgo residual: si la app muere entre el reclamo y la escritura de la reserva (o falla la liberación), el espacio queda `reservado` con un `reservaId` inexistente — lo resolverá el override del `super_admin` (paso 8).
 5. La expiración de 10 min solo existe en el celular del usuario: `expirarReserva` solo se llama desde `qr_screen` (con su `Timer`). Si el usuario reserva y cierra la app, **nadie expira la reserva y el espacio queda `reservado` para siempre**. Además `admin_qr_screen` no valida `fechaExpiracion` al escanear, y la fecha se calcula con el reloj del celular. Solución decidida: expiración perezosa + rechazo en el admin (ver "Decisiones de diseño").
 6. No existe `database.rules.json` versionado en el repo.
@@ -70,12 +71,12 @@ El formato de la clave `espacioId` con sótano se define en la fase D (paso 6).
 11. ✅ **Corregido.** `home_screen` solo se enteraba de que la reserva terminó si la pestaña QR estaba abierta. Ahora `home_screen` tiene su propio listener sobre la reserva vigente (`_escucharReservaVigente`), activo en cualquier pestaña: actualiza el `estado` local al pasar a `en_curso` y llama a `_onReservaFinalizada` al terminar. El listener de `QRScreen` se mantiene (lo necesita la ruta del historial); `_onReservaFinalizada` es idempotente. De paso se corrigió `hayReservaActiva`, que solo miraba `'activa'`: con una reserva `en_curso` cargada al abrir la app permitía reservar un segundo espacio.
 12. ✅ **Corregido.** Al abrir el QR desde el historial (`reservas_screen`, ruta con `Navigator.push`), después de cancelar o finalizar seguía mostrando el QR viejo. Ahora `_abrirQR` guarda la ruta y la cierra (una sola vez, solo si sigue abierta) al cancelar con éxito o al recibir `onReservaFinalizada`; si la cancelación falla, el QR queda abierto para reintentar. La notificación la agrega el listener de `home_screen` (#11).
 13. Las transiciones de estado solo se validan en el cliente, leyendo antes de escribir: p. ej. `expirarReserva` lee `activa` y luego escribe, así que si el admin registra la entrada en ese mismo instante la expiración puede pisarla; y nada impide cancelar una reserva ya `completada`. Las escrituras ya son multi-ruta, así que basta con que `database.rules.json` (#6, paso 7) valide las transiciones permitidas (`activa→en_curso|cancelada|expirada`, `en_curso→completada`, espacio `0→2` solo al reservar, etc.) para que el servidor rechace la operación completa.
-14. **Seguridad:** `admin_qr_screen` busca la reserva por el `RES` del QR, pero escribe en el espacio `ESP` y con el usuario `UID` **tal como vienen en el QR** (texto plano, sin firma). Un QR alterado marca ocupado otro espacio. Usar `reserva.espacio`/`reserva.usuarioId` de la BD; el QR solo identifica la reserva.
+14. ✅ **Corregido.** **Seguridad:** `admin_qr_screen` buscaba la reserva por el `RES` del QR, pero escribía en el espacio `ESP` y con el usuario `UID` **tal como venían en el QR** (texto plano, sin firma). Ahora usa `reserva.espacio`/`reserva.usuarioId` de la BD y, si el `ESP`/`UID` del QR no coinciden con la reserva, rechaza el QR como alterado.
 15. `ReservaService.obtenerReservasDeUsuario` (home, perfil, historial) descarga **todo** `reservas/` y filtra en el celular: cada estudiante recibe las reservas ajenas (privacidad) y, con reglas que limiten a cada estudiante a lo suyo (paso 7), esas pantallas dejan de funcionar. Usar `orderByChild('usuarioId').equalTo(uid)` + `.indexOn`. **Debe hacerse antes o junto con el paso 7.**
-16. `dispositivoId` es un campo muerto (solo se escribe `null`). Decidido: eliminarlo.
-17. El QR empieza por `PARKING-UTS` (nombre viejo). Cosmético.
+16. ✅ **Corregido.** `dispositivoId` era un campo muerto (solo se escribía `null`); eliminado del modelo, el servicio y los cierres de sesión.
+17. ✅ **Corregido.** El QR empezaba por `PARKING-UTS`. Ahora genera `GEOPARK|…` (formato centralizado en `utils/codigo_qr.dart`) y al leer sigue aceptando `PARKING-UTS` para no invalidar reservas en curso.
 18. Navegación de sesión duplicada: `main.dart` decide la pantalla con un `StreamBuilder`, pero `login_screen` también navega (`pushReplacement` sobre la ruta raíz) y el cierre de sesión se hace de 3 formas (`main`, `login`, `admin_home` con `navigatorKey`). Funciona porque las decisiones coinciden (tras #10); dejar un solo lugar que decida.
-19. `admin_reservas_screen` escribe `cancelada` cuando cancela el admin; debe ser `cancelada_admin` (decidido hacerlo ya, sin esperar al paso 8).
+19. ✅ **Corregido.** `admin_reservas_screen` escribía `cancelada` al cancelar el admin. Ahora escribe `cancelada_admin` (`EstadoReserva.canceladaAdmin`, `cancelarReserva(porAdmin: true)`); el usuario recibe la notificación "cancelada por administración". De paso, el historial mostraba `expirada` en verde y con el texto crudo: ahora cancelada/cancelada_admin/expirada van en rojo con texto legible.
 
 ## Librerías a agregar para geolocalización
 
@@ -98,8 +99,8 @@ El formato de la clave `espacioId` con sótano se define en la fase D (paso 6).
 
 Orden por dependencias. Al cerrar cada fase: `flutter analyze` + `flutter build apk --debug`, checklist de prueba en dispositivo para el usuario, y marcar aquí la fase y los bugs.
 
-- ⬜ **Fase 0 — Control de versiones:** `git init` local + commit inicial, para revisar cada cambio como diff y poder revertir.
-- ⬜ **Fase A — Limpieza y arreglos chicos (paso 5):** bug 3 (`Imagen/`), #16 (quitar `dispositivoId`), #19 (`cancelada_admin`), #14 (el admin usa los datos de la reserva, no los del QR), #17 (prefijo del QR, aceptando el viejo durante la transición).
+- ✅ **Fase 0 — Control de versiones:** `git init` local + commit inicial, para revisar cada cambio como diff y poder revertir.
+- ✅ **Fase A — Limpieza y arreglos chicos (paso 5):** bug 3 (`Imagen/`), #16 (quitar `dispositivoId`), #19 (`cancelada_admin`), #14 (el admin usa los datos de la reserva, no los del QR), #17 (prefijo del QR, aceptando el viejo durante la transición).
 - ⬜ **Fase B — Expiración (bug 5):** hora del servidor (`.info/serverTimeOffset`) para calcular y comparar `fechaExpiracion`; el admin rechaza (y expira) un QR vencido; expiración perezosa de reservas `activa` vencidas al leer espacios/reservas.
 - ⬜ **Fase C — Consultas por usuario (#15):** reservas del usuario por consulta indexada, no descargando todo `reservas/`. Prerrequisito de la fase E.
 - ⬜ **Fase D — Sótanos y capacidad (paso 6 + bug 2):** `sotano`/`numero` en espacios y reservas, capacidad = nodos en `espacios/`, quitar los `24`, reservar con lista filtrable, migrar los espacios existentes.
@@ -111,7 +112,7 @@ Orden por dependencias. Al cerrar cada fase: `flutter analyze` + `flutter build 
 
 ## Documentación relacionada (fuera de este repo, en otro chat del Project)
 
-- **F-DC 124:** documento de propuesta del proyecto (ya entregado).
+- **F-DC 124:** documento de propuesta del proyecto (ya entregado). Copia local: `C:\Users\USUARIO\Desktop\Escritorio\Geo Park\TrabajoGeoPark.docx`. Puntos que condicionan el código: título y objetivos prometen **"asignación dinámica de espacios"** y el título dice **"análisis de tráfico"**; objetivo específico 3 pide módulos de usuarios **y motocicletas**, geolocalización, tiempo de desplazamiento, reservas, asignación dinámica y QR, "desplegados en la nube"; entregables incluyen **repositorio en GitHub**, manual de usuario, documento de requerimientos, documentación técnica e informe de pruebas (Sprint 4: pruebas funcionales y de integración). **Pendiente de decidir con el usuario:** cómo encaja "asignación dinámica" / "análisis de tráfico" con la decisión de selección 100% manual y tiempo = distancia ÷ velocidad fija.
 - **SRS (formato IEEE 830):** especificación de requisitos ya redactada previamente, pendiente de actualizar con todas las decisiones de arriba.
 - **F-DC 125:** documento adicional aún no iniciado (más extenso que el F-DC 124).
 - **Manual de usuario:** pendiente de actualizar — quitar el selector de duración de reserva (45/90/135/180 min) que no se va a implementar.

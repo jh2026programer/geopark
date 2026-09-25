@@ -63,9 +63,6 @@ class UsuarioService {
     'ultimoAcceso': DateTime.now().toIso8601String(),
   });
 
-  Future<void> limpiarDispositivo(String uid) =>
-      _usuarios.child(uid).update({'dispositivoId': null});
-
   /// Sube la imagen a `usuarios/{uid}/perfil_<timestamp>.jpg` en Storage y
   /// devuelve su URL de descarga.
   Future<String> subirFotoPerfil(String uid, File imagen) async {

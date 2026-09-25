@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import '../models/reserva.dart';
 import '../services/reserva_service.dart';
+import '../utils/codigo_qr.dart';
 
 class AdminQRScreen extends StatefulWidget {
   const AdminQRScreen({super.key});
@@ -48,45 +49,45 @@ class _AdminQRScreenState extends State<AdminQRScreen>
     cameraController.stop();
 
     try {
-      final partes = valor.split('|');
-      if (partes[0] != 'PARKING-UTS') {
+      final qr = CodigoQrReserva.leer(valor);
+      if (qr == null) {
         _mostrarError('QR inválido', 'Este código no pertenece al sistema');
         return;
       }
 
-      final datos = <String, String>{};
-      for (int i = 2; i < partes.length; i++) {
-        final kv = partes[i].split(':');
-        if (kv.length >= 2) {
-          datos[kv[0]] = kv.sublist(1).join(':');
-        }
-      }
-
-      final reservaId = datos['RES'];
-      final espacio = datos['ESP'];
-      final seccion = datos['SEC'];
-
-      if (reservaId == null || espacio == null) {
-        _mostrarError('QR inválido', 'Datos incompletos');
-        return;
-      }
-
-      final reserva = await _reservaService.obtenerReserva(reservaId);
+      final reserva = await _reservaService.obtenerReserva(qr.reservaId);
       if (reserva == null) {
         _mostrarError('Error', 'Reserva no encontrada');
         return;
       }
 
+      // El QR solo identifica la reserva; lo que se escribe sale de la BD.
+      // Si el QR dice otra cosa, fue alterado: se rechaza.
+      final espacioNoCoincide =
+          qr.espacio != null && qr.espacio != reserva.espacio.toString();
+      final usuarioNoCoincide =
+          qr.usuarioId != null && qr.usuarioId != reserva.usuarioId;
+      if (espacioNoCoincide || usuarioNoCoincide) {
+        _mostrarError(
+          'QR inválido',
+          'Los datos del código no coinciden con la reserva registrada',
+        );
+        return;
+      }
+
       final estadoReserva = reserva.estado;
 
-      print("📢 Reserva: $reservaId, Estado: ${estadoReserva.valor}");
+      print("📢 Reserva: ${reserva.id}, Estado: ${estadoReserva.valor}");
 
       if (estadoReserva == EstadoReserva.activa) {
-        await _marcarEntrada(espacio, reservaId, datos, seccion);
+        await _marcarEntrada(reserva);
       } else if (estadoReserva == EstadoReserva.enCurso) {
-        await _marcarSalida(espacio, reservaId, datos, seccion, reserva);
+        await _marcarSalida(reserva);
       } else {
-        _mostrarError('Error', 'Esta reserva ya fue completada o cancelada');
+        _mostrarError(
+          'Error',
+          'Esta reserva ya no es válida (${_textoEstado(estadoReserva)})',
+        );
       }
     } catch (e) {
       print("Error: $e");
@@ -94,27 +95,38 @@ class _AdminQRScreenState extends State<AdminQRScreen>
     }
   }
 
-  Future<void> _marcarEntrada(
-    String espacio,
-    String reservaId,
-    Map<String, String> datos,
-    String? seccion,
-  ) async {
+  String _textoEstado(EstadoReserva estado) {
+    switch (estado) {
+      case EstadoReserva.completada:
+        return 'completada';
+      case EstadoReserva.cancelada:
+        return 'cancelada por el usuario';
+      case EstadoReserva.canceladaAdmin:
+        return 'cancelada por administración';
+      case EstadoReserva.expirada:
+        return 'expirada';
+      case EstadoReserva.activa:
+      case EstadoReserva.enCurso:
+        return estado.valor;
+    }
+  }
+
+  Future<void> _marcarEntrada(Reserva reserva) async {
     try {
       final ahora = DateTime.now();
 
       await _reservaService.registrarEntrada(
-        reservaId: reservaId,
-        espacioId: espacio,
-        usuarioId: datos['UID'] ?? 'admin',
+        reservaId: reserva.id,
+        espacioId: reserva.espacio.toString(),
+        usuarioId: reserva.usuarioId,
         ahora: ahora,
       );
 
       _mostrarExito(
         'ENTRADA REGISTRADA',
         '✅ Acceso autorizado\n\n'
-            'Espacio: #$espacio - ${seccion ?? datos['SEC']}\n'
-            'Reserva: $reservaId\n'
+            'Espacio: #${reserva.espacio} - ${reserva.seccion}\n'
+            'Reserva: ${reserva.id}\n'
             'Hora entrada: ${_formatearHora(ahora)}\n\n'
             '⚠️ El QR del usuario ahora es válido para SALIDA (sin tiempo límite)',
         Colors.green,
@@ -124,13 +136,7 @@ class _AdminQRScreenState extends State<AdminQRScreen>
     }
   }
 
-  Future<void> _marcarSalida(
-    String espacio,
-    String reservaId,
-    Map<String, String> datos,
-    String? seccion,
-    Reserva reserva,
-  ) async {
+  Future<void> _marcarSalida(Reserva reserva) async {
     try {
       final ahora = DateTime.now();
 
@@ -144,8 +150,8 @@ class _AdminQRScreenState extends State<AdminQRScreen>
       }
 
       await _reservaService.registrarSalida(
-        reservaId: reservaId,
-        espacioId: espacio,
+        reservaId: reserva.id,
+        espacioId: reserva.espacio.toString(),
         ahora: ahora,
         tiempoTotal: tiempoTotal,
       );
@@ -153,8 +159,8 @@ class _AdminQRScreenState extends State<AdminQRScreen>
       _mostrarExito(
         'SALIDA REGISTRADA',
         '✅ Salida autorizada\n\n'
-            'Espacio: #$espacio - ${seccion ?? datos['SEC']}\n'
-            'Reserva: $reservaId\n'
+            'Espacio: #${reserva.espacio} - ${reserva.seccion}\n'
+            'Reserva: ${reserva.id}\n'
             'Hora salida: ${_formatearHora(ahora)}\n'
             'Tiempo total: $tiempoTotal',
         Colors.orange,

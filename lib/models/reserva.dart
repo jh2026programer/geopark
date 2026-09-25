@@ -4,12 +4,20 @@ enum EstadoReserva {
   activa('activa'),
   enCurso('en_curso'),
   completada('completada'),
+  /// Cancelada por el propio usuario.
   cancelada('cancelada'),
+
+  /// Cancelada por un admin/super_admin desde el panel.
+  canceladaAdmin('cancelada_admin'),
   expirada('expirada');
 
   const EstadoReserva(this.valor);
 
   final String valor;
+
+  /// Cualquiera de las dos cancelaciones.
+  bool get esCancelacion =>
+      this == EstadoReserva.cancelada || this == EstadoReserva.canceladaAdmin;
 
   /// Lanza [FormatException] si el valor no corresponde a ningún estado.
   static EstadoReserva fromValor(Object? valor) {

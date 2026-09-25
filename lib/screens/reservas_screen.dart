@@ -150,6 +150,8 @@ class _ReservasScreenState extends State<ReservasScreen> {
       case 'completada':
         return Colors.green;
       case 'cancelada':
+      case 'cancelada_admin':
+      case 'expirada':
         return const Color(0xFFF87171);
       default:
         return const Color(0xFF3D6E9E);
@@ -166,6 +168,10 @@ class _ReservasScreenState extends State<ReservasScreen> {
         return 'Completada';
       case 'cancelada':
         return 'Cancelada';
+      case 'cancelada_admin':
+        return 'Cancelada por admin';
+      case 'expirada':
+        return 'Expirada';
       default:
         return estado;
     }
@@ -538,7 +544,12 @@ class _ReservasScreenState extends State<ReservasScreen> {
     final letraEspacio = _getLetraEspacio(espacioNumero);
     final seccion = espacioNumero <= 12 ? 'Sección A' : 'Sección B';
     final estado = reserva['estado'] ?? '';
-    final esCancelada = estado == 'cancelada';
+    // En rojo todo lo que no terminó bien: cancelada (usuario o admin) o
+    // expirada.
+    final esCancelada =
+        estado == 'cancelada' ||
+        estado == 'cancelada_admin' ||
+        estado == 'expirada';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 8),

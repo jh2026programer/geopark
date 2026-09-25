@@ -37,7 +37,6 @@ class Usuario {
     this.rol = RolUsuario.estudiante,
     this.fechaRegistro,
     this.ultimoAcceso,
-    this.dispositivoId,
     this.fotoUrl,
   });
 
@@ -49,7 +48,6 @@ class Usuario {
   final RolUsuario rol;
   final DateTime? fechaRegistro;
   final DateTime? ultimoAcceso;
-  final String? dispositivoId;
   final String? fotoUrl;
 
   bool get esAdmin => rol.accedePanelAdmin;
@@ -64,7 +62,6 @@ class Usuario {
       rol: RolUsuario.fromValor(map['rol']),
       fechaRegistro: _parseFecha(map['fechaRegistro']),
       ultimoAcceso: _parseFecha(map['ultimoAcceso']),
-      dispositivoId: map['dispositivoId']?.toString(),
       fotoUrl: map['fotoUrl']?.toString(),
     );
   }
@@ -77,7 +74,6 @@ class Usuario {
       'rol': rol.valor,
       'fechaRegistro': fechaRegistro?.toIso8601String(),
       'ultimoAcceso': ultimoAcceso?.toIso8601String(),
-      'dispositivoId': dispositivoId,
       'fotoUrl': fotoUrl,
     };
   }

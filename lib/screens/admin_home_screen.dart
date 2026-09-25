@@ -4,7 +4,6 @@ import '../models/espacio.dart';
 import '../services/auth_service.dart';
 import '../services/espacio_service.dart';
 import '../services/reserva_service.dart';
-import '../services/usuario_service.dart';
 import 'admin_reservas_screen.dart';
 import 'admin_qr_screen.dart';
 import 'login_screen.dart';
@@ -28,7 +27,6 @@ class _AdminHomePageState extends State<AdminHomePage> {
 
   final List<StreamSubscription> _listeners = [];
   final _authService = AuthService();
-  final _usuarioService = UsuarioService();
   final _espacioService = EspacioService();
   final _reservaService = ReservaService();
 
@@ -122,10 +120,6 @@ class _AdminHomePageState extends State<AdminHomePage> {
     print("🟢 Admin cerrando sesión...");
 
     try {
-      final user = _authService.usuarioActual;
-      if (user != null) {
-        await _usuarioService.limpiarDispositivo(user.uid);
-      }
       await _authService.cerrarSesion();
       await Future.delayed(const Duration(milliseconds: 300));
       navigatorKey.currentState?.pushAndRemoveUntil(

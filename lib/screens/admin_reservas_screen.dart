@@ -100,10 +100,11 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
 
   Future<void> _cancelarReserva(String reservaId, String espacio) async {
     try {
-      // Marca la reserva como cancelada y libera el espacio
+      // Marca la reserva como cancelada_admin y libera el espacio
       await _reservaService.cancelarReserva(
         reservaId: reservaId,
         espacioId: espacio,
+        porAdmin: true,
       );
 
       if (mounted) {

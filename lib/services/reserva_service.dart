@@ -110,13 +110,18 @@ class ReservaService {
     }
   }
 
-  /// Marca la reserva como `cancelada` y libera el espacio (atómico).
+  /// Marca la reserva como `cancelada` (o `cancelada_admin` si [porAdmin]) y
+  /// libera el espacio (atómico).
   Future<void> cancelarReserva({
     required String reservaId,
     required String espacioId,
+    bool porAdmin = false,
   }) {
+    final estado = porAdmin
+        ? EstadoReserva.canceladaAdmin
+        : EstadoReserva.cancelada;
     return _root.update({
-      'reservas/$reservaId/estado': EstadoReserva.cancelada.valor,
+      'reservas/$reservaId/estado': estado.valor,
       ..._rutasLiberarEspacio(espacioId),
     });
   }

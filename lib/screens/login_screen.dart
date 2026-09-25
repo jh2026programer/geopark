@@ -29,25 +29,15 @@ class _AuthScreenState extends State<AuthScreen> {
 
   void _cerrarSesion() async {
     try {
-      final user = _authService.usuarioActual;
-      if (user != null) {
-        await _usuarioService.limpiarDispositivo(user.uid);
-      }
       await _authService.cerrarSesion();
-      if (mounted) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => const AuthScreen()),
-        );
-      }
     } catch (e) {
-      await _authService.cerrarSesion();
-      if (mounted) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => const AuthScreen()),
-        );
-      }
+      print("Error al cerrar sesión: $e");
+    }
+    if (mounted) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const AuthScreen()),
+      );
     }
   }
 
