@@ -40,6 +40,8 @@ class _MyHomePageState extends State<MyHomePage> {
   // Variables para cupos
   int _espaciosLibres = 0;
   int _espaciosOcupados = 0;
+  // Capacidad = cantidad de nodos en `espacios/`.
+  int _totalEspacios = 0;
 
   // ✅ NOTIFICACIONES - Inicializar como lista DINÁMICA
   List<Map<String, dynamic>> notificaciones = [];
@@ -195,6 +197,7 @@ class _MyHomePageState extends State<MyHomePage> {
       setState(() {
         _espaciosLibres = libres;
         _espaciosOcupados = ocupados;
+        _totalEspacios = espacios.length;
       });
     } catch (e) {
       print("Error cargando cupos: $e");
@@ -269,8 +272,9 @@ class _MyHomePageState extends State<MyHomePage> {
   /// Forma de mapa que usan hoy las pantallas hijas (QR, Inicio, Reservar).
   Map<String, String> _reservaAMapa(Reserva reserva) {
     return {
-      'espacio': reserva.espacio.toString(),
-      'seccion': reserva.seccion,
+      'espacio': reserva.espacioId,
+      'codigo': reserva.codigoEspacio,
+      'sotano': reserva.sotano.toString(),
       'fecha': reserva.fecha,
       'horaInicio': reserva.horaInicio,
       'numeroReserva': reserva.id,
@@ -293,7 +297,7 @@ class _MyHomePageState extends State<MyHomePage> {
     // ✅ NOTIFICACIÓN: Reserva confirmada
     _agregarNotificacion(
       '✅ Reserva confirmada',
-      'Tu espacio #${reserva['espacio']} ha sido reservado correctamente.',
+      'Tu espacio ${reserva['codigo'] ?? reserva['espacio']} ha sido reservado correctamente.',
     );
 
     _cargarCupos();
@@ -317,6 +321,7 @@ class _MyHomePageState extends State<MyHomePage> {
 
     final reserva = reservas.last;
     final espacio = reserva['espacio'];
+    final codigo = reserva['codigo'] ?? espacio;
     final numeroReserva = reserva['numeroReserva'];
 
     setState(() => _isLoadingCancel = true);
@@ -339,7 +344,7 @@ class _MyHomePageState extends State<MyHomePage> {
         // ✅ NOTIFICACIÓN: Reserva cancelada
         _agregarNotificacion(
           '❌ Reserva cancelada',
-          'Has cancelado tu reserva del espacio #$espacio.',
+          'Has cancelado tu reserva del espacio $codigo.',
           tipo: 'cancelada',
         );
 
@@ -371,7 +376,7 @@ class _MyHomePageState extends State<MyHomePage> {
   void _onReservaFinalizada(EstadoReserva estadoFinal) {
     if (reservas.isEmpty) return;
 
-    final espacio = reservas.last['espacio'];
+    final espacio = reservas.last['codigo'] ?? reservas.last['espacio'];
     setState(() => reservas.clear());
     _escucharReservaVigente();
     _cargarCupos();
@@ -380,24 +385,24 @@ class _MyHomePageState extends State<MyHomePage> {
       case EstadoReserva.completada:
         _agregarNotificacion(
           '🏁 Reserva finalizada',
-          'Registraste la salida del espacio #$espacio.',
+          'Registraste la salida del espacio $espacio.',
         );
       case EstadoReserva.expirada:
         _agregarNotificacion(
           '⏰ Reserva expirada',
-          'Tu reserva del espacio #$espacio expiró porque no se validó el ingreso a tiempo.',
+          'Tu reserva del espacio $espacio expiró porque no se validó el ingreso a tiempo.',
           tipo: 'expirada',
         );
       case EstadoReserva.cancelada:
         _agregarNotificacion(
           '❌ Reserva cancelada',
-          'Tu reserva del espacio #$espacio fue cancelada.',
+          'Tu reserva del espacio $espacio fue cancelada.',
           tipo: 'cancelada',
         );
       case EstadoReserva.canceladaAdmin:
         _agregarNotificacion(
           '❌ Reserva cancelada por administración',
-          'Un administrador canceló tu reserva del espacio #$espacio.',
+          'Un administrador canceló tu reserva del espacio $espacio.',
           tipo: 'cancelada',
         );
       case EstadoReserva.activa:
@@ -439,6 +444,7 @@ class _MyHomePageState extends State<MyHomePage> {
         onMarcarLeidas: _marcarLeidas,
         nombre: _nombre,
         cuposDisponibles: _espaciosLibres,
+        totalCupos: _totalEspacios,
         reservasActivas: reservasActivas,
         historialReservas: reservas.toList(),
       ),

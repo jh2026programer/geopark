@@ -61,8 +61,10 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
 
           reservasList.add({
             'id': reserva.id,
-            'espacio': reserva.espacio.toString(),
-            'seccion': reserva.seccion,
+            'espacio': reserva.espacioId,
+            'codigo': reserva.codigoEspacio,
+            'sotano': reserva.sotano,
+            'numero': reserva.numero,
             'estudiante': _textoONulo(usuario?.nombre) ?? 'Usuario',
             'correo': usuario?.email ?? '',
             'placa': _textoONulo(usuario?.placa) ?? 'No registrada',
@@ -78,10 +80,13 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
         }
       }
 
-      // Ordenar por espacio
-      reservasList.sort(
-        (a, b) => int.parse(a['espacio']).compareTo(int.parse(b['espacio'])),
-      );
+      // Ordenar por sótano y número
+      reservasList.sort((a, b) {
+        final porSotano = (a['sotano'] as int).compareTo(b['sotano'] as int);
+        return porSotano != 0
+            ? porSotano
+            : (a['numero'] as int).compareTo(b['numero'] as int);
+      });
 
       setState(() {
         _reservas = reservasList;
@@ -211,14 +216,6 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
         ],
       ),
     );
-  }
-
-  String _getLetraEspacio(int numero) {
-    if (numero <= 12) {
-      return 'A$numero';
-    } else {
-      return 'B${numero - 12}';
-    }
   }
 
   @override
@@ -368,16 +365,11 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
                 sliver: SliverList(
                   delegate: SliverChildBuilderDelegate((context, index) {
                     final r = _reservas[index];
-                    final espacioNum = int.tryParse(r['espacio']) ?? 0;
-                    final letraEspacio = _getLetraEspacio(espacioNum);
-                    final seccion = espacioNum <= 12
-                        ? 'Sección A'
-                        : 'Sección B';
                     final isActiva = r['estado'] == 'Activa';
 
                     return _buildReservaCard(
-                      espacio: letraEspacio,
-                      seccion: seccion,
+                      espacio: r['codigo'],
+                      sotano: 'Sótano ${r['sotano']}',
                       estudiante: r['estudiante'],
                       correo: r['correo'],
                       placa: r['placa'],
@@ -432,7 +424,7 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
 
   Widget _buildReservaCard({
     required String espacio,
-    required String seccion,
+    required String sotano,
     required String estudiante,
     required String correo,
     required String placa,
@@ -459,7 +451,7 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'Espacio $espacio · $seccion',
+                  'Espacio $espacio · $sotano',
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 14,

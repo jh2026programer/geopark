@@ -65,7 +65,7 @@ class _AdminQRScreenState extends State<AdminQRScreen>
       // El QR solo identifica la reserva; lo que se escribe sale de la BD.
       // Si el QR dice otra cosa, fue alterado: se rechaza.
       final espacioNoCoincide =
-          qr.espacio != null && qr.espacio != reserva.espacio.toString();
+          qr.espacioId != null && qr.espacioId != reserva.espacioId;
       final usuarioNoCoincide =
           qr.usuarioId != null && qr.usuarioId != reserva.usuarioId;
       if (espacioNoCoincide || usuarioNoCoincide) {
@@ -128,7 +128,7 @@ class _AdminQRScreenState extends State<AdminQRScreen>
 
       await _reservaService.registrarEntrada(
         reservaId: reserva.id,
-        espacioId: reserva.espacio.toString(),
+        espacioId: reserva.espacioId,
         usuarioId: reserva.usuarioId,
         ahora: ahora,
       );
@@ -136,7 +136,7 @@ class _AdminQRScreenState extends State<AdminQRScreen>
       _mostrarExito(
         'ENTRADA REGISTRADA',
         '✅ Acceso autorizado\n\n'
-            'Espacio: #${reserva.espacio} - ${reserva.seccion}\n'
+            'Espacio: ${reserva.codigoEspacio} · Sótano ${reserva.sotano}\n'
             'Reserva: ${reserva.id}\n'
             'Hora entrada: ${_formatearHora(ahora)}\n\n'
             '⚠️ El QR del usuario ahora es válido para SALIDA (sin tiempo límite)',
@@ -162,7 +162,7 @@ class _AdminQRScreenState extends State<AdminQRScreen>
 
       await _reservaService.registrarSalida(
         reservaId: reserva.id,
-        espacioId: reserva.espacio.toString(),
+        espacioId: reserva.espacioId,
         ahora: ahora,
         tiempoTotal: tiempoTotal,
       );
@@ -170,7 +170,7 @@ class _AdminQRScreenState extends State<AdminQRScreen>
       _mostrarExito(
         'SALIDA REGISTRADA',
         '✅ Salida autorizada\n\n'
-            'Espacio: #${reserva.espacio} - ${reserva.seccion}\n'
+            'Espacio: ${reserva.codigoEspacio} · Sótano ${reserva.sotano}\n'
             'Reserva: ${reserva.id}\n'
             'Hora salida: ${_formatearHora(ahora)}\n'
             'Tiempo total: $tiempoTotal',

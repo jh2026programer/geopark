@@ -23,6 +23,8 @@ class _AdminHomePageState extends State<AdminHomePage> {
   int _espaciosLibres = 0;
   int _espaciosOcupados = 0;
   int _reservasHoy = 0;
+  // Capacidad = cantidad de nodos en `espacios/`.
+  int _totalEspacios = 0;
   bool _isLoading = true;
 
   final List<StreamSubscription> _listeners = [];
@@ -58,9 +60,10 @@ class _AdminHomePageState extends State<AdminHomePage> {
 
   Future<void> _inicializarEspaciosSiNoExisten() async {
     if (!await _espacioService.existenEspacios()) {
-      print("🟢 Inicializando 24 espacios...");
-      await _espacioService.crearEspacios(24);
-      print("✅ 24 espacios creados");
+      // Solo con `espacios/` vacío: distribución inicial del edificio.
+      print("🟢 Inicializando espacios (2 sótanos × 100)...");
+      await _espacioService.crearEspaciosIniciales();
+      print("✅ Espacios creados");
     }
   }
 
@@ -105,6 +108,7 @@ class _AdminHomePageState extends State<AdminHomePage> {
           _espaciosLibres = libres;
           _espaciosOcupados = ocupados;
           _reservasHoy = reservasHoyCount;
+          _totalEspacios = espacios.length;
           _isLoading = false;
         });
       }
@@ -164,6 +168,7 @@ class _AdminHomePageState extends State<AdminHomePage> {
         espaciosLibres: _espaciosLibres,
         espaciosOcupados: _espaciosOcupados,
         reservasHoy: _reservasHoy,
+        totalEspacios: _totalEspacios,
         isLoading: _isLoading,
         onNavegar: _onItemTapped,
       ),
@@ -276,6 +281,7 @@ class AdminInicioScreen extends StatelessWidget {
   final int espaciosLibres;
   final int espaciosOcupados;
   final int reservasHoy;
+  final int totalEspacios;
   final bool isLoading;
   final Function(int) onNavegar;
 
@@ -285,15 +291,19 @@ class AdminInicioScreen extends StatelessWidget {
     required this.espaciosLibres,
     required this.espaciosOcupados,
     required this.reservasHoy,
+    required this.totalEspacios,
     required this.isLoading,
     required this.onNavegar,
   });
 
   @override
   Widget build(BuildContext context) {
-    final porcentajeLibres = espaciosLibres / 24;
-    final porcentajeOcupados = espaciosOcupados / 24;
-    final porcentajeReservas = reservasHoy / 24;
+    // Sin espacios creados, las barras quedan vacías (evita dividir por 0).
+    double proporcion(int valor) =>
+        totalEspacios == 0 ? 0 : (valor / totalEspacios).clamp(0.0, 1.0);
+    final porcentajeLibres = proporcion(espaciosLibres);
+    final porcentajeOcupados = proporcion(espaciosOcupados);
+    final porcentajeReservas = proporcion(reservasHoy);
 
     return Scaffold(
       backgroundColor: const Color(0xFF0F0F17),
@@ -505,7 +515,7 @@ class AdminInicioScreen extends StatelessWidget {
                       _statCard(
                         icon: Icons.local_parking,
                         value: espaciosLibres,
-                        total: 24,
+                        total: totalEspacios,
                         label: 'Espacios libres',
                         color: const Color(0xFF2171E5),
                         progress: porcentajeLibres,
@@ -513,7 +523,7 @@ class AdminInicioScreen extends StatelessWidget {
                       _statCard(
                         icon: Icons.two_wheeler,
                         value: espaciosOcupados,
-                        total: 24,
+                        total: totalEspacios,
                         label: 'Ocupados ahora',
                         color: const Color(0xFF22C55E),
                         progress: porcentajeOcupados,
@@ -528,7 +538,7 @@ class AdminInicioScreen extends StatelessWidget {
                       ),
                       _statCard(
                         icon: Icons.grid_on,
-                        value: 24,
+                        value: totalEspacios,
                         total: null,
                         label: 'Espacios totales',
                         color: const Color(0xFFA78BFA),

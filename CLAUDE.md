@@ -18,15 +18,17 @@ Flutter (exclusivo Android por ahora), Firebase (Auth, Realtime Database, Storag
   - `utils/` — `codigo_qr.dart`: formato único del QR de reserva (generar/leer).
   - `widgets/` — vacía (con `.gitkeep`).
 - Las pantallas siguen pasándose reservas como `Map<String, String>` entre sí (home → QR, inicio, reservar); los servicios devuelven modelos y las pantallas los convierten a esos mapas. Reemplazar los mapas por modelos queda para un refactor posterior.
-- Datos reales en Firebase hoy (difieren del modelo objetivo): `usuarios/{uid}` usa `nombre`/`email` (no `nombreCompleto`/`correo`) + `fechaRegistro`, `ultimoAcceso`, `fotoUrl`, `notificaciones` (lista). (`dispositivoId` se eliminó del código; en Firebase nunca tuvo valores distintos de `null`.) `espacios/{n}` tiene `estado`, `usuarioId`, `reservaId`, `horaEntrada`, `expiraEn` (ms, solo mientras está reservado) (sin sótano; la "Sección A/B" la deriva la UI del número). `reservas/{RES-<ms>}` guarda `espacio` como String, `fecha` (`d/m/yyyy`), `horaInicio` (`HH:mm`), `fechaReserva`, `fechaExpiracion` (UTC, texto ISO), `expiraEn` (el mismo límite en ms; las reservas anteriores a la fase B no lo tienen y se lee el ISO), `horaEntrada`, `horaSalida`, `tiempoTotal`.
+- Datos reales en Firebase hoy (difieren del modelo objetivo): `usuarios/{uid}` usa `nombre`/`email` (no `nombreCompleto`/`correo`) + `fechaRegistro`, `ultimoAcceso`, `fotoUrl`, `notificaciones` (lista). (`dispositivoId` se eliminó del código; en Firebase nunca tuvo valores distintos de `null`.) `espacios/{espacioId}` con clave `S<sótano>-<número 3 dígitos>` (p. ej. `S1-007`, que también es el código visible) tiene `sotano`, `numero`, `estado`, `usuarioId`, `reservaId`, `horaEntrada`, `expiraEn` (ms, solo mientras está reservado). La "Sección A/B" ya no existe. Si `espacios/` está vacío, al abrir el panel admin se crean 2 × 100 (`EspacioService.crearEspaciosIniciales`). `reservas/{RES-<ms>}` guarda `espacio` (= `espacioId`), `sotano`, `numero` (ya no `seccion`), `fecha` (`d/m/yyyy`), `horaInicio` (`HH:mm`), `fechaReserva`, `fechaExpiracion` (UTC, texto ISO), `expiraEn` (el mismo límite en ms; las reservas anteriores a la fase B no lo tienen y se lee el ISO), `horaEntrada`, `horaSalida`, `tiempoTotal`.
 
 ## Decisiones de diseño ya tomadas (no reabrir sin avisar)
 
 - **Roles:** `estudiante`, `admin`, `super_admin`. Nunca se autoasignan por dominio de correo — un `super_admin` promueve usuarios desde la app. El primer `super_admin` se crea manualmente en Firebase.
-- **Selección de espacio:** 100% manual por el usuario. La geolocalización solo calcula y muestra un tiempo estimado de llegada informativo — no filtra, oculta ni ordena espacios.
+- **Selección de espacio:** 100% manual por el usuario (evita que muchos converjan sobre "el espacio óptimo"). La geolocalización no filtra, oculta ni ordena espacios.
+- **"Asignación dinámica" del F-DC 124 = opción (c), decidida por el usuario (24/09/2026):** la **duración de la reserva** (plazo para validar el ingreso con el QR) depende del tiempo estimado de llegada, en vez de 10 min fijos para todos. Esto **reemplaza** la regla anterior "el único control de tiempo es el QR de 10 min" y hace que la geolocalización ya no sea solo informativa. Parámetros propuestos (confirmar): plazo = máx(10 min, llegada estimada + 5 min), con tope de 30 min; sin permiso de ubicación o sin GPS → 10 min. Se calcula una vez al reservar. **Requiere las coordenadas de la entrada al parqueadero** (pendiente del usuario).
 - **Estados de espacio:** `0 disponible | 1 ocupado | 2 reservado`. No hay un cuarto estado de "mantenimiento" — un espacio dañado se elimina (CRUD) en vez de marcarse.
-- **Capacidad:** edificio de 2 sótanos, ~100 espacios cada uno (~200 total). Valor de trabajo configurable, no depende de las cifras citadas en la justificación académica.
-- **Sin contador de permanencia:** el único control de tiempo es el temporizador del código QR (10 min para validar el ingreso).
+- **Capacidad:** edificio de 2 sótanos, 100 espacios cada uno, numerados 1–100 **dentro de cada sótano** (200 total). No depende de las cifras citadas en la justificación académica (el F-DC 124 menciona ~450).
+- **Datos actuales en Firebase son de prueba** (confirmado por el usuario): se pueden borrar; no hace falta migrarlos.
+- **Sin contador de permanencia:** no se mide cuánto tiempo se queda la moto. El único control de tiempo es el plazo del QR para validar el ingreso (ver opción (c) arriba).
 - **`super_admin`** puede hacer CRUD de espacios (crear/eliminar) y forzar el cambio de estado de un espacio bloqueado por error — siempre pidiendo un motivo, que queda en un historial de auditoría.
 - **Panel del `super_admin`:** no es una pantalla separada. Es el mismo panel de admin, con las secciones de CRUD de espacios, override y gestión de roles visibles solo si el rol es `super_admin`.
 - **Eliminar un espacio** con una reserva `activa` o `en_curso`: nunca se borra sin resolverlo. Se bloquea el borrado, o se fuerza antes la cancelación de esa reserva (`cancelada_admin`).
@@ -43,23 +45,23 @@ Usa los nombres de campo reales actuales (decisión de la revisión: el SRS no e
 ```
 usuarios/{uid}: nombre, email, placa, rol (estudiante|admin|super_admin),
   fechaRegistro, ultimoAcceso, fotoUrl, notificaciones (lista)
-espacios/{espacioId}: sotano (1|2) (nuevo), numero (nuevo), estado (0|1|2),
+espacios/{espacioId = S<sotano>-<numero:3>}: sotano (1|2), numero, estado (0|1|2),
   usuarioId, reservaId, horaEntrada, expiraEn (ms, solo mientras está reservado)
-reservas/{reservaId}: usuarioId, espacio (= espacioId), sotano (nuevo), numero (nuevo),
+reservas/{reservaId}: usuarioId, espacio (= espacioId), sotano, numero,
   estado (activa|en_curso|completada|cancelada|cancelada_admin|expirada),
   fecha, horaInicio, fechaReserva, fechaExpiracion, expiraEn (ms), horaEntrada, horaSalida, tiempoTotal,
   distanciaEstimada (nuevo), tiempoEstimadoLlegada (nuevo)
 historialAuditoria/{logId} (nuevo): espacioId, superAdminId, estadoAnterior, estadoNuevo, motivo, timestamp
 ```
 
-El formato de la clave `espacioId` con sótano se define en la fase D (paso 6).
+Los modelos toleran el formato viejo (espacios `"1"`…`"24"` y reservas con `seccion`): se muestran como sótano 1.
 
 ## Bugs conocidos, encontrados en la revisión del código original
 
 > Tras el paso 4, la lógica Firebase de estos bugs vive en `lib/services/` (p. ej. el #4 está en `ReservaService.crearReserva`, el #5 en `ReservaService.registrarEntrada`); la pantalla citada es donde se origina la llamada.
 
 1. ✅ **Corregido.** `register_screen.dart` asignaba `rol='admin'` si el correo terminaba en `@admin.uts.edu.co`; ahora todo registro nuevo es `estudiante`. El dominio `@admin.uts.edu.co` se sigue aceptando como correo institucional válido en registro/login/recuperación (no otorga permisos). **Pendiente fuera del código:** los usuarios que se registraron con ese dominio antes del arreglo siguen teniendo `rol: 'admin'` en Firebase — revisar `usuarios/` a mano.
-2. Capacidad hardcodeada en `24` en ~5 archivos (`admin_home_screen.dart`, `reservar_screen.dart`, `inicio_screen.dart`) — debe salir de una fuente única.
+2. ✅ **Corregido.** Capacidad hardcodeada en `24` (14 apariciones en `admin_home_screen`, `inicio_screen`, `reservar_screen`). Ahora la capacidad es la cantidad de espacios leídos de `espacios/` (`admin_home`/`home` la calculan y la pasan a las tarjetas y a Inicio).
 3. ✅ **Corregido.** `pubspec.yaml` referenciaba `assets: Imagen/`, carpeta inexistente y sin uso; se quitó la sección `assets`.
 4. ✅ **Corregido.** Condición de carrera al reservar el mismo espacio casi a la vez. `ReservaService.crearReserva` ahora reclama el espacio con `runTransaction` sobre `espacios/{n}` (solo confirma si está `disponible`) y después escribe la reserva; si esa escritura falla, libera el espacio con otra transacción que solo actúa si sigue reservado por esa reserva. Si pierde la carrera lanza `EspacioNoDisponibleException` y `reservar_screen` muestra "Espacio no disponible". Riesgo residual: si la app muere entre el reclamo y la escritura de la reserva (o falla la liberación), el espacio queda `reservado` con un `reservaId` inexistente — lo resolverá el override del `super_admin` (paso 8).
 5. ✅ **Corregido.** La expiración de 10 min solo existía en el celular del usuario (`Timer` de `qr_screen`): si cerraba la app, el espacio quedaba `reservado` para siempre; el admin no validaba el vencimiento y se usaba el reloj del celular. Ahora: (1) `RelojServidor` corrige la hora con el desfase del servidor para calcular y comparar vencimientos; (2) el límite también se guarda en ms (`expiraEn`) en la reserva **y en el espacio** mientras está reservado, porque `espacios/` lo puede leer cualquiera; (3) expiración perezosa `ReservaService.expirarVencidas(espacios)`, llamada al abrir Inicio, al abrir Reservar (+ cada minuto mientras está abierta) y cada minuto en el panel admin; (4) el admin rechaza un QR vencido y expira la reserva en el acto. Las reservas anteriores sin `expiraEn` en el espacio se resuelven leyendo la reserva (tras el paso 7, solo podrá hacerlo un admin/el dueño).
@@ -91,7 +93,7 @@ El formato de la clave `espacioId` con sótano se define en la fase D (paso 6).
 3. ✅ Extraer modelos: `Usuario`, `Espacio`, `Reserva` como clases Dart
 4. ✅ Mover la lógica de Firebase de las pantallas a `services/` (sin cambiar comportamiento aún)
 5. ⬜ Corregir los bugs listados arriba
-6. ⬜ Migrar el modelo de espacios a sótano/número, quitar los `24` hardcodeados
+6. ✅ Migrar el modelo de espacios a sótano/número, quitar los `24` hardcodeados
 7. ⬜ Escribir `database.rules.json` para los 3 roles
 8. ⬜ Construir CRUD de espacios + override con auditoría (`super_admin`) + geolocalización
 
@@ -103,7 +105,8 @@ Orden por dependencias. Al cerrar cada fase: `flutter analyze` + `flutter build 
 - ✅ **Fase A — Limpieza y arreglos chicos (paso 5):** bug 3 (`Imagen/`), #16 (quitar `dispositivoId`), #19 (`cancelada_admin`), #14 (el admin usa los datos de la reserva, no los del QR), #17 (prefijo del QR, aceptando el viejo durante la transición).
 - ✅ **Fase B — Expiración (bug 5):** hora del servidor (`.info/serverTimeOffset`) para calcular y comparar `fechaExpiracion`; el admin rechaza (y expira) un QR vencido; expiración perezosa de reservas `activa` vencidas al leer espacios/reservas.
 - ✅ **Fase C — Consultas por usuario (#15):** reservas del usuario por consulta indexada, no descargando todo `reservas/`. Prerrequisito de la fase E.
-- ⬜ **Fase D — Sótanos y capacidad (paso 6 + bug 2):** `sotano`/`numero` en espacios y reservas, capacidad = nodos en `espacios/`, quitar los `24`, reservar con lista filtrable, migrar los espacios existentes.
+- ✅ **Fase D — Sótanos y capacidad (paso 6 + bug 2):** `sotano`/`numero` en espacios y reservas, capacidad = nodos en `espacios/`, quitar los `24`, reservar con lista filtrable, migrar los espacios existentes.
+- ⬜ **Fase C2 — Opción (c): plazo de reserva según llegada estimada:** `geolocator` + permisos Android, distancia Haversine a la entrada del parqueadero, llegada estimada = distancia ÷ 25 km/h, plazo según los parámetros de "Decisiones de diseño". Bloqueada hasta tener las coordenadas de la entrada.
 - ⬜ **Fase E — Reglas de seguridad (paso 7 + bugs 6 y 13):** `database.rules.json` para los 3 roles + validación de transiciones + índices; `firebase.json`; despliegue con Firebase CLI (el login lo hace el usuario). Requisitos que dejaron las fases B/C: `.indexOn: ["usuarioId"]` en `reservas`; **cualquier usuario autenticado** debe poder hacer `activa→expirada` de una reserva ajena (y liberar su espacio) solo si `expiraEn < now`; registrar la entrada solo si `now <= expiraEn` (así expiración y entrada quedan mutuamente excluidas con la hora del servidor).
 - ⬜ **Fase F — Super admin y geolocalización (paso 8):** secciones de `super_admin` en el panel admin (CRUD con bloqueo de borrado, override con motivo + `historialAuditoria`, gestión de roles); `geolocator` + `flutter_map`, distancia y tiempo estimado informativos.
 - ⬜ **Fase G — Calidad:** bug 7 (tests de modelos y lógica pura), #18 (un solo lugar para la navegación de sesión), warnings del analizador, reemplazar los `Map<String, String>` entre pantallas por modelos.

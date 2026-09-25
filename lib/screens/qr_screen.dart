@@ -158,8 +158,7 @@ class _QRScreenState extends State<QRScreen> {
   String _generarDatosQR(Map<String, String> reserva) {
     return CodigoQrReserva.generar(
       reservaId: reserva['numeroReserva'] ?? '',
-      espacio: reserva['espacio'] ?? '',
-      seccion: reserva['seccion'] ?? '',
+      espacioId: reserva['espacio'] ?? '',
       horaInicio: reserva['horaInicio'] ?? '',
       usuarioId: _authService.usuarioActual?.uid ?? '',
     );
@@ -221,9 +220,7 @@ class _QRScreenState extends State<QRScreen> {
 
     final datosQR = _generarDatosQR(reserva);
     final estaVencido = _segundosRestantes <= 0;
-    final letraEspacio = _getLetraEspacio(
-      int.tryParse(reserva['espacio'] ?? '0') ?? 0,
-    );
+    final letraEspacio = 'Sótano ${reserva['sotano'] ?? '1'}';
 
     return Scaffold(
       backgroundColor: const Color(0xFF0A0A0F),
@@ -410,7 +407,7 @@ class _QRScreenState extends State<QRScreen> {
                                 ),
                                 _infoRow(
                                   'Espacio asignado',
-                                  '#${reserva['espacio']} · $letraEspacio',
+                                  '${reserva['codigo'] ?? reserva['espacio']} · $letraEspacio',
                                 ),
                                 const Divider(
                                   height: 1,
@@ -524,9 +521,7 @@ class _QRScreenState extends State<QRScreen> {
 
   Widget _buildPantallaSalida(Map<String, String> reserva) {
     final datosQR = _generarDatosQR(reserva);
-    final letraEspacio = _getLetraEspacio(
-      int.tryParse(reserva['espacio'] ?? '0') ?? 0,
-    );
+    final letraEspacio = 'Sótano ${reserva['sotano'] ?? '1'}';
 
     return Scaffold(
       backgroundColor: const Color(0xFF0A0A0F),
@@ -678,7 +673,7 @@ class _QRScreenState extends State<QRScreen> {
                                 ),
                                 _infoRow(
                                   'Espacio asignado',
-                                  '#${reserva['espacio']} · $letraEspacio',
+                                  '${reserva['codigo'] ?? reserva['espacio']} · $letraEspacio',
                                 ),
                                 const Divider(
                                   height: 1,
@@ -731,13 +726,5 @@ class _QRScreenState extends State<QRScreen> {
         ],
       ),
     );
-  }
-
-  String _getLetraEspacio(int numero) {
-    if (numero <= 12) {
-      return 'Sección A';
-    } else {
-      return 'Sección B';
-    }
   }
 }

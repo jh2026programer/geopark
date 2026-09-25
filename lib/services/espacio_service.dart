@@ -23,21 +23,31 @@ class EspacioService {
     (evento) => Espacio.listFromSnapshotValue(evento.snapshot.value),
   );
 
-  /// Emite el estado de un solo espacio cada vez que cambia.
-  Stream<EstadoEspacio> escucharEstado(int numero) => _espacios
-      .child(numero.toString())
-      .child('estado')
-      .onValue
-      .map((evento) => EstadoEspacio.fromValor(evento.snapshot.value));
-
   Future<bool> existenEspacios() async => (await _espacios.get()).exists;
 
-  /// Crea los espacios `1..cantidad` como disponibles, uno por uno.
-  Future<void> crearEspacios(int cantidad) async {
-    for (var i = 1; i <= cantidad; i++) {
-      await _espacios.child(i.toString()).set({
-        'estado': EstadoEspacio.disponible.valor,
-      });
+  /// Distribución inicial del edificio: 2 sótanos × 100 espacios. Solo se usa
+  /// para poblar `espacios/` cuando está vacío; después la capacidad es la
+  /// cantidad de nodos que existan (el `super_admin` crea/elimina espacios).
+  static const sotanosIniciales = 2;
+  static const espaciosPorSotanoIniciales = 100;
+
+  /// Crea [sotanos] × [porSotano] espacios disponibles (`S1-001` …) en un
+  /// solo `update()`.
+  Future<void> crearEspaciosIniciales({
+    int sotanos = sotanosIniciales,
+    int porSotano = espaciosPorSotanoIniciales,
+  }) {
+    final nodos = <String, Object?>{};
+    for (var sotano = 1; sotano <= sotanos; sotano++) {
+      for (var numero = 1; numero <= porSotano; numero++) {
+        final espacio = Espacio(
+          id: Espacio.idPara(sotano, numero),
+          sotano: sotano,
+          numero: numero,
+        );
+        nodos[espacio.id] = espacio.toMap();
+      }
     }
+    return _espacios.update(nodos);
   }
 }

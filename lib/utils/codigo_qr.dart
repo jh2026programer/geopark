@@ -1,6 +1,8 @@
 /// Formato del código QR de una reserva:
 ///
-/// `GEOPARK|ENTRADA|RES:<reservaId>|ESP:<espacio>|SEC:<seccion>|HORA:<HH:mm>|UID:<uid>`
+/// `GEOPARK|ENTRADA|RES:<reservaId>|ESP:<espacioId>|HORA:<HH:mm>|UID:<uid>`
+///
+/// (Los QR anteriores traían además `SEC:<sección>`; al leer se ignora.)
 ///
 /// El QR es texto plano, sin firma: solo sirve para **identificar** la
 /// reserva (`RES`). Los demás campos son informativos; quien lo escanea debe
@@ -8,8 +10,7 @@
 class CodigoQrReserva {
   const CodigoQrReserva({
     required this.reservaId,
-    this.espacio,
-    this.seccion,
+    this.espacioId,
     this.usuarioId,
   });
 
@@ -21,21 +22,18 @@ class CodigoQrReserva {
   static const _prefijoAnterior = 'PARKING-UTS';
 
   final String reservaId;
-  final String? espacio;
-  final String? seccion;
+  final String? espacioId;
   final String? usuarioId;
 
   static String generar({
     required String reservaId,
-    required String espacio,
-    required String seccion,
+    required String espacioId,
     required String horaInicio,
     required String usuarioId,
   }) {
     return '$prefijo|ENTRADA|'
         'RES:$reservaId|'
-        'ESP:$espacio|'
-        'SEC:$seccion|'
+        'ESP:$espacioId|'
         'HORA:$horaInicio|'
         'UID:$usuarioId';
   }
@@ -58,8 +56,7 @@ class CodigoQrReserva {
 
     return CodigoQrReserva(
       reservaId: reservaId,
-      espacio: datos['ESP'],
-      seccion: datos['SEC'],
+      espacioId: datos['ESP'],
       usuarioId: datos['UID'],
     );
   }

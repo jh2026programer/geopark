@@ -9,12 +9,13 @@ import 'reloj_servidor.dart';
 /// El espacio que se intentó reservar ya no está disponible (otro usuario lo
 /// tomó primero, o no existe).
 class EspacioNoDisponibleException implements Exception {
-  const EspacioNoDisponibleException(this.espacio);
+  const EspacioNoDisponibleException(this.codigo);
 
-  final int espacio;
+  /// Código del espacio, p. ej. `S1-007`.
+  final String codigo;
 
   @override
-  String toString() => 'El espacio #$espacio ya no está disponible';
+  String toString() => 'El espacio $codigo ya no está disponible';
 }
 
 /// Acceso a `reservas/` y a los cambios de `espacios/` que las acompañan.
@@ -86,7 +87,7 @@ class ReservaService {
   /// (p. ej. otro usuario lo reservó un instante antes). Si falla la
   /// escritura de la reserva, libera el espacio y relanza el error.
   Future<void> crearReserva(Reserva reserva) async {
-    final espacioId = reserva.espacio.toString();
+    final espacioId = reserva.espacioId;
 
     final resultado = await _espacios.child(espacioId).runTransaction((
       actual,
@@ -114,7 +115,7 @@ class ReservaService {
         resultado.committed &&
         valorFinal is Map &&
         valorFinal['reservaId'] == reserva.id;
-    if (!reclamado) throw EspacioNoDisponibleException(reserva.espacio);
+    if (!reclamado) throw EspacioNoDisponibleException(reserva.codigoEspacio);
 
     try {
       await _reservas.child(reserva.id).set(reserva.toMap());
@@ -147,7 +148,7 @@ class ReservaService {
     final reserva = await obtenerReserva(reservaId);
     if (reserva == null || reserva.estado != EstadoReserva.activa) return false;
 
-    await _marcarExpirada(reservaId, reserva.espacio.toString());
+    await _marcarExpirada(reservaId, reserva.espacioId);
     return true;
   }
 

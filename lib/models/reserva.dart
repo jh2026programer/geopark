@@ -1,3 +1,5 @@
+import 'espacio.dart';
+
 /// Estado de una reserva. [valor] es el string guardado en
 /// `reservas/{id}/estado`.
 enum EstadoReserva {
@@ -33,8 +35,9 @@ class Reserva {
   const Reserva({
     required this.numeroReserva,
     required this.usuarioId,
-    required this.espacio,
-    required this.seccion,
+    required this.espacioId,
+    required this.sotano,
+    required this.numero,
     required this.estado,
     required this.fecha,
     required this.horaInicio,
@@ -49,11 +52,14 @@ class Reserva {
   final String numeroReserva;
   final String usuarioId;
 
-  /// Número del espacio. En Firebase se guarda como String.
-  final int espacio;
+  /// Clave del espacio en `espacios/` (p. ej. `S1-007`). En Firebase se
+  /// guarda en el campo `espacio`.
+  final String espacioId;
 
-  /// "Sección A" / "Sección B".
-  final String seccion;
+  /// Sótano y número del espacio, copiados al reservar para mostrarlos sin
+  /// leer el espacio.
+  final int sotano;
+  final int numero;
   final EstadoReserva estado;
 
   /// Texto `d/m/yyyy`. Se actualiza al registrar entrada y salida.
@@ -76,6 +82,9 @@ class Reserva {
 
   String get id => numeroReserva;
 
+  /// Código visible del espacio: `S1-007`.
+  String get codigoEspacio => Espacio.idPara(sotano, numero);
+
   /// `activa` o `en_curso`.
   bool get estaVigente =>
       estado == EstadoReserva.activa || estado == EstadoReserva.enCurso;
@@ -86,15 +95,18 @@ class Reserva {
 
   /// Lanza [FormatException] si faltan campos obligatorios o no son válidos.
   factory Reserva.fromMap(String id, Map<dynamic, dynamic> map) {
-    final espacio = int.tryParse(map['espacio']?.toString() ?? '');
-    if (espacio == null) {
-      throw FormatException('Reserva $id: espacio inválido (${map['espacio']})');
+    final espacioId = map['espacio']?.toString() ?? '';
+    if (espacioId.isEmpty) {
+      throw FormatException('Reserva $id: sin espacio');
     }
     return Reserva(
       numeroReserva: map['numeroReserva']?.toString() ?? id,
       usuarioId: map['usuarioId']?.toString() ?? '',
-      espacio: espacio,
-      seccion: map['seccion']?.toString() ?? '',
+      espacioId: espacioId,
+      // Reservas del formato viejo (espacio "1"…"24", con "Sección A/B"):
+      // se muestran como sótano 1 con el número del espacio.
+      sotano: _entero(map['sotano']) ?? 1,
+      numero: _entero(map['numero']) ?? int.tryParse(espacioId) ?? 0,
       estado: EstadoReserva.fromValor(map['estado']),
       fecha: map['fecha']?.toString() ?? '',
       horaInicio: map['horaInicio']?.toString() ?? '',
@@ -113,8 +125,9 @@ class Reserva {
     return {
       'numeroReserva': numeroReserva,
       'usuarioId': usuarioId,
-      'espacio': espacio.toString(),
-      'seccion': seccion,
+      'espacio': espacioId,
+      'sotano': sotano,
+      'numero': numero,
       'estado': estado.valor,
       'fecha': fecha,
       'horaInicio': horaInicio,
@@ -129,6 +142,13 @@ class Reserva {
 
   static DateTime? _parseFecha(Object? valor) =>
       valor == null ? null : DateTime.tryParse(valor.toString());
+
+  static int? _entero(Object? valor) => switch (valor) {
+    int v => v,
+    num v => v.toInt(),
+    String v => int.tryParse(v),
+    _ => null,
+  };
 
   static DateTime? _desdeMilisegundos(Object? valor) => valor is num
       ? DateTime.fromMillisecondsSinceEpoch(valor.toInt(), isUtc: true)

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../models/espacio.dart';
 import '../models/reserva.dart';
 import '../services/espacio_service.dart';
 import '../services/reloj_servidor.dart';
@@ -24,22 +25,55 @@ class ReservarScreen extends StatefulWidget {
 }
 
 class _ReservarScreenState extends State<ReservarScreen> {
-  int? espacioSeleccionado;
-  String? seccionSeleccionada;
-  bool isLoading = false;
-  Map<int, int> estadoEspacios = {};
-  final List<StreamSubscription> _listeners = [];
+  // Colores por estado (los mismos de la grilla anterior).
+  static const _azul = Color(0xFF2171E5);
+  static const _amarillo = Color(0xFFF59E0B);
+  static const _verde = Color(0xFF22C55E);
+  static const _gris = Color(0xFF2A2A3D);
+
   final _espacioService = EspacioService();
   final _reservaService = ReservaService();
+
+  /// Todos los espacios, en vivo (un solo listener sobre `espacios/`).
+  List<Espacio> _espacios = [];
+  bool _cargandoEspacios = true;
+  StreamSubscription<List<Espacio>>? _suscripcion;
   Timer? _timerVencidas;
+
+  String? _seleccionadoId;
+  bool isLoading = false;
+
+  // Filtros de la lista.
+  int? _sotanoFiltro; // null = todos
+  bool _soloDisponibles = true;
+  String _busqueda = '';
 
   @override
   void initState() {
     super.initState();
-    _escucharEstadosEspacios();
+    _suscripcion = _espacioService.escucharEspacios().listen(
+      (espacios) {
+        if (!mounted) return;
+        setState(() {
+          _espacios = espacios;
+          _cargandoEspacios = false;
+          // Si el espacio elegido dejó de estar disponible (otro usuario lo
+          // reservó), se quita la selección.
+          final seleccionado = _seleccionado;
+          if (seleccionado != null &&
+              seleccionado.estado != EstadoEspacio.disponible) {
+            _seleccionadoId = null;
+          }
+        });
+      },
+      onError: (e) {
+        print("Error escuchando espacios: $e");
+        if (mounted) setState(() => _cargandoEspacios = false);
+      },
+    );
     // Expiración perezosa: al abrir y cada minuto mientras se ve la pantalla,
-    // libera los espacios con reservas vencidas (los listeners de arriba
-    // reflejan el cambio).
+    // libera los espacios con reservas vencidas (el listener refleja el
+    // cambio).
     _expirarVencidas();
     _timerVencidas = Timer.periodic(
       const Duration(minutes: 1),
@@ -56,71 +90,63 @@ class _ReservarScreenState extends State<ReservarScreen> {
     }
   }
 
-  void _escucharEstadosEspacios() {
-    for (int i = 1; i <= 24; i++) {
-      _listeners.add(
-        _espacioService.escucharEstado(i).listen((estado) {
-          if (mounted) {
-            setState(() {
-              estadoEspacios[i] = estado.valor;
-            });
-          }
-        }),
-      );
-    }
-  }
-
   @override
   void dispose() {
     _timerVencidas?.cancel();
-    for (final listener in _listeners) {
-      listener.cancel();
-    }
-    _listeners.clear();
+    _suscripcion?.cancel();
     super.dispose();
   }
 
-  bool _esOcupado(int numero) {
-    final estado = estadoEspacios[numero] ?? 0;
-    return estado == 1;
+  Espacio? get _seleccionado {
+    final id = _seleccionadoId;
+    if (id == null) return null;
+    for (final espacio in _espacios) {
+      if (espacio.id == id) return espacio;
+    }
+    return null;
   }
 
-  bool _estaReservadoPorOtro(int numero) {
-    final estado = estadoEspacios[numero] ?? 0;
-    // estado 2 significa reservado (por cualquier usuario)
-    // Si está reservado por otro usuario (no es el seleccionado actualmente)
-    return estado == 2 && espacioSeleccionado != numero;
+  List<int> get _sotanos {
+    final sotanos = _espacios.map((e) => e.sotano).toSet().toList()..sort();
+    return sotanos;
   }
 
-  bool _esSeleccionado(int numero) {
-    return espacioSeleccionado == numero;
-  }
+  int _disponiblesEn(int? sotano) => _espacios
+      .where(
+        (e) =>
+            e.estado == EstadoEspacio.disponible &&
+            (sotano == null || e.sotano == sotano),
+      )
+      .length;
 
-  bool _esDisponible(int numero) {
-    final estado = estadoEspacios[numero] ?? 0;
-    return estado == 0;
-  }
-
-  bool _esTocable(int numero) {
-    final estado = estadoEspacios[numero] ?? 0;
-    return estado == 0;
-  }
-
-  void _seleccionarEspacio(int numero, String seccion) {
-    if (!_esTocable(numero)) return;
-    setState(() {
-      if (espacioSeleccionado == numero) {
-        espacioSeleccionado = null;
-        seccionSeleccionada = null;
-      } else {
-        espacioSeleccionado = numero;
-        seccionSeleccionada = seccion;
+  List<Espacio> get _espaciosFiltrados {
+    final busqueda = _busqueda.trim().toUpperCase();
+    return _espacios.where((e) {
+      if (_sotanoFiltro != null && e.sotano != _sotanoFiltro) return false;
+      if (_soloDisponibles &&
+          e.estado != EstadoEspacio.disponible &&
+          e.id != _seleccionadoId) {
+        return false;
       }
+      if (busqueda.isNotEmpty &&
+          !e.numero.toString().contains(busqueda) &&
+          !e.codigo.contains(busqueda)) {
+        return false;
+      }
+      return true;
+    }).toList();
+  }
+
+  void _seleccionarEspacio(Espacio espacio) {
+    if (espacio.estado != EstadoEspacio.disponible) return;
+    setState(() {
+      _seleccionadoId = _seleccionadoId == espacio.id ? null : espacio.id;
     });
   }
 
   Future<void> _guardarReserva() async {
-    if (espacioSeleccionado == null) return;
+    final espacio = _seleccionado;
+    if (espacio == null) return;
 
     setState(() => isLoading = true);
 
@@ -133,8 +159,9 @@ class _ReservarScreenState extends State<ReservarScreen> {
       final reserva = Reserva(
         numeroReserva: numeroReserva,
         usuarioId: widget.userId,
-        espacio: espacioSeleccionado!,
-        seccion: seccionSeleccionada ?? '',
+        espacioId: espacio.id,
+        sotano: espacio.sotano,
+        numero: espacio.numero,
         estado: EstadoReserva.activa,
         fecha: '${ahora.day}/${ahora.month}/${ahora.year}',
         horaInicio:
@@ -148,8 +175,9 @@ class _ReservarScreenState extends State<ReservarScreen> {
       if (!mounted) return;
 
       widget.onReservaConfirmada({
-        'espacio': '$espacioSeleccionado',
-        'seccion': seccionSeleccionada ?? '',
+        'espacio': espacio.id,
+        'codigo': espacio.codigo,
+        'sotano': '${espacio.sotano}',
         'fecha': reserva.fecha,
         'horaInicio': reserva.horaInicio,
         'numeroReserva': numeroReserva,
@@ -167,10 +195,7 @@ class _ReservarScreenState extends State<ReservarScreen> {
       widget.onNavegar(3);
     } on EspacioNoDisponibleException {
       if (!mounted) return;
-      setState(() {
-        espacioSeleccionado = null;
-        seccionSeleccionada = null;
-      });
+      setState(() => _seleccionadoId = null);
       _mostrarDialogo(
         'Espacio no disponible',
         'Otro usuario acaba de reservar ese espacio. Elige otro.',
@@ -190,7 +215,8 @@ class _ReservarScreenState extends State<ReservarScreen> {
       _mostrarDialogo('Reserva activa', 'Ya tienes una reserva activa');
       return;
     }
-    if (espacioSeleccionado == null) {
+    final espacio = _seleccionado;
+    if (espacio == null) {
       _mostrarDialogo('Selecciona un espacio', 'Elige un espacio disponible');
       return;
     }
@@ -204,7 +230,7 @@ class _ReservarScreenState extends State<ReservarScreen> {
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
         content: Text(
-          '¿Reservar espacio #${_getLetra(espacioSeleccionado!, seccionSeleccionada!)} - $seccionSeleccionada?',
+          '¿Reservar el espacio ${espacio.codigo} (Sótano ${espacio.sotano})?',
           style: const TextStyle(color: Color(0xFF9AB8D4)),
         ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -222,7 +248,7 @@ class _ReservarScreenState extends State<ReservarScreen> {
               _guardarReserva();
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF2171E5),
+              backgroundColor: _azul,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -257,148 +283,37 @@ class _ReservarScreenState extends State<ReservarScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text(
-              'Cerrar',
-              style: TextStyle(color: Color(0xFF2171E5)),
-            ),
+            child: const Text('Cerrar', style: TextStyle(color: _azul)),
           ),
         ],
       ),
     );
   }
 
-  int _getEspaciosDisponibles() {
-    int disponibles = 0;
-    for (int i = 1; i <= 24; i++) {
-      if (_esDisponible(i)) disponibles++;
-    }
-    return disponibles;
-  }
-
-  String _getLetra(int numero, String seccion) {
-    if (seccion == 'Sección A') {
-      return 'A$numero';
-    } else {
-      return 'B${numero - 12}';
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    final disponibles = _getEspaciosDisponibles();
-    final haySeleccionado = espacioSeleccionado != null;
-    final espacioActual = espacioSeleccionado ?? 0;
-    final seccionActual = seccionSeleccionada ?? '';
+    final disponibles = _disponiblesEn(null);
+    final seleccionado = _seleccionado;
 
     return Scaffold(
       backgroundColor: const Color(0xFF0A0A0F),
       body: isLoading
-          ? const Center(
-              child: CircularProgressIndicator(color: Color(0xFF2171E5)),
-            )
+          ? const Center(child: CircularProgressIndicator(color: _azul))
           : Column(
               children: [
-                // Topbar
-                Container(
-                  decoration: const BoxDecoration(color: Color(0xFF0D1B3E)),
-                  child: SafeArea(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
-                      child: Row(
-                        children: [
-                          // Botón volver
-                          GestureDetector(
-                            onTap: () => widget.onNavegar(0),
-                            child: Container(
-                              width: 34,
-                              height: 34,
-                              decoration: BoxDecoration(
-                                color: Colors.white.withOpacity(0.1),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: const Icon(
-                                Icons.arrow_back,
-                                color: Colors.white,
-                                size: 18,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          // Título
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text(
-                                  'Reservar espacio',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: -0.2,
-                                  ),
-                                ),
-                                Text(
-                                  '$disponibles disponibles · Selecciona uno',
-                                  style: const TextStyle(
-                                    color: Color(0xFF5B9BD5),
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          // Botón filtrar (solo visual por ahora)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF2171E5).withOpacity(0.2),
-                              border: Border.all(
-                                color: const Color(
-                                  0xFF2171E5,
-                                ).withOpacity(0.35),
-                              ),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: const Row(
-                              children: [
-                                Icon(
-                                  Icons.tune,
-                                  color: Color(0xFF5B9BD5),
-                                  size: 13,
-                                ),
-                                SizedBox(width: 5),
-                                Text(
-                                  'Filtrar',
-                                  style: TextStyle(
-                                    color: Color(0xFF5B9BD5),
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                // Leyenda (4 estados)
+                _buildTopbar(disponibles),
+                _buildFiltros(),
+                // Leyenda
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    vertical: 12,
+                    vertical: 10,
                     horizontal: 16,
                   ),
                   decoration: const BoxDecoration(color: Color(0xFF0F0F17)),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      _legendItem(const Color(0xFF2171E5), 'Disponible'),
+                      _legendItem(_azul, 'Disponible'),
                       const SizedBox(width: 14),
                       _legendItem(
                         const Color(0xFF1A1A2A),
@@ -406,158 +321,409 @@ class _ReservarScreenState extends State<ReservarScreen> {
                         hasBorder: true,
                       ),
                       const SizedBox(width: 14),
-                      _legendItem(const Color(0xFFF59E0B), 'Reservado'),
+                      _legendItem(_amarillo, 'Reservado'),
                       const SizedBox(width: 14),
-                      _legendItem(const Color(0xFF22C55E), 'Seleccionado'),
+                      _legendItem(_verde, 'Seleccionado'),
                     ],
                   ),
                 ),
-                // Grid de espacios
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(14, 8, 14, 16),
-                    child: Column(
-                      children: [
-                        // Sección A
-                        _buildSectionLabel('Sección A'),
-                        const SizedBox(height: 6),
-                        _buildGrid(1, 12, 'Sección A'),
-                        const SizedBox(height: 8),
-                        _buildRoad(),
-                        const SizedBox(height: 8),
-                        // Sección B
-                        _buildSectionLabel('Sección B'),
-                        const SizedBox(height: 6),
-                        _buildGrid(13, 24, 'Sección B'),
-                      ],
-                    ),
+                Expanded(child: _buildLista()),
+                _buildConfirmacion(seleccionado),
+              ],
+            ),
+    );
+  }
+
+  Widget _buildTopbar(int disponibles) {
+    return Container(
+      decoration: const BoxDecoration(color: Color(0xFF0D1B3E)),
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
+          child: Row(
+            children: [
+              GestureDetector(
+                onTap: () => widget.onNavegar(0),
+                child: Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.arrow_back,
+                    color: Colors.white,
+                    size: 18,
                   ),
                 ),
-                // Área de confirmación
-                Container(
-                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-                  decoration: const BoxDecoration(color: Color(0xFF0F0F17)),
-                  child: Column(
-                    children: [
-                      if (haySeleccionado) ...[
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF132952),
-                            border: Border.all(
-                              color: const Color(0xFF2171E5).withOpacity(0.25),
-                            ),
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 36,
-                                height: 36,
-                                decoration: BoxDecoration(
-                                  color: const Color(
-                                    0xFF22C55E,
-                                  ).withOpacity(0.15),
-                                  borderRadius: BorderRadius.circular(11),
-                                ),
-                                child: const Icon(
-                                  Icons.check,
-                                  color: Color(0xFF22C55E),
-                                  size: 18,
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Espacio ${_getLetra(espacioActual, seccionActual)} seleccionado',
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 1),
-                                    Text(
-                                      '$seccionActual · Disponible ahora',
-                                      style: const TextStyle(
-                                        color: Color(0xFF4A7FA5),
-                                        fontSize: 10,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 9,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(
-                                    0xFF22C55E,
-                                  ).withOpacity(0.15),
-                                  border: Border.all(
-                                    color: const Color(
-                                      0xFF22C55E,
-                                    ).withOpacity(0.3),
-                                  ),
-                                  borderRadius: BorderRadius.circular(99),
-                                ),
-                                child: const Text(
-                                  'Libre',
-                                  style: TextStyle(
-                                    color: Color(0xFF22C55E),
-                                    fontSize: 9,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                      ],
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton(
-                          onPressed: _confirmar,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF2171E5),
-                            padding: const EdgeInsets.symmetric(vertical: 15),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            elevation: 0,
-                          ),
-                          child: const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.calendar_today,
-                                color: Colors.white,
-                                size: 18,
-                              ),
-                              SizedBox(width: 8),
-                              Text(
-                                'Confirmar reserva',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Reservar espacio',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.2,
                       ),
-                    ],
+                    ),
+                    Text(
+                      '$disponibles disponibles de ${_espacios.length} · Selecciona uno',
+                      style: const TextStyle(
+                        color: Color(0xFF5B9BD5),
+                        fontSize: 10,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFiltros() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+      color: const Color(0xFF0F0F17),
+      child: Column(
+        children: [
+          // Búsqueda por número
+          TextField(
+            keyboardType: TextInputType.number,
+            style: const TextStyle(color: Colors.white, fontSize: 13),
+            onChanged: (valor) => setState(() => _busqueda = valor),
+            decoration: InputDecoration(
+              isDense: true,
+              hintText: 'Buscar por número (ej. 27)',
+              hintStyle: const TextStyle(color: Color(0xFF3D6E9E), fontSize: 12),
+              prefixIcon: const Icon(
+                Icons.search,
+                color: Color(0xFF5B9BD5),
+                size: 18,
+              ),
+              filled: true,
+              fillColor: const Color(0xFF1A1A2A),
+              contentPadding: const EdgeInsets.symmetric(vertical: 10),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide.none,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _chipSotano(null, 'Todos'),
+                for (final sotano in _sotanos)
+                  _chipSotano(sotano, 'Sótano $sotano'),
+                const SizedBox(width: 6),
+                FilterChip(
+                  label: const Text('Solo disponibles'),
+                  selected: _soloDisponibles,
+                  onSelected: (valor) =>
+                      setState(() => _soloDisponibles = valor),
+                  labelStyle: TextStyle(
+                    color: _soloDisponibles ? Colors.white : _azul,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
                   ),
+                  selectedColor: _azul.withOpacity(0.35),
+                  checkmarkColor: Colors.white,
+                  backgroundColor: const Color(0xFF1A1A2A),
+                  side: BorderSide(color: _azul.withOpacity(0.35)),
                 ),
               ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _chipSotano(int? sotano, String etiqueta) {
+    final seleccionado = _sotanoFiltro == sotano;
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: ChoiceChip(
+        label: Text('$etiqueta · ${_disponiblesEn(sotano)}'),
+        selected: seleccionado,
+        onSelected: (_) => setState(() => _sotanoFiltro = sotano),
+        labelStyle: TextStyle(
+          color: seleccionado ? Colors.white : const Color(0xFF5B9BD5),
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+        ),
+        selectedColor: _azul,
+        backgroundColor: const Color(0xFF1A1A2A),
+        side: BorderSide(color: _azul.withOpacity(0.35)),
+        showCheckmark: false,
+      ),
+    );
+  }
+
+  Widget _buildLista() {
+    if (_cargandoEspacios) {
+      return const Center(child: CircularProgressIndicator(color: _azul));
+    }
+    if (_espacios.isEmpty) {
+      return _mensajeVacio(
+        Icons.local_parking,
+        'Aún no hay espacios configurados.',
+      );
+    }
+    final espacios = _espaciosFiltrados;
+    if (espacios.isEmpty) {
+      return _mensajeVacio(
+        Icons.search_off,
+        _soloDisponibles
+            ? 'No hay espacios disponibles con estos filtros.'
+            : 'No hay espacios que coincidan con la búsqueda.',
+      );
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(14, 8, 14, 16),
+      itemCount: espacios.length,
+      itemBuilder: (context, index) => _buildFila(espacios[index]),
+    );
+  }
+
+  Widget _mensajeVacio(IconData icono, String texto) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icono, color: const Color(0xFF3D6E9E), size: 36),
+            const SizedBox(height: 10),
+            Text(
+              texto,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Color(0xFF5B9BD5), fontSize: 12),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFila(Espacio espacio) {
+    final esSeleccionado = espacio.id == _seleccionadoId;
+
+    final Color color;
+    final String textoEstado;
+    if (esSeleccionado) {
+      color = _verde;
+      textoEstado = 'Seleccionado';
+    } else {
+      switch (espacio.estado) {
+        case EstadoEspacio.disponible:
+          color = _azul;
+          textoEstado = 'Disponible';
+        case EstadoEspacio.reservado:
+          color = _amarillo;
+          textoEstado = 'Reservado';
+        case EstadoEspacio.ocupado:
+          color = _gris;
+          textoEstado = 'Ocupado';
+      }
+    }
+    final esTocable = espacio.estado == EstadoEspacio.disponible;
+    final colorTexto = espacio.estado == EstadoEspacio.ocupado && !esSeleccionado
+        ? const Color(0xFF4A5568)
+        : Colors.white;
+
+    return GestureDetector(
+      onTap: esTocable ? () => _seleccionarEspacio(espacio) : null,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: esSeleccionado
+              ? _verde.withOpacity(0.15)
+              : espacio.estado == EstadoEspacio.ocupado
+              ? const Color(0xFF141420)
+              : const Color(0xFF132952),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: esSeleccionado
+                ? _verde.withOpacity(0.5)
+                : color.withOpacity(0.3),
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: color.withOpacity(0.15),
+                borderRadius: BorderRadius.circular(11),
+              ),
+              child: Icon(Icons.motorcycle, color: color, size: 18),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Espacio ${espacio.codigo}',
+                    style: TextStyle(
+                      color: colorTexto,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    'Sótano ${espacio.sotano} · N.º ${espacio.numero}',
+                    style: const TextStyle(
+                      color: Color(0xFF4A7FA5),
+                      fontSize: 10,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+              decoration: BoxDecoration(
+                color: color.withOpacity(0.15),
+                border: Border.all(color: color.withOpacity(0.3)),
+                borderRadius: BorderRadius.circular(99),
+              ),
+              child: Text(
+                textoEstado,
+                style: TextStyle(
+                  color: color == _gris ? const Color(0xFF6B7280) : color,
+                  fontSize: 9,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildConfirmacion(Espacio? seleccionado) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      decoration: const BoxDecoration(color: Color(0xFF0F0F17)),
+      child: Column(
+        children: [
+          if (seleccionado != null) ...[
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFF132952),
+                border: Border.all(color: _azul.withOpacity(0.25)),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: _verde.withOpacity(0.15),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: const Icon(Icons.check, color: _verde, size: 18),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Espacio ${seleccionado.codigo} seleccionado',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          'Sótano ${seleccionado.sotano} · Disponible ahora',
+                          style: const TextStyle(
+                            color: Color(0xFF4A7FA5),
+                            fontSize: 10,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _verde.withOpacity(0.15),
+                      border: Border.all(color: _verde.withOpacity(0.3)),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    child: const Text(
+                      'Libre',
+                      style: TextStyle(
+                        color: _verde,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: _confirmar,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _azul,
+                padding: const EdgeInsets.symmetric(vertical: 15),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                elevation: 0,
+              ),
+              child: const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.calendar_today, color: Colors.white, size: 18),
+                  SizedBox(width: 8),
+                  Text(
+                    'Confirmar reserva',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -586,161 +752,6 @@ class _ReservarScreenState extends State<ReservarScreen> {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildSectionLabel(String text) {
-    return Row(
-      children: [
-        Expanded(
-          child: Container(height: 1, color: Colors.white.withOpacity(0.06)),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Text(
-            text,
-            style: const TextStyle(
-              color: Color(0xFF2A3A50),
-              fontSize: 10,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.5,
-            ),
-          ),
-        ),
-        Expanded(
-          child: Container(height: 1, color: Colors.white.withOpacity(0.06)),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildRoad() {
-    return Container(
-      height: 10,
-      decoration: BoxDecoration(
-        color: const Color(0xFF1A1A2A),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Center(
-        child: Container(
-          height: 2,
-          margin: const EdgeInsets.symmetric(horizontal: 20),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [
-                Colors.white.withOpacity(0.12),
-                Colors.white.withOpacity(0.12),
-                Colors.transparent,
-                Colors.white.withOpacity(0.12),
-              ],
-              stops: const [0.0, 0.3, 0.5, 0.7],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildGrid(int start, int end, String seccion) {
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 4,
-        crossAxisSpacing: 7,
-        mainAxisSpacing: 7,
-        childAspectRatio: 1,
-      ),
-      itemCount: end - start + 1,
-      itemBuilder: (context, index) {
-        final numero = start + index;
-        return _buildSpace(numero, seccion);
-      },
-    );
-  }
-
-  Widget _buildSpace(int numero, String seccion) {
-    final isDisponible = _esDisponible(numero);
-    final isOcupado = _esOcupado(numero);
-    final isReservado = _estaReservadoPorOtro(numero);
-    final isSeleccionado = _esSeleccionado(numero);
-
-    Color bgColor;
-    Color borderColor;
-    Color textColor;
-    Color iconColor;
-    Color dotColor;
-
-    if (isSeleccionado) {
-      bgColor = const Color(0xFF22C55E).withOpacity(0.15);
-      borderColor = const Color(0xFF22C55E).withOpacity(0.4);
-      textColor = const Color(0xFF22C55E);
-      iconColor = const Color(0xFF22C55E);
-      dotColor = const Color(0xFF22C55E);
-    } else if (isReservado) {
-      // ✅ COLOR AMARILLO para reservado por otro usuario
-      bgColor = const Color(0xFFF59E0B).withOpacity(0.12);
-      borderColor = const Color(0xFFF59E0B).withOpacity(0.3);
-      textColor = const Color(0xFFF59E0B);
-      iconColor = const Color(0xFFF59E0B);
-      dotColor = const Color(0xFFF59E0B);
-    } else if (isOcupado) {
-      bgColor = const Color(0xFF141420);
-      borderColor = Colors.white.withOpacity(0.05);
-      textColor = const Color(0xFF2A2A3D);
-      iconColor = const Color(0xFF2A2A3D);
-      dotColor = const Color(0xFF2A2A3D);
-    } else {
-      // Disponible
-      bgColor = const Color(0xFF132952);
-      borderColor = const Color(0xFF2171E5).withOpacity(0.3);
-      textColor = Colors.white;
-      iconColor = const Color(0xFF2171E5);
-      dotColor = const Color(0xFF2171E5);
-    }
-
-    return GestureDetector(
-      onTap: () => _seleccionarEspacio(numero, seccion),
-      child: Container(
-        decoration: BoxDecoration(
-          color: bgColor,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: borderColor),
-        ),
-        child: Stack(
-          children: [
-            Positioned(
-              top: 4,
-              right: 4,
-              child: Container(
-                width: 5,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: dotColor,
-                  shape: BoxShape.circle,
-                ),
-              ),
-            ),
-            Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.motorcycle, color: iconColor, size: 15),
-                  const SizedBox(height: 2),
-                  Text(
-                    _getLetra(numero, seccion),
-                    style: TextStyle(
-                      color: textColor,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

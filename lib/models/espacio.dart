@@ -1,5 +1,5 @@
 /// Estado de un espacio. [valor] es el entero guardado en
-/// `espacios/{numero}/estado`.
+/// `espacios/{espacioId}/estado`.
 enum EstadoEspacio {
   disponible(0),
   ocupado(1),
@@ -26,12 +26,15 @@ enum EstadoEspacio {
   }
 }
 
-/// Espacio de parqueo, tal como se guarda en `espacios/{numero}`.
+/// Espacio de parqueo, tal como se guarda en `espacios/{espacioId}`.
 ///
-/// La sección ("Sección A"/"Sección B") no se guarda en Firebase; la UI la
-/// deriva del número.
+/// El edificio tiene sótanos numerados desde 1 y, dentro de cada sótano,
+/// espacios numerados desde 1. La clave del nodo es también el código que ve
+/// el usuario: `S<sótano>-<número con 3 dígitos>`, p. ej. `S1-007`.
 class Espacio {
   const Espacio({
+    required this.id,
+    required this.sotano,
     required this.numero,
     this.estado = EstadoEspacio.disponible,
     this.usuarioId,
@@ -40,7 +43,11 @@ class Espacio {
     this.expiraEn,
   });
 
-  /// Número del espacio; es la clave del nodo (`"1"`, `"2"`, ...).
+  /// Clave del nodo en `espacios/` (p. ej. `S1-007`).
+  final String id;
+  final int sotano;
+
+  /// Número dentro del sótano.
   final int numero;
   final EstadoEspacio estado;
   final String? usuarioId;
@@ -53,7 +60,13 @@ class Espacio {
   /// reserva vencida sin leer las reservas ajenas. Se guarda en milisegundos.
   final DateTime? expiraEn;
 
-  String get id => numero.toString();
+  /// Código del espacio para [sotano] y [numero]: `S1-007`.
+  static String idPara(int sotano, int numero) =>
+      'S$sotano-${numero.toString().padLeft(3, '0')}';
+
+  /// Código visible. Coincide con [id] salvo en espacios del formato viejo
+  /// (claves `"1"`…`"24"`).
+  String get codigo => idPara(sotano, numero);
 
   /// Reservado con el límite de ingreso ya pasado.
   bool reservaVencidaEn(DateTime ahora) =>
@@ -61,11 +74,15 @@ class Espacio {
       expiraEn != null &&
       ahora.isAfter(expiraEn!);
 
-  factory Espacio.fromMap(int numero, Map<dynamic, dynamic> map) {
+  factory Espacio.fromMap(String id, Map<dynamic, dynamic> map) {
     final horaEntrada = map['horaEntrada'];
     final expiraEn = map['expiraEn'];
     return Espacio(
-      numero: numero,
+      id: id,
+      // Los espacios del formato viejo (claves "1"…"24") no tienen sótano ni
+      // número: se tratan como sótano 1 con el número de la clave.
+      sotano: _entero(map['sotano']) ?? 1,
+      numero: _entero(map['numero']) ?? int.tryParse(id) ?? 0,
       estado: EstadoEspacio.fromValor(map['estado']),
       usuarioId: map['usuarioId']?.toString(),
       reservaId: map['reservaId']?.toString(),
@@ -78,33 +95,35 @@ class Espacio {
     );
   }
 
-  /// Convierte el valor completo del nodo `espacios`.
+  /// Convierte el valor completo del nodo `espacios`, ordenado por sótano y
+  /// número.
   ///
-  /// Como las claves son números consecutivos, Firebase puede devolverlo como
-  /// `List` (con `null` en la posición 0) o como `Map`; se aceptan ambos.
-  /// El resultado queda ordenado por número.
+  /// Con el formato viejo (claves numéricas consecutivas) Firebase puede
+  /// devolverlo como `List` (con `null` en la posición 0); se acepta también.
   static List<Espacio> listFromSnapshotValue(Object? valor) {
     final espacios = <Espacio>[];
     if (valor is List) {
       for (var i = 0; i < valor.length; i++) {
         final item = valor[i];
-        if (item is Map) espacios.add(Espacio.fromMap(i, item));
+        if (item is Map) espacios.add(Espacio.fromMap(i.toString(), item));
       }
     } else if (valor is Map) {
       valor.forEach((clave, item) {
-        final numero = int.tryParse(clave.toString());
-        if (numero != null && item is Map) {
-          espacios.add(Espacio.fromMap(numero, item));
-        }
+        if (item is Map) espacios.add(Espacio.fromMap(clave.toString(), item));
       });
     }
-    espacios.sort((a, b) => a.numero.compareTo(b.numero));
+    espacios.sort((a, b) {
+      final porSotano = a.sotano.compareTo(b.sotano);
+      return porSotano != 0 ? porSotano : a.numero.compareTo(b.numero);
+    });
     return espacios;
   }
 
   /// Incluye los campos nulos para que un `set()` los borre en Firebase.
   Map<String, dynamic> toMap() {
     return {
+      'sotano': sotano,
+      'numero': numero,
       'estado': estado.valor,
       'usuarioId': usuarioId,
       'reservaId': reservaId,
@@ -112,4 +131,11 @@ class Espacio {
       'expiraEn': expiraEn?.millisecondsSinceEpoch,
     };
   }
+
+  static int? _entero(Object? valor) => switch (valor) {
+    int v => v,
+    num v => v.toInt(),
+    String v => int.tryParse(v),
+    _ => null,
+  };
 }

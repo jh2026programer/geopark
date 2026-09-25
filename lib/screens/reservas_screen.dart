@@ -39,7 +39,11 @@ class _ReservasScreenState extends State<ReservasScreen> {
       reservaActiva = null;
 
       for (final reserva in reservas) {
-        final reservaConId = {'id': reserva.id, ...reserva.toMap()};
+        final reservaConId = {
+          'id': reserva.id,
+          'codigo': reserva.codigoEspacio,
+          ...reserva.toMap(),
+        };
         todasLasReservas.add(reservaConId);
 
         if (reserva.estaVigente) {
@@ -115,7 +119,8 @@ class _ReservasScreenState extends State<ReservasScreen> {
         reservas: [
           {
             'espacio': reserva['espacio'].toString(),
-            'seccion': reserva['seccion'],
+            'codigo': reserva['codigo'].toString(),
+            'sotano': '${reserva['sotano'] ?? 1}',
             'fecha': reserva['fecha'],
             'horaInicio': reserva['horaInicio'],
             'numeroReserva': reserva['id'],
@@ -182,14 +187,6 @@ class _ReservasScreenState extends State<ReservasScreen> {
     return todasLasReservas
         .where((r) => r['id'] != reservaActiva!['id'])
         .toList();
-  }
-
-  String _getLetraEspacio(int numero) {
-    if (numero <= 12) {
-      return 'A$numero';
-    } else {
-      return 'B${numero - 12}';
-    }
   }
 
   @override
@@ -381,9 +378,10 @@ class _ReservasScreenState extends State<ReservasScreen> {
   }
 
   Widget _buildActiveCard(Map reserva) {
-    final espacioNumero = int.tryParse(reserva['espacio'].toString()) ?? 0;
-    final letraEspacio = _getLetraEspacio(espacioNumero);
-    final seccion = espacioNumero <= 12 ? 'Sección A' : 'Sección B';
+    // Insignia: solo el número (cabe en el recuadro); título: código completo.
+    final codigo = reserva['codigo'] ?? reserva['espacio'].toString();
+    final letraEspacio = '${reserva['numero'] ?? ''}';
+    final seccion = 'Sótano ${reserva['sotano'] ?? 1}';
 
     return Container(
       decoration: BoxDecoration(
@@ -449,7 +447,7 @@ class _ReservasScreenState extends State<ReservasScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Espacio $letraEspacio · $seccion',
+                        'Espacio $codigo · $seccion',
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 15,
@@ -540,9 +538,10 @@ class _ReservasScreenState extends State<ReservasScreen> {
   }
 
   Widget _buildHistoryItem(Map reserva) {
-    final espacioNumero = int.tryParse(reserva['espacio'].toString()) ?? 0;
-    final letraEspacio = _getLetraEspacio(espacioNumero);
-    final seccion = espacioNumero <= 12 ? 'Sección A' : 'Sección B';
+    // Insignia: solo el número (cabe en el recuadro); título: código completo.
+    final codigo = reserva['codigo'] ?? reserva['espacio'].toString();
+    final letraEspacio = '${reserva['numero'] ?? ''}';
+    final seccion = 'Sótano ${reserva['sotano'] ?? 1}';
     final estado = reserva['estado'] ?? '';
     // En rojo todo lo que no terminó bien: cancelada (usuario o admin) o
     // expirada.
@@ -586,7 +585,7 @@ class _ReservasScreenState extends State<ReservasScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Espacio $letraEspacio · $seccion',
+                  'Espacio $codigo · $seccion',
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 12,

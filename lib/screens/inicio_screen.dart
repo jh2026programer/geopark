@@ -10,6 +10,9 @@ class InicioScreen extends StatefulWidget {
   final VoidCallback onMarcarLeidas;
   final String nombre;
   final int cuposDisponibles;
+
+  /// Capacidad total (cantidad de espacios que existen).
+  final int totalCupos;
   final int reservasActivas;
   final List<Map> historialReservas;
 
@@ -21,6 +24,7 @@ class InicioScreen extends StatefulWidget {
     required this.onMarcarLeidas,
     required this.nombre,
     required this.cuposDisponibles,
+    required this.totalCupos,
     required this.reservasActivas,
     required this.historialReservas,
   });
@@ -49,7 +53,9 @@ class _InicioScreenState extends State<InicioScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final porcentaje = widget.cuposDisponibles / 24;
+    final porcentaje = widget.totalCupos == 0
+        ? 0.0
+        : (widget.cuposDisponibles / widget.totalCupos).clamp(0.0, 1.0);
     final hayCupos = widget.cuposDisponibles > 0;
     final saludo = getSaludo();
     final horaCierre = getHoraCierre();
@@ -387,9 +393,9 @@ class _InicioScreenState extends State<InicioScreen> {
                                           color: Colors.white,
                                         ),
                                       ),
-                                      const TextSpan(
-                                        text: ' / 24 cupos',
-                                        style: TextStyle(
+                                      TextSpan(
+                                        text: ' / ${widget.totalCupos} cupos',
+                                        style: const TextStyle(
                                           fontSize: 14,
                                           color: Color(0xFF3D6E9E),
                                         ),
@@ -742,7 +748,7 @@ class _InicioScreenState extends State<InicioScreen> {
   Widget _activityItem(Map reserva) {
     final estado = reserva['estado'] ?? '';
     final isCompletada = estado == 'completada';
-    final espacio = reserva['espacio'] ?? '?';
+    final espacio = reserva['codigo'] ?? reserva['espacio'] ?? '?';
     final fecha = reserva['fecha'] ?? '';
 
     return Container(
