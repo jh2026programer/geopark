@@ -111,6 +111,12 @@ async function main() {
     escribir('usuarios/nuevo2', { nombre: 'N', email: 'n@admin.uts.edu.co', placa: 'X', rol: 'admin' }, 'nuevo2'));
   await caso('admin promueve a un usuario', false, () => actualizar('usuarios/est4', { rol: 'admin' }, 'adm'));
   await caso('super_admin promueve a un usuario', true, () => actualizar('usuarios/est4', { rol: 'admin' }, 'sup'));
+  const personal = (rol) => ({ nombre: 'Nuevo', email: 'n@correo.uts.edu.co', placa: '', rol });
+  await caso('super_admin crea el perfil de un admin nuevo', true, () => escribir('usuarios/nuevoAdm', personal('admin'), 'sup'));
+  await caso('super_admin crea el perfil de otro super_admin', true, () => escribir('usuarios/nuevoSup', personal('super_admin'), 'sup'));
+  await caso('admin crea el perfil de otra persona', false, () => escribir('usuarios/otro1', personal('admin'), 'adm'));
+  await caso('estudiante crea el perfil de otra persona', false, () => escribir('usuarios/otro2', personal('estudiante'), 'est1'));
+  await caso('estudiante cambia el rol de otro', false, () => actualizar('usuarios/est2', { rol: 'estudiante' }, 'est1'));
 
   console.log('\n— espacios —');
   await caso('sin sesión no lee espacios', false, () => leer('espacios', null));

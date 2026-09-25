@@ -38,6 +38,26 @@ class UsuarioService {
     }
   }
 
+  /// Todos los usuarios, en vivo, ordenados por nombre. Solo lo puede leer
+  /// un `super_admin` (reglas de seguridad).
+  Stream<List<Usuario>> escucharUsuarios() => _usuarios.onValue.map((evento) {
+    final valor = evento.snapshot.value;
+    final usuarios = <Usuario>[
+      if (valor is Map)
+        for (final entrada in valor.entries)
+          if (entrada.value is Map)
+            Usuario.fromMap(entrada.key.toString(), entrada.value as Map),
+    ];
+    usuarios.sort(
+      (a, b) => a.nombre.toLowerCase().compareTo(b.nombre.toLowerCase()),
+    );
+    return usuarios;
+  });
+
+  /// Solo un `super_admin` puede cambiar roles (reglas de seguridad).
+  Future<void> cambiarRol(String uid, RolUsuario rol) =>
+      _usuarios.child(uid).child('rol').set(rol.valor);
+
   /// Escribe el nodo completo del usuario (sobrescribe lo que haya).
   Future<void> crearUsuario(Usuario usuario) =>
       _usuarios.child(usuario.id).set(usuario.toMap());

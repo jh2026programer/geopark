@@ -2,13 +2,17 @@
 ///
 /// El valor [valor] es el string que se guarda en `usuarios/{uid}/rol`.
 enum RolUsuario {
-  estudiante('estudiante'),
-  admin('admin'),
-  superAdmin('super_admin');
+  /// Usuario normal (estudiante o docente; el tipo sale del correo).
+  estudiante('estudiante', 'Usuario'),
+  admin('admin', 'Admin'),
+  superAdmin('super_admin', 'Super admin');
 
-  const RolUsuario(this.valor);
+  const RolUsuario(this.valor, this.etiqueta);
 
   final String valor;
+
+  /// Nombre para mostrar en pantalla.
+  final String etiqueta;
 
   /// Roles que entran al panel de administración.
   bool get accedePanelAdmin =>

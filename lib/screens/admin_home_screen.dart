@@ -1,11 +1,14 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/espacio.dart';
+import '../models/usuario.dart';
 import '../services/auth_service.dart';
 import '../services/espacio_service.dart';
 import '../services/reserva_service.dart';
+import '../services/usuario_service.dart';
 import 'admin_reservas_screen.dart';
 import 'admin_qr_screen.dart';
+import 'gestion_usuarios_screen.dart';
 import 'login_screen.dart';
 import '../main.dart';
 
@@ -31,11 +34,17 @@ class _AdminHomePageState extends State<AdminHomePage> {
   final _authService = AuthService();
   final _espacioService = EspacioService();
   final _reservaService = ReservaService();
+  final _usuarioService = UsuarioService();
   Timer? _timerVencidas;
+
+  /// Las secciones de gestión (cuentas, espacios) solo se muestran al
+  /// super_admin; es el mismo panel de admin.
+  bool _esSuperAdmin = false;
 
   @override
   void initState() {
     super.initState();
+    _cargarRol();
     _inicializarEspaciosSiNoExisten();
     _iniciarListeners();
     // Expiración perezosa: mientras el panel admin esté abierto (normalmente
@@ -55,6 +64,17 @@ class _AdminHomePageState extends State<AdminHomePage> {
       if (expiradas > 0) print("⏰ $expiradas reserva(s) vencida(s) expirada(s)");
     } catch (e) {
       print("❌ Error revisando vencidas: $e");
+    }
+  }
+
+  Future<void> _cargarRol() async {
+    final uid = _authService.usuarioActual?.uid;
+    if (uid == null) return;
+    try {
+      final rol = await _usuarioService.obtenerRol(uid);
+      if (mounted) setState(() => _esSuperAdmin = rol == RolUsuario.superAdmin);
+    } catch (e) {
+      print("❌ Error leyendo el rol: $e");
     }
   }
 
@@ -180,6 +200,7 @@ class _AdminHomePageState extends State<AdminHomePage> {
       ),
       AdminReservasScreen(),
       AdminQRScreen(),
+      if (_esSuperAdmin) const GestionUsuariosScreen(),
     ];
 
     return WillPopScope(
@@ -258,22 +279,28 @@ class _AdminHomePageState extends State<AdminHomePage> {
             fontWeight: FontWeight.w500,
             fontSize: 10,
           ),
-          items: const [
-            BottomNavigationBarItem(
+          items: [
+            const BottomNavigationBarItem(
               icon: Icon(Icons.home_outlined),
               activeIcon: Icon(Icons.home),
               label: 'Inicio',
             ),
-            BottomNavigationBarItem(
+            const BottomNavigationBarItem(
               icon: Icon(Icons.list_alt_outlined),
               activeIcon: Icon(Icons.list_alt),
               label: 'Reservas',
             ),
-            BottomNavigationBarItem(
+            const BottomNavigationBarItem(
               icon: Icon(Icons.qr_code_scanner_outlined),
               activeIcon: Icon(Icons.qr_code_scanner),
               label: 'Escanear',
             ),
+            if (_esSuperAdmin)
+              const BottomNavigationBarItem(
+                icon: Icon(Icons.admin_panel_settings_outlined),
+                activeIcon: Icon(Icons.admin_panel_settings),
+                label: 'Gestión',
+              ),
           ],
         ),
       ),
