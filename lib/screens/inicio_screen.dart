@@ -142,7 +142,7 @@ class _InicioScreenState extends State<InicioScreen> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        'UTS Parking',
+                                        'GeoPark',
                                         style: TextStyle(
                                           color: Colors.white,
                                           fontSize: 13,
@@ -150,7 +150,7 @@ class _InicioScreenState extends State<InicioScreen> {
                                         ),
                                       ),
                                       Text(
-                                        'AUTOMATIZADO',
+                                        'UTS · PARQUEADERO',
                                         style: TextStyle(
                                           color: Color(0xFF5B9BD5),
                                           fontSize: 8,
@@ -334,7 +334,11 @@ class _InicioScreenState extends State<InicioScreen> {
                                   ),
                                   const SizedBox(width: 4),
                                   Text(
-                                    hayCupos ? 'Disponible' : 'Lleno',
+                                    hayCupos
+                                        ? 'Disponible'
+                                        : widget.totalCupos == 0
+                                        ? 'Sin espacios'
+                                        : 'Lleno',
                                     style: TextStyle(
                                       color: hayCupos
                                           ? const Color(0xFF2171E5)
@@ -448,6 +452,9 @@ class _InicioScreenState extends State<InicioScreen> {
                                 ),
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: const Color(0xFF2171E5),
+                                  // Sin esto el texto toma el azul del tema y
+                                  // no se ve sobre el fondo azul.
+                                  foregroundColor: Colors.white,
                                   padding: const EdgeInsets.symmetric(
                                     vertical: 10,
                                   ),

@@ -257,7 +257,7 @@ class _AuthScreenState extends State<AuthScreen> {
                                     ),
                                     const SizedBox(height: 10),
                                     const Text(
-                                      'UTS Parking',
+                                      'GeoPark',
                                       style: TextStyle(
                                         fontSize: 20,
                                         fontWeight: FontWeight.w900,
@@ -266,7 +266,7 @@ class _AuthScreenState extends State<AuthScreen> {
                                       ),
                                     ),
                                     const Text(
-                                      'SISTEMA AUTOMATIZADO',
+                                      'PARQUEADERO UTS',
                                       style: TextStyle(
                                         fontSize: 9,
                                         color: Color(0xFF3D6E9E),

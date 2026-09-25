@@ -430,7 +430,7 @@ class AdminInicioScreen extends StatelessWidget {
                                               CrossAxisAlignment.start,
                                           children: const [
                                             Text(
-                                              'UTS Parking',
+                                              'GeoPark',
                                               style: TextStyle(
                                                 color: Colors.white,
                                                 fontSize: 13,

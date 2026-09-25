@@ -200,7 +200,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                   const SizedBox(height: 4),
                   const Text(
-                    'Únete a UTS Parking',
+                    'Únete a GeoPark',
                     style: TextStyle(fontSize: 11, color: Color(0xFF3D6E9E)),
                   ),
                 ],
