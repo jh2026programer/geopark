@@ -107,7 +107,7 @@ Orden por dependencias. Al cerrar cada fase: `flutter analyze` + `flutter build 
 - ✅ **Fase C — Consultas por usuario (#15):** reservas del usuario por consulta indexada, no descargando todo `reservas/`. Prerrequisito de la fase E.
 - ✅ **Fase D — Sótanos y capacidad (paso 6 + bug 2):** `sotano`/`numero` en espacios y reservas, capacidad = nodos en `espacios/`, quitar los `24`, reservar con lista filtrable, migrar los espacios existentes.
 - ⬜ **Fase C2 — Opción (c): plazo de reserva según llegada estimada:** `geolocator` + permisos Android, distancia Haversine a la entrada del parqueadero, llegada estimada = distancia ÷ 25 km/h, plazo según los parámetros de "Decisiones de diseño". Bloqueada hasta tener las coordenadas de la entrada.
-- 🔄 **Fase E — Reglas de seguridad (paso 7 + bugs 6 y 13):** escritas en `database.rules.json` (+ `firebase.json`, `.firebaserc`, pruebas en `test/reglas/reglas_test.mjs` contra el emulador); falta ejecutarlas y desplegar. `database.rules.json` para los 3 roles + validación de transiciones + índices; `firebase.json`; despliegue con Firebase CLI (el login lo hace el usuario). Requisitos que dejaron las fases B/C: `.indexOn: ["usuarioId"]` en `reservas`; **cualquier usuario autenticado** debe poder hacer `activa→expirada` de una reserva ajena (y liberar su espacio) solo si `expiraEn < now`; registrar la entrada solo si `now <= expiraEn` (así expiración y entrada quedan mutuamente excluidas con la hora del servidor).
+- 🔄 **Fase E — Reglas de seguridad (paso 7 + bugs 6 y 13):** escritas en `database.rules.json` (+ `firebase.json`, `.firebaserc`, pruebas en `test/reglas/reglas_test.mjs` contra el emulador: **51/51 correctas** con `firebase emulators:exec --only database "node test/reglas/reglas_test.mjs"`); falta desplegar. **Antes de desplegar:** decidir qué pasa con el nodo `contacts` (ver abajo) y guardar copia de las reglas actuales de la consola. `database.rules.json` para los 3 roles + validación de transiciones + índices; `firebase.json`; despliegue con Firebase CLI (el login lo hace el usuario). Requisitos que dejaron las fases B/C: `.indexOn: ["usuarioId"]` en `reservas`; **cualquier usuario autenticado** debe poder hacer `activa→expirada` de una reserva ajena (y liberar su espacio) solo si `expiraEn < now`; registrar la entrada solo si `now <= expiraEn` (así expiración y entrada quedan mutuamente excluidas con la hora del servidor).
 - ⬜ **Fase F — Super admin y geolocalización (paso 8):** secciones de `super_admin` en el panel admin (CRUD con bloqueo de borrado, override con motivo + `historialAuditoria`, gestión de roles); `geolocator` + `flutter_map`, distancia y tiempo estimado informativos.
 - ⬜ **Fase G — Calidad:** bug 7 (tests de modelos y lógica pura), #18 (un solo lugar para la navegación de sesión), warnings del analizador, reemplazar los `Map<String, String>` entre pantallas por modelos.
 
@@ -121,6 +121,15 @@ Orden por dependencias. Al cerrar cada fase: `flutter analyze` + `flutter build 
 7. ⬜ Avisar al chat de documentación el cambio de la opción (c) (SRS).
 8. ⬜ Antes del F-DC 125: unificar el nombre de la institución en el F-DC 124 y quitar la frase suelta "Esta separación queda mucho más limpia…".
 9. ⬜ Al final: crear un repositorio privado en GitHub (entregable).
+
+## Estado real de Firebase (capturas del usuario, 24/09/2026)
+
+- Proyecto `testfirebase-61235`, plan **Spark** (sin costo). Datos **ficticios**.
+- Authentication: 10 cuentas; `superadmin@uts.edu.co` creada desde la consola → **no tiene nodo en `usuarios/`** (el nodo solo lo crea el registro de la app); hay que crearlo a mano con `rol: "super_admin"`.
+- `usuarios/`: `admin@admin.uts.edu.co` tiene `rol: "admin"` (sirve como admin de prueba); el resto `estudiante`.
+- `espacios/` (formato viejo 1–24) y `reservas/` (con `seccion`) → a borrar.
+- **Nodo `contacts`** (nombre, número, url de foto): **no es de GeoPark**. Las reglas nuevas lo dejan inaccesible; hay que saber si otra app lo usa antes de desplegar.
+- **Storage no disponible en Spark:** la consola pide actualizar a Blaze para recuperar el bucket. Hoy la subida de foto de perfil (`UsuarioService.subirFotoPerfil`) falla y `editar_perfil_screen` lo ignora en silencio. Pendiente decidir alternativa sin costo.
 
 ## Documentación relacionada (fuera de este repo, en otro chat del Project)
 
