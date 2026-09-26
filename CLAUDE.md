@@ -23,6 +23,8 @@ Flutter (exclusivo Android por ahora), Firebase (Auth, Realtime Database) en pla
 ## Decisiones de diseño ya tomadas (no reabrir sin avisar)
 
 - **Roles:** `usuario` (antes `estudiante`; se renombró el 25/09/2026 porque incluye a docentes; el valor viejo se sigue leyendo como `usuario`), `admin`, `super_admin`. Nunca se autoasignan por dominio de correo. El primer `super_admin` se crea manualmente en Firebase.
+- **Cambio de rol solo entre personal (25/09/2026):** el `super_admin` solo cambia roles entre `admin` y `super_admin`. Las cuentas de `usuario` (estudiantes/docentes) nunca pasan a personal; el personal se crea con "Crear cuenta". Para los usuarios se evaluará otra acción (propuesta: bloqueo/suspensión).
+- **Duración de la reserva se queda en el código (25/09/2026):** el usuario prefiere un solo lugar en el código (`ConfigReserva.duracion`) antes que moverla a Firebase; cambiarla exige recompilar.
 - **Quién crea cuentas (25/09/2026):** solo los usuarios normales se registran solos. El `super_admin`, desde su panel, **crea cuentas** de `admin` y de `super_admin` (nombre, correo, contraseña temporal; sin cerrar su propia sesión) y **cambia el rol** de usuarios existentes.
 - **Correos institucionales (25/09/2026):** `@uts.edu.co` = estudiantes, `@correo.uts.edu.co` = docentes. Ambos son usuarios normales con los mismos permisos (rol `usuario` en la BD); el dominio solo se usa para mostrar "Estudiante"/"Docente" (`lib/utils/correo_institucional.dart`). `@admin.uts.edu.co` ya no se acepta.
 - **Selección de espacio:** 100% manual por el usuario (evita que muchos converjan sobre "el espacio óptimo"). La geolocalización no filtra, oculta ni ordena espacios.
@@ -56,7 +58,7 @@ reservas/{reservaId}: usuarioId, espacio (= espacioId), sotano, numero,
   fecha, horaInicio, fechaReserva, fechaExpiracion, expiraEn (ms), horaEntrada, horaSalida, tiempoTotal,
   distanciaEstimada (nuevo), tiempoEstimadoLlegada (nuevo)
 reservasVigentes/{uid}: id de la reserva activa o en curso de la cuenta (no existe si no tiene)
-historialAuditoria/{logId} (nuevo): espacioId, superAdminId, estadoAnterior, estadoNuevo, motivo, timestamp
+historialAuditoria/{logId}: accion (forzar_estado|crear_espacio|eliminar_espacio), espacioId, superAdminId, estadoAnterior, estadoNuevo, reservaId, motivo, timestamp
 ```
 
 Los modelos toleran el formato viejo (espacios `"1"`…`"24"` y reservas con `seccion`): se muestran como sótano 1.
@@ -102,7 +104,7 @@ Los modelos toleran el formato viejo (espacios `"1"`…`"24"` y reservas con `se
 5. ⬜ Corregir los bugs listados arriba
 6. ✅ Migrar el modelo de espacios a sótano/número, quitar los `24` hardcodeados
 7. ⬜ Escribir `database.rules.json` para los 3 roles
-8. ⬜ Construir CRUD de espacios + override con auditoría (`super_admin`) + geolocalización
+8. 🔄 Construir CRUD de espacios + override con auditoría (`super_admin`) ✅ + geolocalización ⬜
 
 ## Plan de trabajo por fases (ejecución de los pasos 5–8)
 
@@ -115,9 +117,10 @@ Orden por dependencias. Al cerrar cada fase: `flutter analyze` + `flutter build 
 - ✅ **Fase D — Sótanos y capacidad (paso 6 + bug 2):** `sotano`/`numero` en espacios y reservas, capacidad = nodos en `espacios/`, quitar los `24`, reservar con lista filtrable, migrar los espacios existentes.
 - ✅ **Fase A2 — Correos y duración configurable:** acepta `@uts.edu.co` y `@correo.uts.edu.co` (antes los docentes eran rechazados), quita `@admin.uts.edu.co`, muestra Estudiante/Docente; `ConfigReserva.duracion` única; textos "Parking UTS" → GeoPark.
 - ⬜ **Fase C2 — Requisito de llegada para reservar:** `geolocator` + permisos Android; tiempo de llegada con tráfico (propuesta: TomTom Routing API, gratis 2.500 consultas/día sin tarjeta, `travelMode=motorcycle`, `traffic=true`; respaldo sin API: distancia ÷ 25 km/h); bloquear Reservar si llegada > `ConfigReserva.duracion`. Pendiente: que el usuario cree la cuenta/clave de TomTom y confirme qué pasa sin permiso de ubicación.
-- 🔄 **Fase E — Reglas de seguridad (paso 7 + bugs 6 y 13):** escritas en `database.rules.json` (+ `firebase.json`, `.firebaserc`, pruebas en `test/reglas/reglas_test.mjs` contra el emulador: **66/66 correctas** con `firebase emulators:exec --only database "node test/reglas/reglas_test.mjs"`); falta desplegar. Listo para desplegar cuando el usuario haga `firebase login`. `database.rules.json` para los 3 roles + validación de transiciones + índices; `firebase.json`; despliegue con Firebase CLI (el login lo hace el usuario). Requisitos que dejaron las fases B/C: `.indexOn: ["usuarioId"]` en `reservas`; **cualquier usuario autenticado** debe poder hacer `activa→expirada` de una reserva ajena (y liberar su espacio) solo si `expiraEn < now`; registrar la entrada solo si `now <= expiraEn` (así expiración y entrada quedan mutuamente excluidas con la hora del servidor).
+- 🔄 **Fase E — Reglas de seguridad (paso 7 + bugs 6 y 13):** escritas en `database.rules.json` (+ `firebase.json`, `.firebaserc`, pruebas en `test/reglas/reglas_test.mjs` contra el emulador: **69/69 correctas** con `firebase emulators:exec --only database "node test/reglas/reglas_test.mjs"`); falta desplegar. Listo para desplegar cuando el usuario haga `firebase login`. `database.rules.json` para los 3 roles + validación de transiciones + índices; `firebase.json`; despliegue con Firebase CLI (el login lo hace el usuario). Requisitos que dejaron las fases B/C: `.indexOn: ["usuarioId"]` en `reservas`; **cualquier usuario autenticado** debe poder hacer `activa→expirada` de una reserva ajena (y liberar su espacio) solo si `expiraEn < now`; registrar la entrada solo si `now <= expiraEn` (así expiración y entrada quedan mutuamente excluidas con la hora del servidor).
 - 🔄 **Fase F1 — Gestión de cuentas (super_admin), hecha:** pestaña "Gestión" en el panel admin, visible solo con rol `super_admin` (`gestion_usuarios_screen.dart`): lista de cuentas con búsqueda y filtro por rol, cambio de rol (no el propio), crear cuentas de admin/super_admin con contraseña temporal (`CuentasService`, instancia secundaria de Firebase para no cerrar la sesión; si falla guardar el perfil, borra la cuenta). Pruebas de reglas: 56/56.
-- ⬜ **Fase F — Super admin y geolocalización (paso 8):** secciones de `super_admin` en el panel admin (CRUD con bloqueo de borrado, override con motivo + `historialAuditoria`, gestión de roles); `geolocator` + `flutter_map`, distancia y tiempo estimado informativos.
+- ✅ **Fase F2 — Espacios y override (super_admin):** la pestaña Gestión tiene 3 secciones (Cuentas · Espacios · Historial, `gestion_screen.dart`). Espacios: agregar uno o un rango por sótano (omite los existentes), eliminar solo si está disponible (transacción; si no, liberarlo antes), override "Liberar" (si tenía reserva activa/en curso la cancela como `cancelada_admin` y libera `reservasVigentes`) y "Marcar ocupado" (moto sin reserva). Todo pide motivo y se registra en `historialAuditoria` (campo `accion`: `forzar_estado`/`crear_espacio`/`eliminar_espacio`); el override es un solo `update()` atómico con su registro. `AuditoriaService`, `RegistroAuditoria`. Reglas: 69/69.
+- ⬜ **Fase F — Geolocalización (resto del paso 8):** secciones de `super_admin` en el panel admin (CRUD con bloqueo de borrado, override con motivo + `historialAuditoria`, gestión de roles); `geolocator` + `flutter_map`, distancia y tiempo estimado informativos.
 - ⬜ **Fase G — Calidad:** bug 7 (tests de modelos y lógica pura), #18 (un solo lugar para la navegación de sesión), warnings del analizador, reemplazar los `Map<String, String>` entre pantallas por modelos.
 
 **Tareas manuales del usuario** (la consola de Firebase ignora las reglas, así que estas ediciones siempre funcionan):

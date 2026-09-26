@@ -8,7 +8,7 @@ import '../services/reserva_service.dart';
 import '../services/usuario_service.dart';
 import 'admin_reservas_screen.dart';
 import 'admin_qr_screen.dart';
-import 'gestion_usuarios_screen.dart';
+import 'gestion_screen.dart';
 
 class AdminHomePage extends StatefulWidget {
   final VoidCallback onCerrarSesion;
@@ -195,7 +195,7 @@ class _AdminHomePageState extends State<AdminHomePage>
       ),
       AdminReservasScreen(),
       AdminQRScreen(),
-      if (_esSuperAdmin) const GestionUsuariosScreen(),
+      if (_esSuperAdmin) const GestionScreen(),
     ];
 
     return WillPopScope(

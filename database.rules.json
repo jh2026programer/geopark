@@ -69,7 +69,7 @@
       ".read": "(auth != null && root.child('usuarios').child(auth.uid).child('rol').val() === 'super_admin')",
       "$logId": {
         ".write": "(auth != null && root.child('usuarios').child(auth.uid).child('rol').val() === 'super_admin') && !data.exists()",
-        ".validate": "newData.hasChildren(['espacioId', 'superAdminId', 'estadoNuevo', 'motivo', 'timestamp']) && newData.child('superAdminId').val() === auth.uid && newData.child('motivo').isString() && newData.child('motivo').val().length > 0"
+        ".validate": "newData.hasChildren(['accion', 'espacioId', 'superAdminId', 'motivo', 'timestamp']) && newData.child('accion').val().matches(/^(forzar_estado|crear_espacio|eliminar_espacio)$/) && newData.child('superAdminId').val() === auth.uid && newData.child('motivo').isString() && newData.child('motivo').val().length > 0"
       }
     }
   }

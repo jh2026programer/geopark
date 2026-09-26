@@ -198,12 +198,23 @@ async function main() {
   await caso('estado de reserva inventado', false, () => actualizar('reservas/R6', { estado: 'pausada' }, 'adm'));
 
   console.log('\n— historial de auditoría —');
-  const log = { espacioId: 'S1-007', superAdminId: 'sup', estadoAnterior: 2, estadoNuevo: 0, motivo: 'Bloqueado por error', timestamp: ahora };
+  const log = { accion: 'forzar_estado', espacioId: 'S1-007', superAdminId: 'sup', estadoAnterior: 2, estadoNuevo: 0, motivo: 'Bloqueado por error', timestamp: ahora };
   await caso('admin escribe en la auditoría', false, () => escribir('historialAuditoria/L1', { ...log, superAdminId: 'adm' }, 'adm'));
   await caso('super_admin registra un override', true, () => escribir('historialAuditoria/L1', log, 'sup'));
   await caso('super_admin modifica un registro existente', false, () => escribir('historialAuditoria/L1', { ...log, motivo: 'otro' }, 'sup'));
   await caso('super_admin registra sin motivo', false, () => escribir('historialAuditoria/L2', { ...log, motivo: '' }, 'sup'));
   await caso('estudiante lee la auditoría', false, () => leer('historialAuditoria', 'est1'));
+  await caso('registro de auditoría con acción inventada', false, () =>
+    escribir('historialAuditoria/L3', { ...log, accion: 'borrar_todo' }, 'sup'));
+  await caso('super_admin: override que libera un espacio en curso, cancela su reserva y audita (atómico)', true, () =>
+    actualizar('', {
+      'espacios/S1-006/estado': 0, 'espacios/S1-006/usuarioId': null, 'espacios/S1-006/reservaId': null,
+      'espacios/S1-006/expiraEn': null, 'espacios/S1-006/horaEntrada': null,
+      'reservas/R6/estado': 'cancelada_admin', 'reservasVigentes/u6': null,
+      'historialAuditoria/L4': { ...log, espacioId: 'S1-006', estadoAnterior: 1, reservaId: 'R6' },
+    }, 'sup'));
+  await caso('super_admin: registra la eliminación de un espacio', true, () =>
+    escribir('historialAuditoria/L5', { accion: 'eliminar_espacio', espacioId: 'S1-007', superAdminId: 'sup', motivo: 'Espacio dañado', timestamp: ahora }, 'sup'));
 
   const fallas = resultados.filter((p) => !p).length;
   console.log(`\n${resultados.length - fallas}/${resultados.length} casos correctos`);

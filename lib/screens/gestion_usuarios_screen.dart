@@ -62,6 +62,16 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
   // ---- Cambiar rol -----------------------------------------------------------
 
   void _elegirRol(Usuario usuario) {
+    // Los usuarios del parqueadero (estudiantes y docentes) no cambian de
+    // rol: el personal se crea con "Crear cuenta".
+    if (usuario.rol == RolUsuario.usuario) {
+      _mensaje(
+        'Las cuentas de usuario no cambian de rol. Para el personal, usa '
+        '"Crear cuenta".',
+        error: true,
+      );
+      return;
+    }
     if (usuario.id == _authService.usuarioActual?.uid) {
       _mensaje(
         'No puedes cambiar tu propio rol (evita quedarte sin super admin).',
@@ -91,7 +101,7 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
                 ),
               ),
             ),
-            for (final rol in RolUsuario.values)
+            for (final rol in [RolUsuario.admin, RolUsuario.superAdmin])
               ListTile(
                 leading: Icon(
                   rol == usuario.rol
@@ -104,12 +114,9 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
                   style: const TextStyle(color: Colors.white),
                 ),
                 subtitle: Text(
-                  switch (rol) {
-                    RolUsuario.usuario => 'Reserva espacios',
-                    RolUsuario.admin => 'Escanea QR y gestiona reservas',
-                    RolUsuario.superAdmin =>
-                      'Todo lo anterior + gestión de cuentas y espacios',
-                  },
+                  rol == RolUsuario.admin
+                      ? 'Escanea QR y gestiona reservas'
+                      : 'Además gestiona cuentas, espacios y override',
                   style: const TextStyle(color: _textoSuave, fontSize: 11),
                 ),
                 onTap: () {
@@ -422,16 +429,9 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Gestión de cuentas',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
               Text(
-                '${todos.length} cuentas · Toca una para cambiar su rol',
+                '${todos.length} cuentas · Toca una de personal para cambiar '
+                'su rol',
                 style: const TextStyle(color: _textoSuave, fontSize: 10),
               ),
               const SizedBox(height: 10),

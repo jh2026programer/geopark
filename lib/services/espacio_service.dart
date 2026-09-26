@@ -2,6 +2,18 @@ import 'package:firebase_database/firebase_database.dart';
 
 import '../models/espacio.dart';
 
+/// No se puede eliminar un espacio reservado u ocupado.
+class EspacioNoEliminableException implements Exception {
+  const EspacioNoEliminableException(this.espacioId);
+
+  final String espacioId;
+
+  @override
+  String toString() =>
+      'El espacio $espacioId tiene una reserva o está ocupado; libéralo antes '
+      'de eliminarlo';
+}
+
 /// Acceso de lectura a `espacios/` y su inicialización.
 ///
 /// Los cambios de estado de un espacio que ocurren por una reserva
@@ -24,6 +36,54 @@ class EspacioService {
   );
 
   Future<bool> existenEspacios() async => (await _espacios.get()).exists;
+
+  /// Crea los espacios [desde]..[hasta] del [sotano] que todavía no existan
+  /// (disponibles). Devuelve los ids creados y cuántos ya existían. Solo lo
+  /// permite a un `super_admin` (reglas).
+  Future<({List<String> creados, int existentes})> crearEspacios({
+    required int sotano,
+    required int desde,
+    required int hasta,
+  }) async {
+    final actuales = (await obtenerEspacios()).map((e) => e.id).toSet();
+    final nodos = <String, Object?>{};
+    final creados = <String>[];
+    var existentes = 0;
+    for (var numero = desde; numero <= hasta; numero++) {
+      final espacio = Espacio(
+        id: Espacio.idPara(sotano, numero),
+        sotano: sotano,
+        numero: numero,
+      );
+      if (actuales.contains(espacio.id)) {
+        existentes++;
+        continue;
+      }
+      nodos[espacio.id] = espacio.toMap();
+      creados.add(espacio.id);
+    }
+    if (nodos.isNotEmpty) await _espacios.update(nodos);
+    return (creados: creados, existentes: existentes);
+  }
+
+  /// Elimina el espacio solo si está **disponible**, con una transacción: si
+  /// alguien lo reserva en ese mismo instante, no se borra. Lanza
+  /// [EspacioNoEliminableException] si no está disponible (hay que liberarlo
+  /// antes con un override, que cancela su reserva y queda auditado).
+  Future<void> eliminarEspacio(String espacioId) async {
+    final ref = _espacios.child(espacioId);
+    await ref.get(); // valor real en la caché antes de la transacción
+    final resultado = await ref.runTransaction((actual) {
+      if (actual == null) return Transaction.success(null);
+      if (actual is Map &&
+          EstadoEspacio.fromValor(actual['estado']) ==
+              EstadoEspacio.disponible) {
+        return Transaction.success(null);
+      }
+      return Transaction.abort();
+    });
+    if (!resultado.committed) throw EspacioNoEliminableException(espacioId);
+  }
 
   /// Distribución inicial del edificio: 2 sótanos × 100 espacios. Solo se usa
   /// para poblar `espacios/` cuando está vacío; después la capacidad es la
