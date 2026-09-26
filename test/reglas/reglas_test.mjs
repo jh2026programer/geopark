@@ -216,6 +216,33 @@ async function main() {
   await caso('super_admin: registra la eliminación de un espacio', true, () =>
     escribir('historialAuditoria/L5', { accion: 'eliminar_espacio', espacioId: 'S1-007', superAdminId: 'sup', motivo: 'Espacio dañado', timestamp: ahora }, 'sup'));
 
+  console.log('\n— configuración (duración de la reserva) —');
+  await caso('estudiante lee la configuración', true, () => leer('configuracion', 'est1'));
+  await caso('admin cambia la duración', false, () => actualizar('configuracion', { duracionReservaMin: 15 }, 'adm'));
+  await caso('super_admin cambia la duración a 15 min', true, () =>
+    actualizar('configuracion', { duracionReservaMin: 15, actualizadoPor: 'sup', actualizadoEn: ahora }, 'sup'));
+  await caso('super_admin pone 45 min (máximo 30)', false, () => actualizar('configuracion', { duracionReservaMin: 45 }, 'sup'));
+  await caso('super_admin pone 0 min', false, () => actualizar('configuracion', { duracionReservaMin: 0 }, 'sup'));
+
+  console.log('\n— suspensiones —');
+  const susp = (extra) => ({ motivo: 'No llegó varias veces', desde: ahora, por: 'sup', indefinida: false, hasta: ahora + 60 * MIN, ...extra });
+  await caso('admin suspende una cuenta', false, () => escribir('suspensiones/s1', susp(), 'adm'));
+  await caso('super_admin suspende una cuenta (1 día)', true, () => escribir('suspensiones/s1', susp(), 'sup'));
+  await caso('super_admin suspende sin motivo', false, () => escribir('suspensiones/s2', susp({ motivo: '' }), 'sup'));
+  await caso('super_admin suspende sin fecha ni indefinida', false, () => escribir('suspensiones/s2', susp({ hasta: null }), 'sup'));
+  await caso('super_admin suspende indefinidamente', true, () => escribir('suspensiones/s3', susp({ indefinida: true, hasta: null }), 'sup'));
+  await caso('usuario lee su suspensión', true, () => leer('suspensiones/s1', 's1'));
+  await caso('usuario lee la suspensión de otro', false, () => leer('suspensiones/s3', 's1'));
+  await caso('usuario se quita su suspensión', false, () => borrar('suspensiones/s1', 's1'));
+  await caso('suspendido (1 día) intenta reservar', false, () => escribir('reservasVigentes/s1', 'RS1', 's1'));
+  await caso('suspendido indefinido intenta reservar', false, () => escribir('reservasVigentes/s3', 'RS3', 's3'));
+  await escribir('suspensiones/s4', susp({ hasta: ahora - 1 * MIN }), 'owner');
+  await caso('suspensión ya vencida: puede reservar', true, () => escribir('reservasVigentes/s4', 'RS4', 's4'));
+  await caso('super_admin revoca una suspensión', true, () => borrar('suspensiones/s1', 'sup'));
+  await caso('tras la revocación puede reservar', true, () => escribir('reservasVigentes/s1', 'RS1', 's1'));
+  await caso('auditoría de una suspensión (sin espacio)', true, () =>
+    escribir('historialAuditoria/L6', { accion: 'suspender_cuenta', superAdminId: 'sup', motivo: 'No llegó varias veces', timestamp: ahora, usuarioId: 's1' }, 'sup'));
+
   const fallas = resultados.filter((p) => !p).length;
   console.log(`\n${resultados.length - fallas}/${resultados.length} casos correctos`);
   process.exit(fallas === 0 ? 0 : 1);

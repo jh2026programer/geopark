@@ -1,9 +1,12 @@
-/// Qué hizo el super_admin sobre un espacio.
+/// Qué hizo el super_admin (sobre un espacio, una cuenta o la configuración).
 enum AccionAuditoria {
   /// Forzó el estado de un espacio (p. ej. liberar uno bloqueado por error).
   forzarEstado('forzar_estado', 'Estado forzado'),
   crearEspacio('crear_espacio', 'Espacio creado'),
-  eliminarEspacio('eliminar_espacio', 'Espacio eliminado');
+  eliminarEspacio('eliminar_espacio', 'Espacio eliminado'),
+  suspenderCuenta('suspender_cuenta', 'Cuenta suspendida'),
+  revocarSuspension('revocar_suspension', 'Suspensión revocada'),
+  cambiarDuracion('cambiar_duracion', 'Duración de reserva');
 
   const AccionAuditoria(this.valor, this.etiqueta);
 
@@ -25,6 +28,7 @@ class RegistroAuditoria {
     required this.id,
     required this.accion,
     required this.espacioId,
+    required this.usuarioId,
     required this.superAdminId,
     required this.motivo,
     required this.fecha,
@@ -35,7 +39,12 @@ class RegistroAuditoria {
 
   final String id;
   final AccionAuditoria accion;
+
+  /// Vacío si la acción no es sobre un espacio.
   final String espacioId;
+
+  /// Cuenta afectada (suspensiones); vacío si no aplica.
+  final String usuarioId;
   final String superAdminId;
   final String motivo;
   final DateTime fecha;
@@ -53,6 +62,7 @@ class RegistroAuditoria {
       id: id,
       accion: AccionAuditoria.fromValor(map['accion']),
       espacioId: map['espacioId']?.toString() ?? '',
+      usuarioId: map['usuarioId']?.toString() ?? '',
       superAdminId: map['superAdminId']?.toString() ?? '',
       motivo: map['motivo']?.toString() ?? '',
       fecha: timestamp is num

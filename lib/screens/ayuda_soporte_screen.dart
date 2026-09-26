@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../utils/config_reserva.dart';
+import '../services/configuracion_service.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class AyudaSoporteScreen extends StatefulWidget {
@@ -246,7 +246,7 @@ class _AyudaSoporteScreenState extends State<AyudaSoporteScreen> {
                             'Términos y condiciones',
                             'TÉRMINOS Y CONDICIONES DE USO\n\n'
                                 '1. Uso de la aplicación: GeoPark es un servicio exclusivo para estudiantes y personal de las Unidades Tecnológicas de Santander.\n\n'
-                                '2. Reservas: Cada usuario puede tener solo una reserva activa a la vez. Las reservas expiran después de ${ConfigReserva.duracion.inMinutes} minutos si no se confirma la entrada.\n\n'
+                                '2. Reservas: Cada usuario puede tener solo una reserva activa a la vez. Las reservas expiran después de ${ConfiguracionService.duracionReserva.inMinutes} minutos si no se confirma la entrada.\n\n'
                                 '3. Responsabilidad: El usuario es responsable del uso de su cuenta y QR. No compartir con terceros.\n\n'
                                 '4. Cancelaciones: Puedes cancelar tu reserva en cualquier momento desde la app.\n\n'
                                 '5. Modificaciones: GeoPark se reserva el derecho de modificar estos términos en cualquier momento.',

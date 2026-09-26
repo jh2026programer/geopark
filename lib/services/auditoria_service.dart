@@ -58,18 +58,16 @@ class AuditoriaService {
     int? estadoAnterior,
     int? estadoNuevo,
   }) {
-    return _historial
-        .push()
-        .set(
-          _registro(
-            accion: accion,
-            espacioId: espacioId,
-            superAdminId: superAdminId,
-            motivo: motivo,
-            estadoAnterior: estadoAnterior,
-            estadoNuevo: estadoNuevo,
-          ),
-        );
+    return _historial.push().set(
+      _registro(
+        accion: accion,
+        espacioId: espacioId,
+        superAdminId: superAdminId,
+        motivo: motivo,
+        estadoAnterior: estadoAnterior,
+        estadoNuevo: estadoNuevo,
+      ),
+    );
   }
 
   /// Override: fuerza el estado de [espacio], en un solo `update()` junto con

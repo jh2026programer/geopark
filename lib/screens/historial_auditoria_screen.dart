@@ -26,8 +26,20 @@ class HistorialAuditoriaScreen extends StatelessWidget {
 
   static (IconData, Color) _icono(AccionAuditoria accion) => switch (accion) {
     AccionAuditoria.forzarEstado => (Icons.swap_horiz, Color(0xFFF59E0B)),
-    AccionAuditoria.crearEspacio => (Icons.add_circle_outline, Color(0xFF22C55E)),
-    AccionAuditoria.eliminarEspacio => (Icons.delete_outline, Color(0xFFEF4444)),
+    AccionAuditoria.crearEspacio => (
+      Icons.add_circle_outline,
+      Color(0xFF22C55E),
+    ),
+    AccionAuditoria.eliminarEspacio => (
+      Icons.delete_outline,
+      Color(0xFFEF4444),
+    ),
+    AccionAuditoria.suspenderCuenta => (Icons.block, Color(0xFFF87171)),
+    AccionAuditoria.revocarSuspension => (Icons.lock_open, Color(0xFF22C55E)),
+    AccionAuditoria.cambiarDuracion => (
+      Icons.timer_outlined,
+      Color(0xFFA78BFA),
+    ),
   };
 
   @override
@@ -74,6 +86,12 @@ class HistorialAuditoriaScreen extends StatelessWidget {
                 itemBuilder: (context, i) {
                   final r = registros[i];
                   final (icono, color) = _icono(r.accion);
+                  // Sobre qué fue: un espacio, una cuenta o la configuración.
+                  final objetivo = r.espacioId.isNotEmpty
+                      ? ' · ${r.espacioId}'
+                      : r.usuarioId.isNotEmpty
+                      ? ' · ${nombres[r.usuarioId] ?? r.usuarioId}'
+                      : '';
                   final cambio = r.accion == AccionAuditoria.forzarEstado
                       ? ' · ${_estado(r.estadoAnterior)} → ${_estado(r.estadoNuevo)}'
                       : '';
@@ -95,7 +113,7 @@ class HistorialAuditoriaScreen extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                '${r.accion.etiqueta} · ${r.espacioId}$cambio',
+                                '${r.accion.etiqueta}$objetivo$cambio',
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 12,

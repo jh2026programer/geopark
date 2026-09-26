@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/espacio.dart';
 import '../models/usuario.dart';
 import '../services/auth_service.dart';
+import '../services/configuracion_service.dart';
 import '../services/espacio_service.dart';
 import '../services/reserva_service.dart';
 import '../services/usuario_service.dart';
@@ -44,6 +45,7 @@ class _AdminHomePageState extends State<AdminHomePage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    ConfiguracionService.iniciar();
     _cargarRol();
     _inicializarEspaciosSiNoExisten();
     _iniciarListeners();
@@ -68,7 +70,8 @@ class _AdminHomePageState extends State<AdminHomePage>
     try {
       final espacios = await _espacioService.obtenerEspacios();
       final expiradas = await _reservaService.expirarVencidas(espacios);
-      if (expiradas > 0) print("⏰ $expiradas reserva(s) vencida(s) expirada(s)");
+      if (expiradas > 0)
+        print("⏰ $expiradas reserva(s) vencida(s) expirada(s)");
     } catch (e) {
       print("❌ Error revisando vencidas: $e");
     }

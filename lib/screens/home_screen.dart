@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/espacio.dart';
 import '../models/reserva.dart';
 import '../services/auth_service.dart';
+import '../services/configuracion_service.dart';
 import '../services/espacio_service.dart';
 import '../services/reserva_service.dart';
 import '../services/usuario_service.dart';
@@ -28,8 +29,7 @@ class MyHomePage extends StatefulWidget {
   State<MyHomePage> createState() => _MyHomePageState();
 }
 
-class _MyHomePageState extends State<MyHomePage>
-    with WidgetsBindingObserver {
+class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
   int _selectedIndex = 0;
   List<Map<String, String>> reservas = [];
   bool _isLoading = true;
@@ -67,6 +67,7 @@ class _MyHomePageState extends State<MyHomePage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    ConfiguracionService.iniciar();
     _cargarDatosUsuario();
     _cargarReservaActiva();
     _cargarCupos();

@@ -27,10 +27,13 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
   void initState() {
     super.initState();
     _cargarReservas();
-    _suscripcion = _reservaService.escucharReservas().skip(1).listen(
-      (_) => _cargarReservas(mostrarCarga: false),
-      onError: (e) => print("Error escuchando reservas: $e"),
-    );
+    _suscripcion = _reservaService
+        .escucharReservas()
+        .skip(1)
+        .listen(
+          (_) => _cargarReservas(mostrarCarga: false),
+          onError: (e) => print("Error escuchando reservas: $e"),
+        );
   }
 
   @override

@@ -1,7 +1,11 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import '../models/suspension.dart';
 import '../models/usuario.dart';
 import '../services/auth_service.dart';
 import '../services/cuentas_service.dart';
+import '../services/reloj_servidor.dart';
+import '../services/suspension_service.dart';
 import '../services/usuario_service.dart';
 import '../utils/correo_institucional.dart';
 
@@ -23,6 +27,35 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
   final _usuarioService = UsuarioService();
   final _cuentasService = CuentasService();
   final _authService = AuthService();
+
+  final _suspensionService = SuspensionService();
+
+  /// Suspensiones por uid (vigentes o vencidas), en vivo.
+  Map<String, Suspension> _suspensiones = {};
+  StreamSubscription<Map<String, Suspension>>? _suscripcionSuspensiones;
+
+  @override
+  void initState() {
+    super.initState();
+    _suscripcionSuspensiones = _suspensionService.escucharSuspensiones().listen(
+      (mapa) {
+        if (mounted) setState(() => _suspensiones = mapa);
+      },
+      onError: (e) => print("Error leyendo suspensiones: $e"),
+    );
+  }
+
+  @override
+  void dispose() {
+    _suscripcionSuspensiones?.cancel();
+    super.dispose();
+  }
+
+  /// La suspensión vigente de [uid], o `null`.
+  Suspension? _suspensionVigente(String uid) {
+    final s = _suspensiones[uid];
+    return (s != null && s.vigenteEn(RelojServidor.ahora())) ? s : null;
+  }
 
   late final Stream<List<Usuario>> _usuarios = _usuarioService
       .escucharUsuarios();
@@ -63,13 +96,10 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
 
   void _elegirRol(Usuario usuario) {
     // Los usuarios del parqueadero (estudiantes y docentes) no cambian de
-    // rol: el personal se crea con "Crear cuenta".
+    // rol (el personal se crea con "Crear cuenta"); a ellos se les puede
+    // suspender.
     if (usuario.rol == RolUsuario.usuario) {
-      _mensaje(
-        'Las cuentas de usuario no cambian de rol. Para el personal, usa '
-        '"Crear cuenta".',
-        error: true,
-      );
+      _gestionarSuspension(usuario);
       return;
     }
     if (usuario.id == _authService.usuarioActual?.uid) {
@@ -166,14 +196,208 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
                 _mensaje('No se pudo cambiar el rol: $e', error: true);
               }
             },
-            child: const Text(
-              'Cambiar',
-              style: TextStyle(color: Colors.white),
-            ),
+            child: const Text('Cambiar', style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
     );
+  }
+
+  // ---- Suspender / revocar ---------------------------------------------------
+
+  /// Diálogo que exige un motivo. Devuelve `null` si se cancela.
+  Future<String?> _pedirMotivo(
+    String titulo,
+    String descripcion,
+    String boton,
+  ) {
+    final controlador = TextEditingController();
+    String? error;
+    return showDialog<String>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          backgroundColor: const Color(0xFF1A1A2A),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          title: Text(
+            titulo,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                descripcion,
+                style: const TextStyle(color: Color(0xFF9AB8D4), fontSize: 13),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: controlador,
+                maxLines: 2,
+                style: const TextStyle(color: Colors.white, fontSize: 13),
+                decoration: InputDecoration(
+                  hintText:
+                      'Motivo (lo verá el usuario y queda en el historial)',
+                  hintStyle: const TextStyle(
+                    color: Color(0xFF3D6E9E),
+                    fontSize: 12,
+                  ),
+                  errorText: error,
+                  filled: true,
+                  fillColor: const Color(0xFF0F0F17),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text(
+                'Cancelar',
+                style: TextStyle(color: Color(0xFF3D6E9E)),
+              ),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: _azul),
+              onPressed: () {
+                final motivo = controlador.text.trim();
+                if (motivo.length < 5) {
+                  setDialogState(
+                    () => error = 'Escribe un motivo (mínimo 5 caracteres)',
+                  );
+                  return;
+                }
+                Navigator.pop(context, motivo);
+              },
+              child: Text(boton, style: const TextStyle(color: Colors.white)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _gestionarSuspension(Usuario usuario) {
+    final suspension = _suspensionVigente(usuario.id);
+    final nombre = usuario.nombre.isEmpty ? usuario.email : usuario.nombre;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF1A1A2A),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
+              child: Text(
+                nombre,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text(
+                suspension == null
+                    ? 'Cuenta activa. Si la suspendes, podrá entrar a la app '
+                          'pero no reservar. Si tiene una reserva sin usar, se '
+                          'cancela; si su moto está adentro, puede salir.'
+                    : 'Suspendida ${suspension.textoHasta}.\nMotivo: '
+                          '${suspension.motivo}',
+                style: const TextStyle(color: _textoSuave, fontSize: 11),
+              ),
+            ),
+            if (suspension == null)
+              for (final duracion in DuracionSuspension.values)
+                ListTile(
+                  leading: const Icon(Icons.block, color: Color(0xFFF87171)),
+                  title: Text(
+                    'Suspender · ${duracion.etiqueta}',
+                    style: const TextStyle(color: Colors.white),
+                  ),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _suspender(usuario, duracion);
+                  },
+                )
+            else
+              ListTile(
+                leading: const Icon(Icons.lock_open, color: Color(0xFF22C55E)),
+                title: const Text(
+                  'Quitar suspensión',
+                  style: TextStyle(color: Colors.white),
+                ),
+                subtitle: const Text(
+                  'Podrá volver a reservar de inmediato.',
+                  style: TextStyle(color: _textoSuave, fontSize: 11),
+                ),
+                onTap: () {
+                  Navigator.pop(context);
+                  _revocar(usuario);
+                },
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _suspender(Usuario usuario, DuracionSuspension duracion) async {
+    final motivo = await _pedirMotivo(
+      'Suspender · ${duracion.etiqueta}',
+      'La cuenta ${usuario.email} no podrá reservar '
+          '${duracion.duracion == null ? 'hasta que quites la suspensión' : 'durante ${duracion.etiqueta}'}.',
+      'Suspender',
+    );
+    if (motivo == null) return;
+    try {
+      await _suspensionService.suspender(
+        uid: usuario.id,
+        duracion: duracion,
+        motivo: motivo,
+        superAdminId: _authService.usuarioActual?.uid ?? '',
+      );
+      _mensaje('🚫 Cuenta suspendida (${duracion.etiqueta})');
+    } catch (e) {
+      _mensaje('No se pudo suspender: $e', error: true);
+    }
+  }
+
+  Future<void> _revocar(Usuario usuario) async {
+    final motivo = await _pedirMotivo(
+      'Quitar suspensión',
+      '${usuario.email} podrá volver a reservar.',
+      'Quitar',
+    );
+    if (motivo == null) return;
+    try {
+      await _suspensionService.revocar(
+        uid: usuario.id,
+        motivo: motivo,
+        superAdminId: _authService.usuarioActual?.uid ?? '',
+      );
+      _mensaje('✅ Suspensión quitada');
+    } catch (e) {
+      _mensaje('No se pudo quitar la suspensión: $e', error: true);
+    }
   }
 
   // ---- Crear cuenta ----------------------------------------------------------
@@ -226,7 +450,8 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
               setDialogState(() {
                 guardando = false;
                 error = switch (e.code) {
-                  'email-already-in-use' => 'Ya existe una cuenta con ese correo',
+                  'email-already-in-use' =>
+                    'Ya existe una cuenta con ese correo',
                   'invalid-email' => 'Correo electrónico inválido',
                   'weak-password' => 'La contraseña es muy débil',
                   _ => e.message ?? 'No se pudo crear la cuenta',
@@ -247,7 +472,10 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
             ),
             title: const Text(
               'Crear cuenta de personal',
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
             ),
             content: SingleChildScrollView(
               child: Column(
@@ -430,8 +658,8 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '${todos.length} cuentas · Toca una de personal para cambiar '
-                'su rol',
+                '${todos.length} cuentas · Toca un usuario para suspenderlo o '
+                'una cuenta de personal para cambiar su rol',
                 style: const TextStyle(color: _textoSuave, fontSize: 10),
               ),
               const SizedBox(height: 10),
@@ -536,6 +764,15 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
                     usuario.email,
                     style: const TextStyle(color: _textoSuave, fontSize: 10),
                   ),
+                  if (_suspensionVigente(usuario.id) case final s?)
+                    Text(
+                      '🚫 Suspendida ${s.textoHasta}',
+                      style: const TextStyle(
+                        color: Color(0xFFF87171),
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                 ],
               ),
             ),

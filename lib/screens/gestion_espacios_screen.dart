@@ -331,7 +331,10 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
                 const SizedBox(height: 8),
                 Text(
                   error!,
-                  style: const TextStyle(color: Color(0xFFF87171), fontSize: 12),
+                  style: const TextStyle(
+                    color: Color(0xFFF87171),
+                    fontSize: 12,
+                  ),
                 ),
               ],
             ],

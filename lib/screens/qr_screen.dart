@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import '../utils/config_reserva.dart';
+import '../services/configuracion_service.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../models/reserva.dart';
 import '../services/auth_service.dart';
@@ -63,31 +63,31 @@ class _QRScreenState extends State<QRScreen> {
   void _escucharCambiosReserva() {
     if (_reservaId == null) return;
 
-    _reservaSubscription = _reservaService
-        .escucharReserva(_reservaId!)
-        .listen((reserva) {
-          if (reserva != null && mounted) {
-            final estado = reserva.estado;
+    _reservaSubscription = _reservaService.escucharReserva(_reservaId!).listen((
+      reserva,
+    ) {
+      if (reserva != null && mounted) {
+        final estado = reserva.estado;
 
-            print("📢 Estado reserva actualizado: ${estado.valor}");
+        print("📢 Estado reserva actualizado: ${estado.valor}");
 
-            if (estado == EstadoReserva.enCurso) {
-              setState(() {
-                _esModoSalida = true;
-                _timer?.cancel();
-              });
-            } else if (!reserva.estaVigente) {
-              // Cualquier estado final: completada, expirada, cancelada o
-              // cancelada_admin.
-              _timer?.cancel();
-              final esCancelacionPropia =
-                  estado == EstadoReserva.cancelada && _cancelacionPropia;
-              if (!esCancelacionPropia) {
-                widget.onReservaFinalizada(estado);
-              }
-            }
+        if (estado == EstadoReserva.enCurso) {
+          setState(() {
+            _esModoSalida = true;
+            _timer?.cancel();
+          });
+        } else if (!reserva.estaVigente) {
+          // Cualquier estado final: completada, expirada, cancelada o
+          // cancelada_admin.
+          _timer?.cancel();
+          final esCancelacionPropia =
+              estado == EstadoReserva.cancelada && _cancelacionPropia;
+          if (!esCancelacionPropia) {
+            widget.onReservaFinalizada(estado);
           }
-        });
+        }
+      }
+    });
   }
 
   void _calcularTiempoRestante() {
@@ -105,7 +105,7 @@ class _QRScreenState extends State<QRScreen> {
       }
     } catch (e) {
       print("Error calculando tiempo: $e");
-      _segundosRestantes = ConfigReserva.duracion.inSeconds;
+      _segundosRestantes = ConfiguracionService.duracionReserva.inSeconds;
     }
   }
 

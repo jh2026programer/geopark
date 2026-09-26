@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import '../utils/config_reserva.dart';
+import '../services/configuracion_service.dart';
 import '../models/espacio.dart';
 import '../models/reserva.dart';
+import '../models/suspension.dart';
 import '../services/espacio_service.dart';
 import '../services/reloj_servidor.dart';
 import '../services/reserva_service.dart';
+import '../services/suspension_service.dart';
 
 class ReservarScreen extends StatefulWidget {
   final Function(Map<String, String>) onReservaConfirmada;
@@ -40,6 +42,16 @@ class _ReservarScreenState extends State<ReservarScreen> {
   bool _cargandoEspacios = true;
   StreamSubscription<List<Espacio>>? _suscripcion;
   Timer? _timerVencidas;
+  final _configuracion = ConfiguracionService();
+  final _suspensionService = SuspensionService();
+
+  /// Suspensión de esta cuenta (si hay), en vivo: si está vigente no se
+  /// puede reservar (lo impiden también las reglas del servidor).
+  Suspension? _suspension;
+  StreamSubscription<Suspension?>? _suscripcionSuspension;
+
+  bool get _estaSuspendido =>
+      _suspension?.vigenteEn(RelojServidor.ahora()) ?? false;
 
   String? _seleccionadoId;
   bool isLoading = false;
@@ -52,6 +64,11 @@ class _ReservarScreenState extends State<ReservarScreen> {
   @override
   void initState() {
     super.initState();
+    _suscripcionSuspension = _suspensionService
+        .escucharSuspensionDe(widget.userId)
+        .listen((s) {
+          if (mounted) setState(() => _suspension = s);
+        }, onError: (e) => print("Error leyendo la suspensión: $e"));
     _suscripcion = _espacioService.escucharEspacios().listen(
       (espacios) {
         if (!mounted) return;
@@ -94,6 +111,7 @@ class _ReservarScreenState extends State<ReservarScreen> {
   @override
   void dispose() {
     _timerVencidas?.cancel();
+    _suscripcionSuspension?.cancel();
     _suscripcion?.cancel();
     super.dispose();
   }
@@ -155,7 +173,10 @@ class _ReservarScreenState extends State<ReservarScreen> {
       // Hora del servidor: el vencimiento no depende del reloj del celular.
       final ahora = RelojServidor.ahora();
       final numeroReserva = 'RES-${ahora.millisecondsSinceEpoch}';
-      final fechaExpiracion = ahora.toUtc().add(ConfigReserva.duracion);
+      await _suspensionService.verificarQuePuedeReservar(widget.userId);
+      // Duración vigente, la que el super_admin configuró en la app.
+      final duracion = await _configuracion.leerDuracionReserva();
+      final fechaExpiracion = ahora.toUtc().add(duracion);
 
       final reserva = Reserva(
         numeroReserva: numeroReserva,
@@ -194,6 +215,9 @@ class _ReservarScreenState extends State<ReservarScreen> {
       );
 
       widget.onNavegar(3);
+    } on CuentaSuspendidaException catch (e) {
+      if (!mounted) return;
+      _mostrarDialogo('Cuenta suspendida', e.toString());
     } on ReservaVigenteException {
       if (!mounted) return;
       setState(() => _seleccionadoId = null);
@@ -220,6 +244,14 @@ class _ReservarScreenState extends State<ReservarScreen> {
   }
 
   void _confirmar() {
+    final suspension = _suspension;
+    if (_estaSuspendido && suspension != null) {
+      _mostrarDialogo(
+        'Cuenta suspendida',
+        CuentaSuspendidaException(suspension).toString(),
+      );
+      return;
+    }
     if (widget.hayReservaActiva) {
       _mostrarDialogo('Reserva activa', 'Ya tienes una reserva activa');
       return;
@@ -311,6 +343,7 @@ class _ReservarScreenState extends State<ReservarScreen> {
           : Column(
               children: [
                 _buildTopbar(disponibles),
+                if (_estaSuspendido) _buildAvisoSuspension(),
                 _buildFiltros(),
                 // Leyenda
                 Container(
@@ -400,6 +433,28 @@ class _ReservarScreenState extends State<ReservarScreen> {
     );
   }
 
+  Widget _buildAvisoSuspension() {
+    final suspension = _suspension!;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      color: const Color(0xFF3B1219),
+      child: Row(
+        children: [
+          const Icon(Icons.block, color: Color(0xFFF87171), size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Tu cuenta está suspendida ${suspension.textoHasta}. No puedes '
+              'reservar.\nMotivo: ${suspension.motivo}',
+              style: const TextStyle(color: Color(0xFFFCA5A5), fontSize: 12),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildFiltros() {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
@@ -414,7 +469,10 @@ class _ReservarScreenState extends State<ReservarScreen> {
             decoration: InputDecoration(
               isDense: true,
               hintText: 'Buscar por número (ej. 27)',
-              hintStyle: const TextStyle(color: Color(0xFF3D6E9E), fontSize: 12),
+              hintStyle: const TextStyle(
+                color: Color(0xFF3D6E9E),
+                fontSize: 12,
+              ),
               prefixIcon: const Icon(
                 Icons.search,
                 color: Color(0xFF5B9BD5),
@@ -550,7 +608,8 @@ class _ReservarScreenState extends State<ReservarScreen> {
       }
     }
     final esTocable = espacio.estado == EstadoEspacio.disponible;
-    final colorTexto = espacio.estado == EstadoEspacio.ocupado && !esSeleccionado
+    final colorTexto =
+        espacio.estado == EstadoEspacio.ocupado && !esSeleccionado
         ? const Color(0xFF4A5568)
         : Colors.white;
 

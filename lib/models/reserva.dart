@@ -6,6 +6,7 @@ enum EstadoReserva {
   activa('activa'),
   enCurso('en_curso'),
   completada('completada'),
+
   /// Cancelada por el propio usuario.
   cancelada('cancelada'),
 
