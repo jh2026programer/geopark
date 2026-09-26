@@ -8,5 +8,5 @@ class ConfigReserva {
   /// Máximo 30 minutos: las reglas de seguridad (`database.rules.json`)
   /// rechazan plazos mayores. Si alguna vez se necesita más, subir también
   /// ese límite en las reglas.
-  static const duracion = Duration(minutes: 10);
+  static const duracion = Duration(minutes: 1);
 }
