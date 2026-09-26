@@ -49,28 +49,31 @@ const reserva = (usuarioId, espacioId, estado, expiraEn, extra = {}) => ({
 async function sembrar() {
   const r = await escribir('', {
     usuarios: {
-      est1: { nombre: 'Est 1', email: 'e1@uts.edu.co', placa: 'AAA11A', rol: 'estudiante' },
-      est2: { nombre: 'Est 2', email: 'e2@uts.edu.co', placa: 'BBB22B', rol: 'estudiante' },
-      est4: { nombre: 'Est 4', email: 'e4@uts.edu.co', placa: 'DDD44D', rol: 'estudiante' },
+      est1: { nombre: 'Est 1', email: 'e1@uts.edu.co', placa: 'AAA11A', rol: 'usuario' },
+      est2: { nombre: 'Est 2', email: 'e2@uts.edu.co', placa: 'BBB22B', rol: 'usuario' },
+      est4: { nombre: 'Est 4', email: 'e4@uts.edu.co', placa: 'DDD44D', rol: 'usuario' },
       adm: { nombre: 'Admin', email: 'a@admin.uts.edu.co', placa: '', rol: 'admin' },
       sup: { nombre: 'Super', email: 's@admin.uts.edu.co', placa: '', rol: 'super_admin' },
     },
     espacios: {
       'S1-001': espacio(1),
       'S1-002': espacio(2, { estado: 2, usuarioId: 'est2', reservaId: 'R2', expiraEn: ahora + 10 * MIN }),
-      'S1-003': espacio(3, { estado: 2, usuarioId: 'est2', reservaId: 'R3', expiraEn: ahora - 1 * MIN }),
-      'S1-004': espacio(4, { estado: 1, usuarioId: 'est2', reservaId: 'R4' }),
-      'S1-005': espacio(5, { estado: 2, usuarioId: 'est2', reservaId: 'R5', expiraEn: ahora - 1 * MIN }),
-      'S1-006': espacio(6, { estado: 2, usuarioId: 'est2', reservaId: 'R6', expiraEn: ahora + 10 * MIN }),
+      'S1-003': espacio(3, { estado: 2, usuarioId: 'u3', reservaId: 'R3', expiraEn: ahora - 1 * MIN }),
+      'S1-004': espacio(4, { estado: 1, usuarioId: 'u4', reservaId: 'R4' }),
+      'S1-005': espacio(5, { estado: 2, usuarioId: 'u5', reservaId: 'R5', expiraEn: ahora - 1 * MIN }),
+      'S1-006': espacio(6, { estado: 2, usuarioId: 'u6', reservaId: 'R6', expiraEn: ahora + 10 * MIN }),
       'S1-007': espacio(7),
     },
     reservas: {
       R2: reserva('est2', 'S1-002', 'activa', ahora + 10 * MIN),
-      R3: reserva('est2', 'S1-003', 'activa', ahora - 1 * MIN),
-      R4: reserva('est2', 'S1-004', 'en_curso', ahora - 30 * MIN),
-      R5: reserva('est2', 'S1-005', 'activa', ahora - 1 * MIN),
-      R6: reserva('est2', 'S1-006', 'activa', ahora + 10 * MIN),
+      R3: reserva('u3', 'S1-003', 'activa', ahora - 1 * MIN),
+      R4: reserva('u4', 'S1-004', 'en_curso', ahora - 30 * MIN),
+      R5: reserva('u5', 'S1-005', 'activa', ahora - 1 * MIN),
+      R6: reserva('u6', 'S1-006', 'activa', ahora + 10 * MIN),
     },
+    // Una reserva vigente por cuenta. u7 tiene un puntero huérfano (su reserva
+    // ya no existe).
+    reservasVigentes: { est2: 'R2', u3: 'R3', u4: 'R4', u5: 'R5', u6: 'R6', u7: 'RVIEJA' },
   }, 'owner');
   if (!r.ok) throw new Error(`No se pudo sembrar: ${r.status} ${r.cuerpo}`);
 }
@@ -87,7 +90,8 @@ async function caso(descripcion, debePermitir, operacion) {
     (paso ? '' : `  → status ${r.status} ${r.cuerpo.slice(0, 120)}`));
 }
 
-const liberar = (id) => ({
+const liberar = (id, uid) => ({
+  [`reservasVigentes/${uid}`]: null,
   [`espacios/${id}/estado`]: 0,
   [`espacios/${id}/usuarioId`]: null,
   [`espacios/${id}/reservaId`]: null,
@@ -106,7 +110,9 @@ async function main() {
   await caso('estudiante edita su nombre', true, () => actualizar('usuarios/est1', { nombre: 'Nuevo' }, 'est1'));
   await caso('estudiante se pone rol admin', false, () => actualizar('usuarios/est1', { rol: 'admin' }, 'est1'));
   await caso('registro nuevo como estudiante', true, () =>
-    escribir('usuarios/nuevo1', { nombre: 'N', email: 'n@uts.edu.co', placa: 'X', rol: 'estudiante' }, 'nuevo1'));
+    escribir('usuarios/nuevo1', { nombre: 'N', email: 'n@uts.edu.co', placa: 'X', rol: 'usuario' }, 'nuevo1'));
+  await caso('registro nuevo con el rol viejo "estudiante"', false, () =>
+    escribir('usuarios/nuevo3', { nombre: 'N', email: 'n3@uts.edu.co', placa: 'X', rol: 'estudiante' }, 'nuevo3'));
   await caso('registro nuevo con rol admin', false, () =>
     escribir('usuarios/nuevo2', { nombre: 'N', email: 'n@admin.uts.edu.co', placa: 'X', rol: 'admin' }, 'nuevo2'));
   await caso('admin promueve a un usuario', false, () => actualizar('usuarios/est4', { rol: 'admin' }, 'adm'));
@@ -115,8 +121,19 @@ async function main() {
   await caso('super_admin crea el perfil de un admin nuevo', true, () => escribir('usuarios/nuevoAdm', personal('admin'), 'sup'));
   await caso('super_admin crea el perfil de otro super_admin', true, () => escribir('usuarios/nuevoSup', personal('super_admin'), 'sup'));
   await caso('admin crea el perfil de otra persona', false, () => escribir('usuarios/otro1', personal('admin'), 'adm'));
-  await caso('estudiante crea el perfil de otra persona', false, () => escribir('usuarios/otro2', personal('estudiante'), 'est1'));
-  await caso('estudiante cambia el rol de otro', false, () => actualizar('usuarios/est2', { rol: 'estudiante' }, 'est1'));
+  await caso('estudiante crea el perfil de otra persona', false, () => escribir('usuarios/otro2', personal('usuario'), 'est1'));
+  await caso('estudiante cambia el rol de otro', false, () => actualizar('usuarios/est2', { rol: 'usuario' }, 'est1'));
+
+  console.log('\n— una reserva vigente por cuenta —');
+  await caso('estudiante reclama su reserva vigente (libre)', true, () => escribir('reservasVigentes/est1', 'R1', 'est1'));
+  await caso('estudiante reclama una segunda reserva vigente', false, () => escribir('reservasVigentes/est1', 'R7', 'est1'));
+  await caso('estudiante reclama la reserva vigente de otro', false, () => escribir('reservasVigentes/est4', 'RZ', 'est1'));
+  await caso('estudiante lee su reserva vigente', true, () => leer('reservasVigentes/est1', 'est1'));
+  await caso('estudiante lee la reserva vigente de otro', false, () => leer('reservasVigentes/est2', 'est1'));
+  await caso('otro borra la reserva vigente de alguien (aún activa)', false, () => borrar('reservasVigentes/est2', 'est1'));
+  await caso('dueño borra su puntero huérfano (reserva inexistente)', true, () => borrar('reservasVigentes/u7', 'u7'));
+  await caso('reservar espacio sin haber reclamado la reserva vigente', false, () =>
+    actualizar('espacios/S1-007', { estado: 2, usuarioId: 'u8', reservaId: 'R88', expiraEn: ahora + 10 * MIN }, 'u8'));
 
   console.log('\n— espacios —');
   await caso('sin sesión no lee espacios', false, () => leer('espacios', null));
@@ -128,7 +145,7 @@ async function main() {
   await caso('estudiante reserva a nombre de otro', false, () =>
     actualizar('espacios/S1-007', { estado: 2, usuarioId: 'est2', reservaId: 'RX', expiraEn: ahora + 10 * MIN }, 'est1'));
   await caso('estudiante reserva con plazo de 2 horas', false, () =>
-    actualizar('espacios/S1-007', { estado: 2, usuarioId: 'est1', reservaId: 'RX', expiraEn: ahora + 120 * MIN }, 'est1'));
+    actualizar('espacios/S1-007', { estado: 2, usuarioId: 'est1', reservaId: 'R1', expiraEn: ahora + 120 * MIN }, 'est1'));
   await caso('estudiante crea un espacio', false, () => escribir('espacios/S9-999', { sotano: 9, numero: 999, estado: 0 }, 'est1'));
   await caso('admin crea un espacio', false, () => escribir('espacios/S9-999', { sotano: 9, numero: 999, estado: 0 }, 'adm'));
   await caso('super_admin crea un espacio', true, () => escribir('espacios/S9-999', { sotano: 9, numero: 999, estado: 0 }, 'sup'));
@@ -144,6 +161,7 @@ async function main() {
     escribir('reservas/R9', reserva('est1', 'S1-002', 'activa', ahora + 10 * MIN), 'est1'));
   await caso('estudiante crea reserva a nombre de otro', false, () =>
     escribir('reservas/R8', reserva('est2', 'S1-001', 'activa', ahora + 10 * MIN), 'est1'));
+  await caso('estudiante borra su reserva vigente mientras sigue activa', false, () => borrar('reservasVigentes/est1', 'est1'));
   await caso('estudiante lee su reserva', true, () => leer('reservas/R1', 'est1'));
   await caso('estudiante lee reserva ajena', false, () => leer('reservas/R2', 'est1'));
   await caso('admin lee reserva ajena', true, () => leer('reservas/R2', 'adm'));
@@ -156,11 +174,11 @@ async function main() {
 
   console.log('\n— reservas: transiciones —');
   await caso('estudiante expira reserva ajena NO vencida', false, () =>
-    actualizar('', { 'reservas/R2/estado': 'expirada', ...liberar('S1-002') }, 'est1'));
+    actualizar('', { 'reservas/R2/estado': 'expirada', ...liberar('S1-002', 'est2') }, 'est1'));
   await caso('estudiante expira reserva ajena vencida (perezosa)', true, () =>
-    actualizar('', { 'reservas/R3/estado': 'expirada', ...liberar('S1-003') }, 'est1'));
+    actualizar('', { 'reservas/R3/estado': 'expirada', ...liberar('S1-003', 'u3') }, 'est1'));
   await caso('estudiante cancela reserva ajena', false, () =>
-    actualizar('', { 'reservas/R2/estado': 'cancelada', ...liberar('S1-002') }, 'est1'));
+    actualizar('', { 'reservas/R2/estado': 'cancelada', ...liberar('S1-002', 'est2') }, 'est1'));
   await caso('estudiante marca su reserva como completada', false, () =>
     actualizar('reservas/R1', { estado: 'completada' }, 'est1'));
   await caso('estudiante cancela y a la vez cambia el espacio', false, () =>
@@ -168,15 +186,15 @@ async function main() {
   await caso('estudiante cambia el usuario de su reserva (ruta hija)', false, () =>
     actualizar('', { 'reservas/R1/usuarioId': 'est2' }, 'est1'));
   await caso('dueña cancela su reserva', true, () =>
-    actualizar('', { 'reservas/R2/estado': 'cancelada', ...liberar('S1-002') }, 'est2'));
+    actualizar('', { 'reservas/R2/estado': 'cancelada', ...liberar('S1-002', 'est2') }, 'est2'));
   await caso('admin registra entrada de reserva vencida', false, () =>
     actualizar('', { 'reservas/R5/estado': 'en_curso', 'espacios/S1-005/estado': 1, 'espacios/S1-005/expiraEn': null }, 'adm'));
   await caso('admin registra entrada de reserva vigente', true, () =>
     actualizar('', { 'reservas/R6/estado': 'en_curso', 'espacios/S1-006/estado': 1, 'espacios/S1-006/expiraEn': null }, 'adm'));
   await caso('admin registra salida', true, () =>
-    actualizar('', { 'reservas/R4/estado': 'completada', ...liberar('S1-004') }, 'adm'));
+    actualizar('', { 'reservas/R4/estado': 'completada', ...liberar('S1-004', 'u4') }, 'adm'));
   await caso('admin cancela una reserva (cancelada_admin)', true, () =>
-    actualizar('', { 'reservas/R1/estado': 'cancelada_admin', ...liberar('S1-001') }, 'adm'));
+    actualizar('', { 'reservas/R1/estado': 'cancelada_admin', ...liberar('S1-001', 'est1') }, 'adm'));
   await caso('estado de reserva inventado', false, () => actualizar('reservas/R6', { estado: 'pausada' }, 'adm'));
 
   console.log('\n— historial de auditoría —');

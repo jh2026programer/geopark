@@ -9,8 +9,6 @@ import '../services/usuario_service.dart';
 import 'admin_reservas_screen.dart';
 import 'admin_qr_screen.dart';
 import 'gestion_usuarios_screen.dart';
-import 'login_screen.dart';
-import '../main.dart';
 
 class AdminHomePage extends StatefulWidget {
   final VoidCallback onCerrarSesion;
@@ -20,7 +18,8 @@ class AdminHomePage extends StatefulWidget {
   State<AdminHomePage> createState() => _AdminHomePageState();
 }
 
-class _AdminHomePageState extends State<AdminHomePage> {
+class _AdminHomePageState extends State<AdminHomePage>
+    with WidgetsBindingObserver {
   int _selectedIndex = 0;
 
   int _espaciosLibres = 0;
@@ -44,17 +43,25 @@ class _AdminHomePageState extends State<AdminHomePage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _cargarRol();
     _inicializarEspaciosSiNoExisten();
     _iniciarListeners();
     // Expiración perezosa: mientras el panel admin esté abierto (normalmente
     // en la entrada del parqueadero) se revisan las reservas vencidas cada
-    // minuto, aunque ningún estudiante abra la app.
+    // 30 s, aunque ningún usuario abra la app.
     _revisarVencidas();
     _timerVencidas = Timer.periodic(
-      const Duration(minutes: 1),
+      const Duration(seconds: 30),
       (_) => _revisarVencidas(),
     );
+  }
+
+  /// Con la pantalla apagada Android pausa la app (y el temporizador); al
+  /// volver se revisa de inmediato.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _revisarVencidas();
   }
 
   Future<void> _revisarVencidas() async {
@@ -155,6 +162,7 @@ class _AdminHomePageState extends State<AdminHomePage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _timerVencidas?.cancel();
     for (final listener in _listeners) {
       listener.cancel();
@@ -166,23 +174,10 @@ class _AdminHomePageState extends State<AdminHomePage> {
     setState(() => _selectedIndex = index);
   }
 
-  void _cerrarSesionReal() async {
+  void _cerrarSesionReal() {
     print("🟢 Admin cerrando sesión...");
-
-    try {
-      await _authService.cerrarSesion();
-      await Future.delayed(const Duration(milliseconds: 300));
-      navigatorKey.currentState?.pushAndRemoveUntil(
-        MaterialPageRoute(builder: (context) => const AuthScreen()),
-        (route) => false,
-      );
-    } catch (e) {
-      print("❌ Error: $e");
-      navigatorKey.currentState?.pushAndRemoveUntil(
-        MaterialPageRoute(builder: (context) => const AuthScreen()),
-        (route) => false,
-      );
-    }
+    // Mismo cierre para todos los roles (main.dart).
+    widget.onCerrarSesion();
   }
 
   @override

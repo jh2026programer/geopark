@@ -194,6 +194,14 @@ class _ReservarScreenState extends State<ReservarScreen> {
       );
 
       widget.onNavegar(3);
+    } on ReservaVigenteException {
+      if (!mounted) return;
+      setState(() => _seleccionadoId = null);
+      _mostrarDialogo(
+        'Ya tienes una reserva',
+        'Tu cuenta ya tiene una reserva activa (quizás hecha desde otro '
+            'dispositivo). Cancélala o termínala antes de reservar otra.',
+      );
     } on EspacioNoDisponibleException {
       if (!mounted) return;
       setState(() => _seleccionadoId = null);

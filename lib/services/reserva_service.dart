@@ -18,12 +18,25 @@ class EspacioNoDisponibleException implements Exception {
   String toString() => 'El espacio $codigo ya no está disponible';
 }
 
+/// La cuenta ya tiene una reserva activa o en curso (quizás hecha desde otro
+/// dispositivo con la misma cuenta).
+class ReservaVigenteException implements Exception {
+  const ReservaVigenteException();
+
+  @override
+  String toString() => 'Ya tienes una reserva activa';
+}
+
 /// Acceso a `reservas/` y a los cambios de `espacios/` que las acompañan.
 ///
 /// Realtime Database no tiene transacciones sobre varios nodos, así que:
-/// - Crear una reserva reclama el espacio con una transacción sobre
-///   `espacios/{n}` (solo gana quien lo encuentra disponible) y luego escribe
-///   la reserva; si esa escritura falla, se libera el espacio.
+/// - Crear una reserva primero reclama `reservasVigentes/{uid}` (una sola
+///   reserva activa por cuenta, aunque la cuenta esté abierta en varios
+///   dispositivos), luego el espacio con una transacción sobre
+///   `espacios/{n}` (solo gana quien lo encuentra disponible) y al final
+///   escribe la reserva; si un paso falla, se deshacen los anteriores.
+/// - Toda forma de terminar una reserva (cancelar, expirar, salida) libera
+///   `reservasVigentes/{uid}` en la misma escritura.
 /// - El resto de operaciones (cancelar, entrada, salida, expirar) escriben
 ///   reserva y espacio en un único `update()` multi-ruta: se aplica todo o
 ///   nada.
@@ -35,6 +48,17 @@ class ReservaService {
 
   DatabaseReference get _reservas => _root.child('reservas');
   DatabaseReference get _espacios => _root.child('espacios');
+
+  /// `reservasVigentes/{uid}` = id de la reserva activa o en curso de la
+  /// cuenta; no existe si no tiene ninguna.
+  DatabaseReference get _vigentes => _root.child('reservasVigentes');
+
+  /// Id de la reserva vigente de [uid] (o `null`), en vivo. Permite que todos
+  /// los dispositivos con la misma cuenta vean la misma reserva.
+  Stream<String?> escucharReservaVigenteDe(String uid) => _vigentes
+      .child(uid)
+      .onValue
+      .map((evento) => evento.snapshot.value?.toString());
 
   /// Todas las reservas, en el orden en que llegan del snapshot. Las que
   /// tienen datos inválidos se omiten (y se registran en el log).
@@ -81,47 +105,116 @@ class ReservaService {
         return _reservaODescartar(id, snapshot.value);
       });
 
-  /// Reclama el espacio y guarda la reserva.
+  /// Reclama la reserva vigente de la cuenta y el espacio, y guarda la
+  /// reserva.
   ///
-  /// Lanza [EspacioNoDisponibleException] si el espacio no está disponible
-  /// (p. ej. otro usuario lo reservó un instante antes). Si falla la
-  /// escritura de la reserva, libera el espacio y relanza el error.
+  /// Lanza [ReservaVigenteException] si la cuenta ya tiene una reserva activa
+  /// o en curso, y [EspacioNoDisponibleException] si el espacio no está
+  /// disponible (p. ej. otro usuario lo reservó un instante antes). Si falla
+  /// un paso, deshace los anteriores y relanza el error.
   Future<void> crearReserva(Reserva reserva) async {
     final espacioId = reserva.espacioId;
 
-    final resultado = await _espacios.child(espacioId).runTransaction((
-      actual,
-    ) {
-      // La primera ejecución puede recibir `null` desde la caché local aunque
-      // el nodo exista: se propone "sin cambios" y el servidor la reintenta
-      // con el valor real. Si de verdad no existe, se detecta abajo.
-      if (actual == null) return Transaction.success(null);
-      if (actual is! Map) return Transaction.abort();
+    await _reclamarVigente(reserva.usuarioId, reserva.id);
 
-      final espacio = Map<String, dynamic>.from(actual);
-      if (EstadoEspacio.fromValor(espacio['estado']) !=
-          EstadoEspacio.disponible) {
-        return Transaction.abort();
+    // Trae el valor real del servidor a la caché antes de la transacción.
+    final DataSnapshot previo;
+    final TransactionResult resultado;
+    try {
+      previo = await _espacios.child(espacioId).get();
+      if (!previo.exists) {
+        throw EspacioNoDisponibleException(reserva.codigoEspacio);
       }
-      espacio['estado'] = EstadoEspacio.reservado.valor;
-      espacio['usuarioId'] = reserva.usuarioId;
-      espacio['reservaId'] = reserva.id;
-      espacio['expiraEn'] = reserva.fechaExpiracion.millisecondsSinceEpoch;
-      return Transaction.success(espacio);
-    });
+      resultado = await _espacios.child(espacioId).runTransaction((actual) {
+        // La primera ejecución puede recibir `null` desde la caché local aunque
+        // el nodo exista: se propone "sin cambios" y el servidor la reintenta
+        // con el valor real. Si de verdad no existe, se detecta abajo.
+        if (actual == null) return Transaction.success(null);
+        if (actual is! Map) return Transaction.abort();
+
+        final espacio = Map<String, dynamic>.from(actual);
+        if (EstadoEspacio.fromValor(espacio['estado']) !=
+            EstadoEspacio.disponible) {
+          return Transaction.abort();
+        }
+        espacio['estado'] = EstadoEspacio.reservado.valor;
+        espacio['usuarioId'] = reserva.usuarioId;
+        espacio['reservaId'] = reserva.id;
+        espacio['expiraEn'] = reserva.fechaExpiracion.millisecondsSinceEpoch;
+        return Transaction.success(espacio);
+      });
+    } catch (_) {
+      await _liberarVigenteSiEs(reserva.usuarioId, reserva.id);
+      rethrow;
+    }
 
     final valorFinal = resultado.snapshot.value;
     final reclamado =
         resultado.committed &&
         valorFinal is Map &&
         valorFinal['reservaId'] == reserva.id;
-    if (!reclamado) throw EspacioNoDisponibleException(reserva.codigoEspacio);
+    if (!reclamado) {
+      await _liberarVigenteSiEs(reserva.usuarioId, reserva.id);
+      throw EspacioNoDisponibleException(reserva.codigoEspacio);
+    }
 
     try {
       await _reservas.child(reserva.id).set(reserva.toMap());
     } catch (_) {
       await _liberarEspacioSiEsDe(espacioId, reserva.id);
+      await _liberarVigenteSiEs(reserva.usuarioId, reserva.id);
       rethrow;
+    }
+  }
+
+  /// Marca [reservaId] como la reserva vigente de [uid], solo si no tenía
+  /// otra. Si el puntero existente apunta a una reserva que ya terminó (o que
+  /// no existe), lo limpia y reintenta una vez.
+  Future<void> _reclamarVigente(String uid, String reservaId) async {
+    final ref = _vigentes.child(uid);
+    for (var intento = 0; intento < 2; intento++) {
+      await ref.get(); // valor real en la caché antes de la transacción
+      final resultado = await ref.runTransaction(
+        (actual) => actual == null
+            ? Transaction.success(reservaId)
+            : Transaction.abort(),
+      );
+      final actual = resultado.snapshot.value?.toString();
+      if (resultado.committed && actual == reservaId) return;
+      if (actual == null) continue;
+
+      // ¿La reserva apuntada sigue vigente?
+      Reserva? existente;
+      try {
+        existente = await obtenerReserva(actual);
+      } catch (_) {
+        existente = null; // no existe (las reglas no dejan leerla) o inválida
+      }
+      if (existente != null && existente.estaVigente) {
+        throw const ReservaVigenteException();
+      }
+      // Puntero huérfano: las reglas solo permiten borrarlo si su reserva ya
+      // terminó, así que esto nunca libera una reserva vigente.
+      await ref.remove();
+    }
+    throw const ReservaVigenteException();
+  }
+
+  /// Deshace [_reclamarVigente] si el puntero sigue siendo [reservaId].
+  Future<void> _liberarVigenteSiEs(String uid, String reservaId) async {
+    try {
+      await _vigentes
+          .child(uid)
+          .runTransaction(
+            (actual) => actual?.toString() == reservaId
+                ? Transaction.success(null)
+                : Transaction.abort(),
+          );
+    } catch (e) {
+      developer.log(
+        'No se pudo liberar la reserva vigente de $uid ($reservaId): $e',
+        name: 'ReservaService',
+      );
     }
   }
 
@@ -130,6 +223,7 @@ class ReservaService {
   Future<void> cancelarReserva({
     required String reservaId,
     required String espacioId,
+    required String usuarioId,
     bool porAdmin = false,
   }) {
     final estado = porAdmin
@@ -137,7 +231,7 @@ class ReservaService {
         : EstadoReserva.cancelada;
     return _root.update({
       'reservas/$reservaId/estado': estado.valor,
-      ..._rutasLiberarEspacio(espacioId),
+      ..._rutasFinalizar(espacioId, usuarioId),
     });
   }
 
@@ -148,7 +242,7 @@ class ReservaService {
     final reserva = await obtenerReserva(reservaId);
     if (reserva == null || reserva.estado != EstadoReserva.activa) return false;
 
-    await _marcarExpirada(reservaId, reserva.espacioId);
+    await _marcarExpirada(reservaId, reserva.espacioId, reserva.usuarioId);
     return true;
   }
 
@@ -174,7 +268,7 @@ class ReservaService {
       try {
         if (espacio.expiraEn != null) {
           if (!espacio.reservaVencidaEn(ahora)) continue;
-          await _marcarExpirada(reservaId, espacio.id);
+          await _marcarExpirada(reservaId, espacio.id, espacio.usuarioId);
           expiradas++;
         } else {
           // Reservas creadas antes de guardar `expiraEn` en el espacio: hay
@@ -182,7 +276,7 @@ class ReservaService {
           // admin o el dueño; para los demás falla y se ignora).
           final reserva = await obtenerReserva(reservaId);
           if (reserva != null && reserva.vencidaEn(ahora)) {
-            await _marcarExpirada(reservaId, espacio.id);
+            await _marcarExpirada(reservaId, espacio.id, reserva.usuarioId);
             expiradas++;
           }
         }
@@ -197,10 +291,14 @@ class ReservaService {
   }
 
   /// Reserva `expirada` + espacio libre, en un solo `update()`.
-  Future<void> _marcarExpirada(String reservaId, String espacioId) {
+  Future<void> _marcarExpirada(
+    String reservaId,
+    String espacioId,
+    String? usuarioId,
+  ) {
     return _root.update({
       'reservas/$reservaId/estado': EstadoReserva.expirada.valor,
-      ..._rutasLiberarEspacio(espacioId),
+      ..._rutasFinalizar(espacioId, usuarioId),
     });
   }
 
@@ -232,11 +330,12 @@ class ReservaService {
   Future<void> registrarSalida({
     required String reservaId,
     required String espacioId,
+    required String usuarioId,
     required DateTime ahora,
     required String tiempoTotal,
   }) {
     return _root.update({
-      ..._rutasLiberarEspacio(espacioId),
+      ..._rutasFinalizar(espacioId, usuarioId),
       'espacios/$espacioId/horaEntrada': null,
       'reservas/$reservaId/horaSalida': ahora.toIso8601String(),
       'reservas/$reservaId/estado': EstadoReserva.completada.valor,
@@ -245,9 +344,11 @@ class ReservaService {
     });
   }
 
-  /// Rutas (relativas a la raíz) para liberar un espacio en un `update()`
-  /// multi-ruta.
-  Map<String, Object?> _rutasLiberarEspacio(String espacioId) => {
+  /// Rutas (relativas a la raíz) para terminar una reserva en un `update()`
+  /// multi-ruta: liberan el espacio y la reserva vigente de la cuenta.
+  Map<String, Object?> _rutasFinalizar(String espacioId, String? usuarioId) => {
+    if (usuarioId != null && usuarioId.isNotEmpty)
+      'reservasVigentes/$usuarioId': null,
     'espacios/$espacioId/estado': EstadoEspacio.disponible.valor,
     'espacios/$espacioId/usuarioId': null,
     'espacios/$espacioId/reservaId': null,

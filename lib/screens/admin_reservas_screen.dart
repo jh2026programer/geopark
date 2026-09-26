@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/reserva.dart';
 import '../models/usuario.dart';
@@ -18,14 +19,29 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
   final _reservaService = ReservaService();
   final _usuarioService = UsuarioService();
 
+  /// La lista se actualiza sola cuando cambia cualquier reserva (p. ej. una
+  /// que expira o se cancela desde otro dispositivo).
+  StreamSubscription<List<Reserva>>? _suscripcion;
+
   @override
   void initState() {
     super.initState();
     _cargarReservas();
+    _suscripcion = _reservaService.escucharReservas().skip(1).listen(
+      (_) => _cargarReservas(mostrarCarga: false),
+      onError: (e) => print("Error escuchando reservas: $e"),
+    );
   }
 
-  Future<void> _cargarReservas() async {
-    setState(() => _isLoading = true);
+  @override
+  void dispose() {
+    _suscripcion?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _cargarReservas({bool mostrarCarga = true}) async {
+    if (!mounted) return;
+    if (mostrarCarga) setState(() => _isLoading = true);
 
     try {
       final reservas = await _reservaService.obtenerReservas();
@@ -65,6 +81,7 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
             'codigo': reserva.codigoEspacio,
             'sotano': reserva.sotano,
             'numero': reserva.numero,
+            'usuarioId': reserva.usuarioId,
             'estudiante': _textoONulo(usuario?.nombre) ?? 'Usuario',
             'correo': usuario?.email ?? '',
             'placa': _textoONulo(usuario?.placa) ?? 'No registrada',
@@ -88,13 +105,14 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
             : (a['numero'] as int).compareTo(b['numero'] as int);
       });
 
+      if (!mounted) return;
       setState(() {
         _reservas = reservasList;
         _isLoading = false;
       });
     } catch (e) {
       print("Error cargando reservas: $e");
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -103,12 +121,17 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
   String? _textoONulo(String? texto) =>
       (texto == null || texto.isEmpty) ? null : texto;
 
-  Future<void> _cancelarReserva(String reservaId, String espacio) async {
+  Future<void> _cancelarReserva(
+    String reservaId,
+    String espacio,
+    String usuarioId,
+  ) async {
     try {
       // Marca la reserva como cancelada_admin y libera el espacio
       await _reservaService.cancelarReserva(
         reservaId: reservaId,
         espacioId: espacio,
+        usuarioId: usuarioId,
         porAdmin: true,
       );
 
@@ -136,6 +159,7 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
   void _mostrarDialogoCancelar(
     String reservaId,
     String espacio,
+    String usuarioId,
     String estudiante,
   ) {
     showDialog(
@@ -159,7 +183,7 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
           ElevatedButton(
             onPressed: () {
               Navigator.pop(context);
-              _cancelarReserva(reservaId, espacio);
+              _cancelarReserva(reservaId, espacio, usuarioId);
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFFEF4444),
@@ -380,6 +404,7 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
                       onCancelar: () => _mostrarDialogoCancelar(
                         r['id'],
                         r['espacio'],
+                        r['usuarioId'],
                         r['estudiante'],
                       ),
                     );

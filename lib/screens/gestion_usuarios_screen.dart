@@ -30,13 +30,13 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
   RolUsuario? _filtroRol; // null = todos
 
   static Color _colorRol(RolUsuario rol) => switch (rol) {
-    RolUsuario.estudiante => _azul,
+    RolUsuario.usuario => _azul,
     RolUsuario.admin => const Color(0xFFF59E0B),
     RolUsuario.superAdmin => const Color(0xFFA78BFA),
   };
 
   /// "Estudiante"/"Docente" para usuarios normales; el rol para el personal.
-  static String _descripcion(Usuario u) => u.rol == RolUsuario.estudiante
+  static String _descripcion(Usuario u) => u.rol == RolUsuario.usuario
       ? (CorreoInstitucional.tipo(u.email)?.etiqueta ?? 'Usuario')
       : u.rol.etiqueta;
 
@@ -105,7 +105,7 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
                 ),
                 subtitle: Text(
                   switch (rol) {
-                    RolUsuario.estudiante => 'Reserva espacios',
+                    RolUsuario.usuario => 'Reserva espacios',
                     RolUsuario.admin => 'Escanea QR y gestiona reservas',
                     RolUsuario.superAdmin =>
                       'Todo lo anterior + gestión de cuentas y espacios',

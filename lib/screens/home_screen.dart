@@ -28,7 +28,8 @@ class MyHomePage extends StatefulWidget {
   State<MyHomePage> createState() => _MyHomePageState();
 }
 
-class _MyHomePageState extends State<MyHomePage> {
+class _MyHomePageState extends State<MyHomePage>
+    with WidgetsBindingObserver {
   int _selectedIndex = 0;
   List<Map<String, String>> reservas = [];
   bool _isLoading = true;
@@ -58,19 +59,57 @@ class _MyHomePageState extends State<MyHomePage> {
   // `cancelada` resultante (ya la maneja `_cancelarReserva`).
   bool _cancelandoReserva = false;
 
+  // Escucha `reservasVigentes/{uid}`: si la misma cuenta reserva desde otro
+  // dispositivo, esta pantalla también la muestra.
+  StreamSubscription<String?>? _punteroSubscription;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _cargarDatosUsuario();
     _cargarReservaActiva();
     _cargarCupos();
     _cargarNotificaciones();
+    _escucharPunteroVigente();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _reservaSubscription?.cancel();
+    _punteroSubscription?.cancel();
     super.dispose();
+  }
+
+  /// Al volver a la app (p. ej. tras tener la pantalla apagada) se recargan
+  /// los cupos, lo que además expira las reservas vencidas.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _cargarCupos();
+  }
+
+  void _escucharPunteroVigente() {
+    if (widget.userId.isEmpty) return;
+    _punteroSubscription = _reservaService
+        .escucharReservaVigenteDe(widget.userId)
+        .listen((reservaId) async {
+          if (!mounted || reservaId == null) return;
+          final actual = reservas.isEmpty
+              ? null
+              : reservas.last['numeroReserva'];
+          if (actual == reservaId) return;
+          try {
+            final reserva = await _reservaService.obtenerReserva(reservaId);
+            if (!mounted || reserva == null || !reserva.estaVigente) return;
+            setState(() => reservas = [_reservaAMapa(reserva)]);
+            _escucharReservaVigente();
+          } catch (e) {
+            // P. ej. el puntero se escribe un instante antes que la reserva
+            // al reservar desde este mismo dispositivo.
+            print("Reserva vigente aún no disponible: $e");
+          }
+        });
   }
 
   /// (Re)inicia el listener sobre la reserva vigente, o lo detiene si no hay.
@@ -324,6 +363,7 @@ class _MyHomePageState extends State<MyHomePage> {
       await _reservaService.cancelarReserva(
         reservaId: numeroReserva!,
         espacioId: espacio!,
+        usuarioId: widget.userId,
       );
 
       _cargarCupos();

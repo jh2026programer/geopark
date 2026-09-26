@@ -75,7 +75,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           fechaRegistro: DateTime.now(),
           // Todo registro nuevo es estudiante; solo un super_admin puede
           // cambiar el rol desde la app.
-          rol: RolUsuario.estudiante,
+          rol: RolUsuario.usuario,
         ),
       );
 

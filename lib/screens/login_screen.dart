@@ -3,8 +3,6 @@ import '../utils/correo_institucional.dart';
 import '../services/auth_service.dart';
 import '../services/usuario_service.dart';
 import 'register_screen.dart';
-import 'home_screen.dart';
-import 'admin_home_screen.dart';
 import 'olvide_contrasena_screen.dart';
 
 class AuthScreen extends StatefulWidget {
@@ -28,20 +26,6 @@ class _AuthScreenState extends State<AuthScreen> {
     );
   }
 
-  void _cerrarSesion() async {
-    try {
-      await _authService.cerrarSesion();
-    } catch (e) {
-      print("Error al cerrar sesión: $e");
-    }
-    if (mounted) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const AuthScreen()),
-      );
-    }
-  }
-
   void _login() async {
     final email = emailController.text.trim();
     final password = passwordController.text.trim();
@@ -60,34 +44,11 @@ class _AuthScreenState extends State<AuthScreen> {
 
     try {
       final user = await _authService.iniciarSesion(email, password);
-      var esAdmin = false;
       if (user != null) {
         await _usuarioService.registrarAcceso(user.uid);
-        // Misma regla que main.dart: por rol en la BD, no por el correo.
-        esAdmin = await _usuarioService.tieneAccesoAdmin(user.uid);
       }
-
-      if (!mounted) return;
-
-      if (esAdmin) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (_) => AdminHomePage(onCerrarSesion: _cerrarSesion),
-          ),
-        );
-      } else {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (_) => MyHomePage(
-              onCerrarSesion: _cerrarSesion,
-              userId: user?.uid ?? '',
-              email: user?.email ?? email,
-            ),
-          ),
-        );
-      }
+      // No se navega desde aquí: main.dart escucha la sesión y muestra el
+      // panel que corresponda al rol (un solo lugar decide la pantalla).
     } on FirebaseAuthException catch (e) {
       String mensaje;
       switch (e.code) {

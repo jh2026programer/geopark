@@ -74,6 +74,7 @@ class _ReservasScreenState extends State<ReservasScreen> {
       await _reservaService.cancelarReserva(
         reservaId: reservaId,
         espacioId: espacioId,
+        usuarioId: _authService.usuarioActual?.uid ?? '',
       );
       cancelada = true;
       if (mounted) {

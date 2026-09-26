@@ -9,6 +9,18 @@ import 'screens/admin_home_screen.dart'; // ← Importar el verdadero AdminHomeP
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
+/// Cierra la sesión desde cualquier pantalla. Primero vuelve a la ruta raíz
+/// (la que escucha la sesión, abajo en [MyApp]) para no dejar pantallas
+/// abiertas encima; al cerrarse la sesión, esa ruta muestra el login.
+Future<void> cerrarSesion() async {
+  navigatorKey.currentState?.popUntil((ruta) => ruta.isFirst);
+  try {
+    await AuthService().cerrarSesion();
+  } catch (e) {
+    debugPrint('Error al cerrar sesión: $e');
+  }
+}
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
@@ -52,17 +64,13 @@ class MyApp extends StatelessWidget {
 
                 if (esAdmin) {
                   return AdminHomePage(
-                    onCerrarSesion: () async {
-                      await AuthService().cerrarSesion();
-                    },
+                    onCerrarSesion: cerrarSesion,
                   );
                 } else {
                   return MyHomePage(
                     userId: user.uid,
                     email: user.email ?? '',
-                    onCerrarSesion: () async {
-                      await AuthService().cerrarSesion();
-                    },
+                    onCerrarSesion: cerrarSesion,
                   );
                 }
               },

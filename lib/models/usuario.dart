@@ -3,7 +3,7 @@
 /// El valor [valor] es el string que se guarda en `usuarios/{uid}/rol`.
 enum RolUsuario {
   /// Usuario normal (estudiante o docente; el tipo sale del correo).
-  estudiante('estudiante', 'Usuario'),
+  usuario('usuario', 'Usuario'),
   admin('admin', 'Admin'),
   superAdmin('super_admin', 'Super admin');
 
@@ -19,12 +19,13 @@ enum RolUsuario {
       this == RolUsuario.admin || this == RolUsuario.superAdmin;
 
   /// Convierte el valor guardado en Firebase. Cualquier valor desconocido o
-  /// ausente se trata como [RolUsuario.estudiante] (el rol con menos permisos).
+  /// ausente se trata como [RolUsuario.usuario] (el rol con menos permisos).
+  /// `estudiante` es el nombre anterior de ese rol y se lee igual.
   static RolUsuario fromValor(Object? valor) {
     for (final rol in RolUsuario.values) {
       if (rol.valor == valor) return rol;
     }
-    return RolUsuario.estudiante;
+    return RolUsuario.usuario;
   }
 }
 
@@ -38,7 +39,7 @@ class Usuario {
     required this.nombre,
     required this.email,
     required this.placa,
-    this.rol = RolUsuario.estudiante,
+    this.rol = RolUsuario.usuario,
     this.fechaRegistro,
     this.ultimoAcceso,
   });

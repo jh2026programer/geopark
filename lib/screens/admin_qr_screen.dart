@@ -163,6 +163,7 @@ class _AdminQRScreenState extends State<AdminQRScreen>
       await _reservaService.registrarSalida(
         reservaId: reserva.id,
         espacioId: reserva.espacioId,
+        usuarioId: reserva.usuarioId,
         ahora: ahora,
         tiempoTotal: tiempoTotal,
       );
