@@ -5,6 +5,7 @@ import '../models/espacio.dart';
 import '../models/reserva.dart';
 import '../models/suspension.dart';
 import '../services/espacio_service.dart';
+import '../services/llegada_service.dart';
 import '../services/reloj_servidor.dart';
 import '../services/reserva_service.dart';
 import '../services/suspension_service.dart';
@@ -27,7 +28,8 @@ class ReservarScreen extends StatefulWidget {
   State<ReservarScreen> createState() => _ReservarScreenState();
 }
 
-class _ReservarScreenState extends State<ReservarScreen> {
+class _ReservarScreenState extends State<ReservarScreen>
+    with WidgetsBindingObserver {
   // Colores por estado (los mismos de la grilla anterior).
   static const _azul = Color(0xFF2171E5);
   static const _amarillo = Color(0xFFF59E0B);
@@ -56,6 +58,18 @@ class _ReservarScreenState extends State<ReservarScreen> {
   String? _seleccionadoId;
   bool isLoading = false;
 
+  // ---- Requisito de llegada ----
+  // Al entrar se calcula el tiempo estimado de llegada al parqueadero; solo
+  // si es <= a la duración de la reserva se puede elegir espacio.
+  final _llegadaService = LlegadaService();
+  bool _calculandoLlegada = true;
+  EstimacionLlegada? _estimacion;
+  ProblemaUbicacion? _problemaUbicacion;
+  String? _errorLlegada;
+  Duration _duracion = ConfiguracionService.duracionReserva;
+
+  bool get _llegaATiempo => _estimacion?.llegaEn(_duracion) ?? false;
+
   // Filtros de la lista.
   int? _sotanoFiltro; // null = todos
   bool _soloDisponibles = true;
@@ -64,6 +78,8 @@ class _ReservarScreenState extends State<ReservarScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _calcularLlegada();
     _suscripcionSuspension = _suspensionService
         .escucharSuspensionDe(widget.userId)
         .listen((s) {
@@ -109,10 +125,44 @@ class _ReservarScreenState extends State<ReservarScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _timerVencidas?.cancel();
     _suscripcionSuspension?.cancel();
     _suscripcion?.cancel();
     super.dispose();
+  }
+
+  /// Al volver de los ajustes (p. ej. tras encender el GPS) se recalcula.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        (_problemaUbicacion != null || _errorLlegada != null)) {
+      _calcularLlegada();
+    }
+  }
+
+  Future<void> _calcularLlegada() async {
+    setState(() {
+      _calculandoLlegada = true;
+      _problemaUbicacion = null;
+      _errorLlegada = null;
+    });
+    try {
+      final duracion = await _configuracion.leerDuracionReserva();
+      final estimacion = await _llegadaService.estimar();
+      if (!mounted) return;
+      setState(() {
+        _duracion = duracion;
+        _estimacion = estimacion;
+        if (!estimacion.llegaEn(duracion)) _seleccionadoId = null;
+      });
+    } on UbicacionNoDisponibleException catch (e) {
+      if (mounted) setState(() => _problemaUbicacion = e.problema);
+    } catch (e) {
+      if (mounted) setState(() => _errorLlegada = '$e');
+    } finally {
+      if (mounted) setState(() => _calculandoLlegada = false);
+    }
   }
 
   Espacio? get _seleccionado {
@@ -160,6 +210,15 @@ class _ReservarScreenState extends State<ReservarScreen> {
     final espacio = _seleccionado;
     if (espacio == null) return;
 
+    final estimacionPrevia = _estimacion;
+    if (estimacionPrevia == null ||
+        DateTime.now().difference(estimacionPrevia.calculadaEn) >
+            const Duration(minutes: 5)) {
+      await _calcularLlegada();
+      if (!mounted || !_llegaATiempo) return;
+    }
+    final estimacion = _estimacion!;
+
     setState(() => isLoading = true);
 
     try {
@@ -183,6 +242,9 @@ class _ReservarScreenState extends State<ReservarScreen> {
             '${ahora.hour.toString().padLeft(2, '0')}:${ahora.minute.toString().padLeft(2, '0')}',
         fechaReserva: ahora,
         fechaExpiracion: fechaExpiracion,
+        distanciaEstimada: estimacion.distanciaMetros,
+        tiempoEstimadoLlegada: estimacion.tiempoSegundos,
+        llegadaConTrafico: estimacion.conTrafico,
       );
 
       await _reservaService.crearReserva(reserva);
@@ -247,6 +309,14 @@ class _ReservarScreenState extends State<ReservarScreen> {
     }
     if (widget.hayReservaActiva) {
       _mostrarDialogo('Reserva activa', 'Ya tienes una reserva activa');
+      return;
+    }
+    if (!_llegaATiempo) {
+      _mostrarDialogo(
+        'No puedes reservar',
+        'Tu tiempo estimado de llegada es mayor a '
+            '${_duracion.inMinutes} min.',
+      );
       return;
     }
     final espacio = _seleccionado;
@@ -337,33 +407,73 @@ class _ReservarScreenState extends State<ReservarScreen> {
               children: [
                 _buildTopbar(disponibles),
                 if (_estaSuspendido) _buildAvisoSuspension(),
-                _buildFiltros(),
-                // Leyenda
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 10,
-                    horizontal: 16,
+                if (_calculandoLlegada)
+                  Expanded(
+                    child: _mensajeLlegada(
+                      icono: null,
+                      titulo: 'Calculando tu tiempo de llegada…',
+                      texto:
+                          'Usamos tu ubicación para saber si alcanzas a llegar '
+                          'al parqueadero dentro del tiempo de la reserva.',
+                    ),
+                  )
+                else if (_problemaUbicacion != null)
+                  Expanded(child: _buildSinUbicacion(_problemaUbicacion!))
+                else if (_errorLlegada != null)
+                  Expanded(
+                    child: _mensajeLlegada(
+                      icono: Icons.error_outline,
+                      titulo: 'No pudimos calcular tu llegada',
+                      texto: 'Revisa tu conexión e inténtalo de nuevo.',
+                      boton: 'Volver a calcular',
+                      alPulsar: _calcularLlegada,
+                    ),
+                  )
+                else if (!_llegaATiempo)
+                  Expanded(
+                    child: _mensajeLlegada(
+                      icono: Icons.timer_off_outlined,
+                      titulo:
+                          'Estás a ~${_estimacion!.minutos} min del parqueadero',
+                      texto:
+                          'Solo puedes reservar si llegas en '
+                          '${_duracion.inMinutes} min o menos '
+                          '(${_estimacion!.distanciaTexto} de distancia). '
+                          'Acércate e inténtalo de nuevo.',
+                      boton: 'Volver a calcular',
+                      alPulsar: _calcularLlegada,
+                    ),
+                  )
+                else ...[
+                  _buildTarjetaLlegada(_estimacion!),
+                  _buildFiltros(),
+                  // Leyenda
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 10,
+                      horizontal: 16,
+                    ),
+                    decoration: const BoxDecoration(color: Color(0xFF0F0F17)),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        _legendItem(_azul, 'Disponible'),
+                        const SizedBox(width: 14),
+                        _legendItem(
+                          const Color(0xFF1A1A2A),
+                          'Ocupado',
+                          hasBorder: true,
+                        ),
+                        const SizedBox(width: 14),
+                        _legendItem(_amarillo, 'Reservado'),
+                        const SizedBox(width: 14),
+                        _legendItem(_verde, 'Seleccionado'),
+                      ],
+                    ),
                   ),
-                  decoration: const BoxDecoration(color: Color(0xFF0F0F17)),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      _legendItem(_azul, 'Disponible'),
-                      const SizedBox(width: 14),
-                      _legendItem(
-                        const Color(0xFF1A1A2A),
-                        'Ocupado',
-                        hasBorder: true,
-                      ),
-                      const SizedBox(width: 14),
-                      _legendItem(_amarillo, 'Reservado'),
-                      const SizedBox(width: 14),
-                      _legendItem(_verde, 'Seleccionado'),
-                    ],
-                  ),
-                ),
-                Expanded(child: _buildLista()),
-                _buildConfirmacion(seleccionado),
+                  Expanded(child: _buildLista()),
+                  _buildConfirmacion(seleccionado),
+                ],
               ],
             ),
     );
@@ -421,6 +531,160 @@ class _ReservarScreenState extends State<ReservarScreen> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  /// Opción B: tarjeta con el tiempo y la distancia estimados.
+  Widget _buildTarjetaLlegada(EstimacionLlegada e) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: _verde.withOpacity(0.10),
+        border: Border.all(color: _verde.withOpacity(0.35)),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.two_wheeler, color: _verde, size: 22),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Llegas en ~${e.minutos} min (${e.distanciaTexto})',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Tienes ${_duracion.inMinutes} min para validar tu QR'
+                  '${e.conTrafico ? ' · con tráfico' : ' · estimado sin tráfico'}',
+                  style: const TextStyle(
+                    color: Color(0xFF86EFAC),
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Volver a calcular',
+            onPressed: _calcularLlegada,
+            icon: const Icon(Icons.refresh, color: Color(0xFF86EFAC)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSinUbicacion(ProblemaUbicacion problema) {
+    final (titulo, texto, boton, accion) = switch (problema) {
+      ProblemaUbicacion.servicioApagado => (
+        'Activa tu ubicación para reservar',
+        'La ubicación de tu celular está apagada. Es obligatoria para '
+            'calcular si alcanzas a llegar al parqueadero.',
+        'Activar ubicación',
+        () => _llegadaService.abrirAjustesUbicacion(),
+      ),
+      ProblemaUbicacion.permisoDenegado => (
+        'Permite el acceso a tu ubicación',
+        'GeoPark necesita tu ubicación para calcular tu tiempo de llegada. '
+            'Sin ella no puedes reservar.',
+        'Dar permiso',
+        () async => _calcularLlegada(),
+      ),
+      ProblemaUbicacion.permisoBloqueado => (
+        'Permite el acceso a tu ubicación',
+        'Negaste el permiso de ubicación. Actívalo en Ajustes → Permisos → '
+            'Ubicación para poder reservar.',
+        'Abrir ajustes',
+        () => _llegadaService.abrirAjustesApp(),
+      ),
+      ProblemaUbicacion.sinSenal => (
+        'No encontramos tu ubicación',
+        'No hay señal de GPS en este momento. Intenta de nuevo, idealmente '
+            'al aire libre.',
+        'Volver a intentar',
+        () async => _calcularLlegada(),
+      ),
+    };
+    return _mensajeLlegada(
+      icono: Icons.location_off_outlined,
+      titulo: titulo,
+      texto: texto,
+      boton: boton,
+      alPulsar: () async {
+        await accion();
+      },
+    );
+  }
+
+  /// Mensaje centrado (calculando / bloqueos) con un botón opcional.
+  Widget _mensajeLlegada({
+    required IconData? icono,
+    required String titulo,
+    required String texto,
+    String? boton,
+    Future<void> Function()? alPulsar,
+  }) {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icono == null)
+              const SizedBox(
+                width: 36,
+                height: 36,
+                child: CircularProgressIndicator(color: _azul),
+              )
+            else
+              Icon(icono, color: const Color(0xFF5B9BD5), size: 44),
+            const SizedBox(height: 14),
+            Text(
+              titulo,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              texto,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Color(0xFF9AB8D4), fontSize: 13),
+            ),
+            if (boton != null && alPulsar != null) ...[
+              const SizedBox(height: 18),
+              ElevatedButton.icon(
+                onPressed: alPulsar,
+                icon: const Icon(Icons.my_location, size: 18),
+                label: Text(boton),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _azul,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 12,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );
