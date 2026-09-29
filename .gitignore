@@ -51,3 +51,6 @@ app.*.map.json
 firebase-debug.log
 database-debug.log
 *-debug.log
+
+# Claves privadas (ver lib/config/secretos.example.dart)
+lib/config/secretos.dart

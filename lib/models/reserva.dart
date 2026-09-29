@@ -47,6 +47,9 @@ class Reserva {
     this.horaEntrada,
     this.horaSalida,
     this.tiempoTotal,
+    this.distanciaEstimada,
+    this.tiempoEstimadoLlegada,
+    this.llegadaConTrafico,
   });
 
   /// Formato `RES-<millisecondsSinceEpoch>`. También es la clave del nodo.
@@ -80,6 +83,13 @@ class Reserva {
 
   /// Texto `"<h>h <m>min"` que se calcula al registrar la salida.
   final String? tiempoTotal;
+
+  /// Al reservar: distancia (m) y tiempo estimado de llegada (s) al
+  /// parqueadero, y si ese tiempo consideró el tráfico (TomTom) o fue la
+  /// estimación de respaldo. `null` en reservas anteriores a esta función.
+  final int? distanciaEstimada;
+  final int? tiempoEstimadoLlegada;
+  final bool? llegadaConTrafico;
 
   String get id => numeroReserva;
 
@@ -119,6 +129,11 @@ class Reserva {
       horaEntrada: _parseFecha(map['horaEntrada']),
       horaSalida: _parseFecha(map['horaSalida']),
       tiempoTotal: map['tiempoTotal']?.toString(),
+      distanciaEstimada: _entero(map['distanciaEstimada']),
+      tiempoEstimadoLlegada: _entero(map['tiempoEstimadoLlegada']),
+      llegadaConTrafico: map['llegadaConTrafico'] is bool
+          ? map['llegadaConTrafico'] as bool
+          : null,
     );
   }
 
@@ -138,6 +153,9 @@ class Reserva {
       'horaEntrada': horaEntrada?.toIso8601String(),
       'horaSalida': horaSalida?.toIso8601String(),
       'tiempoTotal': tiempoTotal,
+      'distanciaEstimada': distanciaEstimada,
+      'tiempoEstimadoLlegada': tiempoEstimadoLlegada,
+      'llegadaConTrafico': llegadaConTrafico,
     };
   }
 
