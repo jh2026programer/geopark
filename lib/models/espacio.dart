@@ -41,6 +41,7 @@ class Espacio {
     this.reservaId,
     this.horaEntrada,
     this.expiraEn,
+    this.fueraDeServicio = false,
   });
 
   /// Clave del nodo en `espacios/` (p. ej. `S1-007`).
@@ -59,6 +60,14 @@ class Espacio {
   /// `espacios/` lo puede leer cualquiera; así cualquier cliente detecta una
   /// reserva vencida sin leer las reservas ajenas. Se guarda en milisegundos.
   final DateTime? expiraEn;
+
+  /// Inhabilitado por el super_admin (p. ej. dañado): se sigue viendo, pero
+  /// nadie lo puede reservar y no cuenta en la capacidad. Es independiente
+  /// de [estado].
+  final bool fueraDeServicio;
+
+  /// Se puede reservar: disponible y en servicio.
+  bool get reservable => estado == EstadoEspacio.disponible && !fueraDeServicio;
 
   /// Código del espacio para [sotano] y [numero]: `S1-007`.
   static String idPara(int sotano, int numero) =>
@@ -92,6 +101,7 @@ class Espacio {
       expiraEn: expiraEn is num
           ? DateTime.fromMillisecondsSinceEpoch(expiraEn.toInt(), isUtc: true)
           : null,
+      fueraDeServicio: map['fueraDeServicio'] == true,
     );
   }
 
@@ -129,6 +139,8 @@ class Espacio {
       'reservaId': reservaId,
       'horaEntrada': horaEntrada?.toIso8601String(),
       'expiraEn': expiraEn?.millisecondsSinceEpoch,
+      // Solo se guarda cuando está fuera de servicio.
+      'fueraDeServicio': fueraDeServicio ? true : null,
     };
   }
 

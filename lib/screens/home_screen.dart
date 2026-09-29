@@ -225,7 +225,9 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
       int libres = 0;
       int ocupados = 0;
 
-      for (final espacio in espacios) {
+      // Los espacios fuera de servicio no cuentan en la capacidad.
+      final enServicio = espacios.where((e) => !e.fueraDeServicio).toList();
+      for (final espacio in enServicio) {
         if (espacio.estado == EstadoEspacio.disponible) {
           libres++;
         } else if (espacio.estado == EstadoEspacio.ocupado) {
@@ -236,7 +238,7 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
       setState(() {
         _espaciosLibres = libres;
         _espaciosOcupados = ocupados;
-        _totalEspacios = espacios.length;
+        _totalEspacios = enServicio.length;
       });
     } catch (e) {
       print("Error cargando cupos: $e");

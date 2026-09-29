@@ -34,6 +34,12 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
 
   String get _miUid => _authService.usuarioActual?.uid ?? '';
 
+  static const _fueraColor = Color(0xFFF87171);
+
+  /// Color y texto de un espacio: "Fuera de servicio" tiene prioridad.
+  static (Color, String) _estiloDe(Espacio e) =>
+      e.fueraDeServicio ? (_fueraColor, 'Fuera de servicio') : _estilo(e.estado);
+
   static (Color, String) _estilo(EstadoEspacio estado) => switch (estado) {
     EstadoEspacio.disponible => (_azul, 'Disponible'),
     EstadoEspacio.reservado => (_amarillo, 'Reservado'),
@@ -62,6 +68,7 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
+          scrollable: true,
           backgroundColor: const Color(0xFF1A1A2A),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
@@ -87,7 +94,7 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
                 maxLines: 2,
                 style: const TextStyle(color: Colors.white, fontSize: 13),
                 decoration: InputDecoration(
-                  hintText: 'Motivo (queda en el historial)',
+                  hintText: 'Escribe el motivo',
                   hintStyle: const TextStyle(
                     color: Color(0xFF3D6E9E),
                     fontSize: 12,
@@ -167,39 +174,76 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
     }
   }
 
-  Future<void> _eliminar(Espacio espacio) async {
-    final motivo = await _pedirMotivo(
-      titulo: 'Eliminar ${espacio.codigo}',
-      descripcion:
-          'El espacio desaparece de la app y la capacidad total baja en 1. '
-          'Úsalo, por ejemplo, para un espacio dañado.',
-      textoBoton: 'Eliminar',
-      colorBoton: _rojo,
+  Future<void> _inhabilitar(Espacio espacio) async {
+    final reservado = espacio.estado == EstadoEspacio.reservado;
+    final confirmado = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: const Color(0xFF1A1A2A),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(
+          'Poner ${espacio.codigo} fuera de servicio',
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        content: Text(
+          'Nadie podrá reservarlo y no contará en la capacidad hasta que lo '
+          'habilites de nuevo.'
+          '${reservado ? '\n\nTiene una reserva: se cancelará y el usuario '
+                    'recibirá el aviso "cancelada por administración".' : ''}',
+          style: const TextStyle(color: Color(0xFF9AB8D4)),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text(
+              'Cancelar',
+              style: TextStyle(color: Color(0xFF3D6E9E)),
+            ),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: _rojo),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text(
+              'Inhabilitar',
+              style: TextStyle(color: Colors.white),
+            ),
+          ),
+        ],
+      ),
     );
-    if (motivo == null) return;
+    if (confirmado != true) return;
     try {
-      await _espacioService.eliminarEspacio(espacio.id);
-      await _auditoriaService.registrar(
-        accion: AccionAuditoria.eliminarEspacio,
+      await _auditoriaService.inhabilitar(
         espacioId: espacio.id,
         superAdminId: _miUid,
-        motivo: motivo,
-        estadoAnterior: espacio.estado.valor,
       );
-      _mensaje('🗑️ Espacio ${espacio.codigo} eliminado');
-    } on EspacioNoEliminableException {
-      _mensaje(
-        '${espacio.codigo} ya no está disponible (alguien lo acaba de '
-        'reservar). Libéralo antes de eliminarlo.',
-        error: true,
-      );
+      _mensaje('⛔ ${espacio.codigo} fuera de servicio');
+    } on EspacioOcupadoException catch (e) {
+      _mensaje(e.toString(), error: true);
     } catch (e) {
-      _mensaje('No se pudo eliminar: $e', error: true);
+      _mensaje('No se pudo inhabilitar: $e', error: true);
+    }
+  }
+
+  Future<void> _habilitar(Espacio espacio) async {
+    try {
+      await _auditoriaService.habilitar(
+        espacioId: espacio.id,
+        superAdminId: _miUid,
+      );
+      _mensaje('✅ ${espacio.codigo} habilitado de nuevo');
+    } catch (e) {
+      _mensaje('No se pudo habilitar: $e', error: true);
     }
   }
 
   void _opciones(Espacio espacio) {
     final disponible = espacio.estado == EstadoEspacio.disponible;
+    final ocupado = espacio.estado == EstadoEspacio.ocupado;
+    final fuera = espacio.fueraDeServicio;
     showModalBottomSheet(
       context: context,
       backgroundColor: const Color(0xFF1A1A2A),
@@ -214,7 +258,7 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
               child: Text(
-                'Espacio ${espacio.codigo} · ${_estilo(espacio.estado).$2}',
+                'Espacio ${espacio.codigo} · ${_estiloDe(espacio).$2}',
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 15,
@@ -246,7 +290,7 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
                   _forzarEstado(espacio, EstadoEspacio.disponible);
                 },
               ),
-            if (disponible)
+            if (disponible && !fuera)
               ListTile(
                 leading: const Icon(Icons.two_wheeler, color: _gris),
                 title: const Text(
@@ -262,28 +306,46 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
                   _forzarEstado(espacio, EstadoEspacio.ocupado);
                 },
               ),
-            ListTile(
-              enabled: disponible,
-              leading: Icon(
-                Icons.delete_outline,
-                color: disponible ? _rojo : _gris,
+            if (fuera)
+              ListTile(
+                leading: const Icon(Icons.check_circle_outline, color: _azul),
+                title: const Text(
+                  'Habilitar de nuevo',
+                  style: TextStyle(color: Colors.white),
+                ),
+                subtitle: const Text(
+                  'Vuelve a estar disponible para reservar.',
+                  style: TextStyle(color: _textoSuave, fontSize: 11),
+                ),
+                onTap: () {
+                  Navigator.pop(context);
+                  _habilitar(espacio);
+                },
+              )
+            else
+              ListTile(
+                enabled: !ocupado,
+                leading: Icon(
+                  Icons.do_not_disturb_on_outlined,
+                  color: ocupado ? _gris : _rojo,
+                ),
+                title: Text(
+                  'Poner fuera de servicio',
+                  style: TextStyle(color: ocupado ? _gris : Colors.white),
+                ),
+                subtitle: Text(
+                  ocupado
+                      ? 'Está ocupado: podrás inhabilitarlo cuando salga la '
+                            'moto.'
+                      : 'Por ejemplo, si está dañado. No se borra: se '
+                            'puede habilitar después.',
+                  style: const TextStyle(color: _textoSuave, fontSize: 11),
+                ),
+                onTap: () {
+                  Navigator.pop(context);
+                  _inhabilitar(espacio);
+                },
               ),
-              title: Text(
-                'Eliminar espacio',
-                style: TextStyle(color: disponible ? Colors.white : _gris),
-              ),
-              subtitle: Text(
-                disponible
-                    ? 'Por ejemplo, si está dañado.'
-                    : 'Solo se puede eliminar un espacio libre. Libéralo '
-                          'primero.',
-                style: const TextStyle(color: _textoSuave, fontSize: 11),
-              ),
-              onTap: () {
-                Navigator.pop(context);
-                _eliminar(espacio);
-              },
-            ),
             const SizedBox(height: 8),
           ],
         ),
@@ -301,6 +363,7 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
+          scrollable: true,
           backgroundColor: const Color(0xFF1A1A2A),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
@@ -472,8 +535,10 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
                 e.numero.toString().contains(busqueda) ||
                 e.codigo.contains(busqueda);
           }).toList();
+          final enServicio = todos.where((e) => !e.fueraDeServicio);
           int cuantos(EstadoEspacio estado) =>
-              todos.where((e) => e.estado == estado).length;
+              enServicio.where((e) => e.estado == estado).length;
+          final fueraDeServicio = todos.length - enServicio.length;
 
           return Column(
             children: [
@@ -484,10 +549,11 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${todos.length} espacios · '
+                      '${enServicio.length} en servicio · '
                       '${cuantos(EstadoEspacio.disponible)} libres · '
                       '${cuantos(EstadoEspacio.reservado)} reservados · '
-                      '${cuantos(EstadoEspacio.ocupado)} ocupados',
+                      '${cuantos(EstadoEspacio.ocupado)} ocupados'
+                      '${fueraDeServicio > 0 ? ' · $fueraDeServicio fuera de servicio' : ''}',
                       style: const TextStyle(color: _textoSuave, fontSize: 11),
                     ),
                     const SizedBox(height: 8),
@@ -574,7 +640,7 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
   }
 
   Widget _fila(Espacio espacio) {
-    final (color, texto) = _estilo(espacio.estado);
+    final (color, texto) = _estiloDe(espacio);
     return GestureDetector(
       onTap: () => _opciones(espacio),
       child: Container(

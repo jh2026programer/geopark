@@ -216,6 +216,22 @@ async function main() {
   await caso('super_admin: registra la eliminación de un espacio', true, () =>
     escribir('historialAuditoria/L5', { accion: 'eliminar_espacio', espacioId: 'S1-007', superAdminId: 'sup', motivo: 'Espacio dañado', timestamp: ahora }, 'sup'));
 
+  console.log('\n— espacios fuera de servicio —');
+  await escribir('espacios/S2-050', { sotano: 2, numero: 50, estado: 0, fueraDeServicio: true }, 'owner');
+  await escribir('reservasVigentes/u9', 'R9X', 'owner');
+  await caso('reservar un espacio fuera de servicio', false, () =>
+    actualizar('espacios/S2-050', { estado: 2, usuarioId: 'u9', reservaId: 'R9X', expiraEn: ahora + 10 * MIN }, 'u9'));
+  await caso('admin habilita un espacio (solo super_admin)', false, () => actualizar('espacios/S2-050', { fueraDeServicio: null }, 'adm'));
+  await caso('admin inhabilita un espacio (solo super_admin)', false, () => actualizar('espacios/S1-007', { fueraDeServicio: true }, 'adm'));
+  await caso('super_admin inhabilita un espacio y lo audita', true, () =>
+    actualizar('', {
+      'espacios/S1-007/fueraDeServicio': true,
+      'historialAuditoria/L7': { accion: 'inhabilitar_espacio', espacioId: 'S1-007', superAdminId: 'sup', motivo: 'Espacio inhabilitado', timestamp: ahora },
+    }, 'sup'));
+  await caso('super_admin lo vuelve a habilitar', true, () => actualizar('espacios/S2-050', { fueraDeServicio: null }, 'sup'));
+  await caso('ya habilitado se puede reservar', true, () =>
+    actualizar('espacios/S2-050', { estado: 2, usuarioId: 'u9', reservaId: 'R9X', expiraEn: ahora + 10 * MIN }, 'u9'));
+
   console.log('\n— configuración (duración de la reserva) —');
   await caso('estudiante lee la configuración', true, () => leer('configuracion', 'est1'));
   await caso('admin cambia la duración', false, () => actualizar('configuracion', { duracionReservaMin: 15 }, 'adm'));

@@ -134,7 +134,8 @@ class ReservaService {
 
         final espacio = Map<String, dynamic>.from(actual);
         if (EstadoEspacio.fromValor(espacio['estado']) !=
-            EstadoEspacio.disponible) {
+                EstadoEspacio.disponible ||
+            espacio['fueraDeServicio'] == true) {
           return Transaction.abort();
         }
         espacio['estado'] = EstadoEspacio.reservado.valor;

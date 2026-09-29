@@ -217,6 +217,7 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
+          scrollable: true,
           backgroundColor: const Color(0xFF1A1A2A),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
@@ -242,8 +243,7 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
                 maxLines: 2,
                 style: const TextStyle(color: Colors.white, fontSize: 13),
                 decoration: InputDecoration(
-                  hintText:
-                      'Motivo (lo verá el usuario y queda en el historial)',
+                  hintText: 'Escribe el motivo (lo verá el usuario)',
                   hintStyle: const TextStyle(
                     color: Color(0xFF3D6E9E),
                     fontSize: 12,

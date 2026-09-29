@@ -4,6 +4,19 @@ import '../models/espacio.dart';
 import '../models/registro_auditoria.dart';
 import '../models/reserva.dart';
 
+/// El espacio está ocupado (hay una moto adentro): no se puede inhabilitar
+/// hasta que salga.
+class EspacioOcupadoException implements Exception {
+  const EspacioOcupadoException(this.codigo);
+
+  final String codigo;
+
+  @override
+  String toString() =>
+      'El espacio $codigo está ocupado. Podrás inhabilitarlo cuando salga la '
+      'moto.';
+}
+
 /// Acciones delicadas del `super_admin` sobre los espacios y su historial de
 /// auditoría (`historialAuditoria/`). Toda acción pide un motivo y queda
 /// registrada: quién, cuándo, qué y por qué.
@@ -90,35 +103,11 @@ class AuditoriaService {
 
     switch (nuevoEstado) {
       case EstadoEspacio.disponible:
-        cambios.addAll({
-          'espacios/$id/estado': EstadoEspacio.disponible.valor,
-          'espacios/$id/usuarioId': null,
-          'espacios/$id/reservaId': null,
-          'espacios/$id/expiraEn': null,
-          'espacios/$id/horaEntrada': null,
-        });
-        final reservaId = espacio.reservaId;
-        if (reservaId != null) {
-          final snapshot = await _root.child('reservas/$reservaId').get();
-          final datos = snapshot.value;
-          if (datos is Map) {
-            reservaAfectada = reservaId;
-            final estado = datos['estado'];
-            if (estado == EstadoReserva.activa.valor ||
-                estado == EstadoReserva.enCurso.valor) {
-              cambios['reservas/$reservaId/estado'] =
-                  EstadoReserva.canceladaAdmin.valor;
-            }
-            // Libera la reserva vigente de la cuenta solo si apunta a esta.
-            final uid = datos['usuarioId']?.toString();
-            if (uid != null && uid.isNotEmpty) {
-              final vigente = await _root.child('reservasVigentes/$uid').get();
-              if (vigente.value?.toString() == reservaId) {
-                cambios['reservasVigentes/$uid'] = null;
-              }
-            }
-          }
-        }
+        reservaAfectada = await _liberarYTerminarReserva(
+          id,
+          espacio.reservaId,
+          cambios,
+        );
       case EstadoEspacio.ocupado:
         cambios.addAll({
           'espacios/$id/estado': EstadoEspacio.ocupado.valor,
@@ -142,5 +131,99 @@ class AuditoriaService {
       reservaId: reservaAfectada,
     );
     await _root.update(cambios);
+  }
+
+  /// Agrega a [cambios] las rutas que dejan el espacio libre y, si tenía una
+  /// reserva activa o en curso, la terminan como `cancelada_admin` y liberan
+  /// la reserva vigente de esa cuenta. Devuelve la reserva afectada.
+  Future<String?> _liberarYTerminarReserva(
+    String espacioId,
+    String? reservaId,
+    Map<String, Object?> cambios,
+  ) async {
+    cambios.addAll({
+      'espacios/$espacioId/estado': EstadoEspacio.disponible.valor,
+      'espacios/$espacioId/usuarioId': null,
+      'espacios/$espacioId/reservaId': null,
+      'espacios/$espacioId/expiraEn': null,
+      'espacios/$espacioId/horaEntrada': null,
+    });
+    if (reservaId == null) return null;
+
+    final datos = (await _root.child('reservas/$reservaId').get()).value;
+    if (datos is! Map) return null;
+    final estado = datos['estado'];
+    if (estado == EstadoReserva.activa.valor ||
+        estado == EstadoReserva.enCurso.valor) {
+      cambios['reservas/$reservaId/estado'] = EstadoReserva.canceladaAdmin.valor;
+    }
+    // Libera la reserva vigente de la cuenta solo si apunta a esta.
+    final uid = datos['usuarioId']?.toString();
+    if (uid != null && uid.isNotEmpty) {
+      final vigente = await _root.child('reservasVigentes/$uid').get();
+      if (vigente.value?.toString() == reservaId) {
+        cambios['reservasVigentes/$uid'] = null;
+      }
+    }
+    return reservaId;
+  }
+
+  /// Pone el espacio fuera de servicio (sin motivo; queda auditado con quién
+  /// y cuándo). Si estaba **reservado**, la reserva se cancela
+  /// (`cancelada_admin`) y el usuario recibe la notificación. Si está
+  /// **ocupado**, lanza [EspacioOcupadoException]: se inhabilita cuando salga
+  /// la moto. Lee el estado actual del servidor antes de decidir.
+  Future<void> inhabilitar({
+    required String espacioId,
+    required String superAdminId,
+  }) async {
+    final valor = (await _root.child('espacios/$espacioId').get()).value;
+    if (valor is! Map) return;
+    final espacio = Espacio.fromMap(espacioId, valor);
+    if (espacio.fueraDeServicio) return;
+    if (espacio.estado == EstadoEspacio.ocupado) {
+      throw EspacioOcupadoException(espacio.codigo);
+    }
+
+    final cambios = <String, Object?>{
+      'espacios/$espacioId/fueraDeServicio': true,
+    };
+    String? reservaAfectada;
+    if (espacio.estado == EstadoEspacio.reservado) {
+      reservaAfectada = await _liberarYTerminarReserva(
+        espacioId,
+        espacio.reservaId,
+        cambios,
+      );
+    }
+    final logId = _historial.push().key!;
+    cambios['historialAuditoria/$logId'] = _registro(
+      accion: AccionAuditoria.inhabilitarEspacio,
+      espacioId: espacioId,
+      superAdminId: superAdminId,
+      motivo: reservaAfectada == null
+          ? 'Espacio fuera de servicio'
+          : 'Espacio fuera de servicio (se canceló su reserva)',
+      estadoAnterior: espacio.estado.valor,
+      reservaId: reservaAfectada,
+    );
+    await _root.update(cambios);
+  }
+
+  /// Vuelve a poner el espacio en servicio.
+  Future<void> habilitar({
+    required String espacioId,
+    required String superAdminId,
+  }) {
+    final logId = _historial.push().key!;
+    return _root.update({
+      'espacios/$espacioId/fueraDeServicio': null,
+      'historialAuditoria/$logId': _registro(
+        accion: AccionAuditoria.habilitarEspacio,
+        espacioId: espacioId,
+        superAdminId: superAdminId,
+        motivo: 'Espacio habilitado de nuevo',
+      ),
+    });
   }
 }

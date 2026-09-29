@@ -38,8 +38,8 @@
       ".read": "auth != null",
       ".write": "(auth != null && root.child('usuarios').child(auth.uid).child('rol').val() === 'super_admin')",
       "$espacioId": {
-        ".write": "auth != null && data.exists() && newData.exists() && (((auth != null && (root.child('usuarios').child(auth.uid).child('rol').val() === 'admin' || root.child('usuarios').child(auth.uid).child('rol').val() === 'super_admin')) && !(data.child('estado').val() === 2 && newData.child('estado').val() === 1 && (data.child('expiraEn').exists() && data.child('expiraEn').val() < now))) || (data.child('estado').val() === 0 && newData.child('estado').val() === 2 && newData.child('usuarioId').val() === auth.uid && newData.child('reservaId').isString() && newData.child('expiraEn').isNumber() && root.child('reservasVigentes').child(auth.uid).val() === newData.child('reservaId').val()) || (data.child('estado').val() === 2 && newData.child('estado').val() === 0 && data.child('usuarioId').val() === auth.uid) || (data.child('estado').val() === 2 && newData.child('estado').val() === 0 && (data.child('expiraEn').exists() && data.child('expiraEn').val() < now)))",
-        ".validate": "(auth != null && root.child('usuarios').child(auth.uid).child('rol').val() === 'super_admin') || !data.exists() || (newData.child('sotano').val() === data.child('sotano').val() && newData.child('numero').val() === data.child('numero').val())",
+        ".write": "auth != null && data.exists() && newData.exists() && (((auth != null && (root.child('usuarios').child(auth.uid).child('rol').val() === 'admin' || root.child('usuarios').child(auth.uid).child('rol').val() === 'super_admin')) && !(data.child('estado').val() === 2 && newData.child('estado').val() === 1 && (data.child('expiraEn').exists() && data.child('expiraEn').val() < now))) || (data.child('estado').val() === 0 && newData.child('estado').val() === 2 && data.child('fueraDeServicio').val() !== true && newData.child('usuarioId').val() === auth.uid && newData.child('reservaId').isString() && newData.child('expiraEn').isNumber() && root.child('reservasVigentes').child(auth.uid).val() === newData.child('reservaId').val()) || (data.child('estado').val() === 2 && newData.child('estado').val() === 0 && data.child('usuarioId').val() === auth.uid) || (data.child('estado').val() === 2 && newData.child('estado').val() === 0 && (data.child('expiraEn').exists() && data.child('expiraEn').val() < now)))",
+        ".validate": "(auth != null && root.child('usuarios').child(auth.uid).child('rol').val() === 'super_admin') || !data.exists() || (newData.child('sotano').val() === data.child('sotano').val() && newData.child('numero').val() === data.child('numero').val() && newData.child('fueraDeServicio').val() === data.child('fueraDeServicio').val())",
         "sotano": {
           ".validate": "newData.isNumber()"
         },
@@ -60,6 +60,9 @@
         },
         "expiraEn": {
           ".validate": "newData.isNumber() && newData.val() <= now + 1860000"
+        },
+        "fueraDeServicio": {
+          ".validate": "newData.isBoolean()"
         },
         "$otro": {
           ".validate": false
@@ -93,7 +96,7 @@
       ".read": "(auth != null && root.child('usuarios').child(auth.uid).child('rol').val() === 'super_admin')",
       "$logId": {
         ".write": "(auth != null && root.child('usuarios').child(auth.uid).child('rol').val() === 'super_admin') && !data.exists()",
-        ".validate": "newData.hasChildren(['accion', 'superAdminId', 'motivo', 'timestamp']) && newData.child('accion').val().matches(/^(forzar_estado|crear_espacio|eliminar_espacio|suspender_cuenta|revocar_suspension|cambiar_duracion)$/) && newData.child('superAdminId').val() === auth.uid && newData.child('motivo').isString() && newData.child('motivo').val().length > 0"
+        ".validate": "newData.hasChildren(['accion', 'superAdminId', 'motivo', 'timestamp']) && newData.child('accion').val().matches(/^(forzar_estado|crear_espacio|eliminar_espacio|inhabilitar_espacio|habilitar_espacio|suspender_cuenta|revocar_suspension|cambiar_duracion)$/) && newData.child('superAdminId').val() === auth.uid && newData.child('motivo').isString() && newData.child('motivo').val().length > 0"
       }
     }
   }

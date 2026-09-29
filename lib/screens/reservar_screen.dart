@@ -78,8 +78,7 @@ class _ReservarScreenState extends State<ReservarScreen> {
           // Si el espacio elegido dejó de estar disponible (otro usuario lo
           // reservó), se quita la selección.
           final seleccionado = _seleccionado;
-          if (seleccionado != null &&
-              seleccionado.estado != EstadoEspacio.disponible) {
+          if (seleccionado != null && !seleccionado.reservable) {
             _seleccionadoId = null;
           }
         });
@@ -131,20 +130,14 @@ class _ReservarScreenState extends State<ReservarScreen> {
   }
 
   int _disponiblesEn(int? sotano) => _espacios
-      .where(
-        (e) =>
-            e.estado == EstadoEspacio.disponible &&
-            (sotano == null || e.sotano == sotano),
-      )
+      .where((e) => e.reservable && (sotano == null || e.sotano == sotano))
       .length;
 
   List<Espacio> get _espaciosFiltrados {
     final busqueda = _busqueda.trim().toUpperCase();
     return _espacios.where((e) {
       if (_sotanoFiltro != null && e.sotano != _sotanoFiltro) return false;
-      if (_soloDisponibles &&
-          e.estado != EstadoEspacio.disponible &&
-          e.id != _seleccionadoId) {
+      if (_soloDisponibles && !e.reservable && e.id != _seleccionadoId) {
         return false;
       }
       if (busqueda.isNotEmpty &&
@@ -157,7 +150,7 @@ class _ReservarScreenState extends State<ReservarScreen> {
   }
 
   void _seleccionarEspacio(Espacio espacio) {
-    if (espacio.estado != EstadoEspacio.disponible) return;
+    if (!espacio.reservable) return;
     setState(() {
       _seleccionadoId = _seleccionadoId == espacio.id ? null : espacio.id;
     });
@@ -416,7 +409,7 @@ class _ReservarScreenState extends State<ReservarScreen> {
                       ),
                     ),
                     Text(
-                      '$disponibles disponibles de ${_espacios.length} · Selecciona uno',
+                      '$disponibles disponibles de ${_espacios.where((e) => !e.fueraDeServicio).length} · Selecciona uno',
                       style: const TextStyle(
                         color: Color(0xFF5B9BD5),
                         fontSize: 10,
@@ -594,6 +587,9 @@ class _ReservarScreenState extends State<ReservarScreen> {
     if (esSeleccionado) {
       color = _verde;
       textoEstado = 'Seleccionado';
+    } else if (espacio.fueraDeServicio) {
+      color = const Color(0xFFF87171);
+      textoEstado = 'Fuera de servicio';
     } else {
       switch (espacio.estado) {
         case EstadoEspacio.disponible:
@@ -607,7 +603,7 @@ class _ReservarScreenState extends State<ReservarScreen> {
           textoEstado = 'Ocupado';
       }
     }
-    final esTocable = espacio.estado == EstadoEspacio.disponible;
+    final esTocable = espacio.reservable;
     final colorTexto =
         espacio.estado == EstadoEspacio.ocupado && !esSeleccionado
         ? const Color(0xFF4A5568)

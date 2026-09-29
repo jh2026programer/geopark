@@ -2,18 +2,6 @@ import 'package:firebase_database/firebase_database.dart';
 
 import '../models/espacio.dart';
 
-/// No se puede eliminar un espacio reservado u ocupado.
-class EspacioNoEliminableException implements Exception {
-  const EspacioNoEliminableException(this.espacioId);
-
-  final String espacioId;
-
-  @override
-  String toString() =>
-      'El espacio $espacioId tiene una reserva o está ocupado; libéralo antes '
-      'de eliminarlo';
-}
-
 /// Acceso de lectura a `espacios/` y su inicialización.
 ///
 /// Los cambios de estado de un espacio que ocurren por una reserva
@@ -66,28 +54,10 @@ class EspacioService {
     return (creados: creados, existentes: existentes);
   }
 
-  /// Elimina el espacio solo si está **disponible**, con una transacción: si
-  /// alguien lo reserva en ese mismo instante, no se borra. Lanza
-  /// [EspacioNoEliminableException] si no está disponible (hay que liberarlo
-  /// antes con un override, que cancela su reserva y queda auditado).
-  Future<void> eliminarEspacio(String espacioId) async {
-    final ref = _espacios.child(espacioId);
-    await ref.get(); // valor real en la caché antes de la transacción
-    final resultado = await ref.runTransaction((actual) {
-      if (actual == null) return Transaction.success(null);
-      if (actual is Map &&
-          EstadoEspacio.fromValor(actual['estado']) ==
-              EstadoEspacio.disponible) {
-        return Transaction.success(null);
-      }
-      return Transaction.abort();
-    });
-    if (!resultado.committed) throw EspacioNoEliminableException(espacioId);
-  }
 
   /// Distribución inicial del edificio: 2 sótanos × 100 espacios. Solo se usa
   /// para poblar `espacios/` cuando está vacío; después la capacidad es la
-  /// cantidad de nodos que existan (el `super_admin` crea/elimina espacios).
+  /// cantidad de nodos en servicio (el `super_admin` crea o inhabilita espacios).
   static const sotanosIniciales = 2;
   static const espaciosPorSotanoIniciales = 100;
 

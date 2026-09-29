@@ -120,7 +120,9 @@ class _AdminHomePageState extends State<AdminHomePage>
       int reservasHoyCount = 0;
 
       // Manejar espacios
-      for (final espacio in espacios) {
+      // Los espacios fuera de servicio no cuentan en la capacidad.
+      final enServicio = espacios.where((e) => !e.fueraDeServicio).toList();
+      for (final espacio in enServicio) {
         if (espacio.estado == EstadoEspacio.disponible) {
           libres++;
         } else if (espacio.estado == EstadoEspacio.ocupado) {
@@ -144,7 +146,7 @@ class _AdminHomePageState extends State<AdminHomePage>
           _espaciosLibres = libres;
           _espaciosOcupados = ocupados;
           _reservasHoy = reservasHoyCount;
-          _totalEspacios = espacios.length;
+          _totalEspacios = enServicio.length;
           _isLoading = false;
         });
       }

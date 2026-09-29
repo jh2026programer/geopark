@@ -34,6 +34,14 @@ class HistorialAuditoriaScreen extends StatelessWidget {
       Icons.delete_outline,
       Color(0xFFEF4444),
     ),
+    AccionAuditoria.inhabilitarEspacio => (
+      Icons.do_not_disturb_on_outlined,
+      Color(0xFFF87171),
+    ),
+    AccionAuditoria.habilitarEspacio => (
+      Icons.check_circle_outline,
+      Color(0xFF22C55E),
+    ),
     AccionAuditoria.suspenderCuenta => (Icons.block, Color(0xFFF87171)),
     AccionAuditoria.revocarSuspension => (Icons.lock_open, Color(0xFF22C55E)),
     AccionAuditoria.cambiarDuracion => (
