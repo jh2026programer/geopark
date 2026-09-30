@@ -7,6 +7,7 @@ import '../services/auth_service.dart';
 import '../services/reloj_servidor.dart';
 import '../services/reserva_service.dart';
 import '../utils/codigo_qr.dart';
+import 'ruta_screen.dart';
 
 class QRScreen extends StatefulWidget {
   final List<Map<String, String>> reservas;
@@ -424,6 +425,43 @@ class _QRScreenState extends State<QRScreen> {
                           ),
                         ],
                       ),
+                      // Ruta al parqueadero (opción D) mientras va en camino.
+                      if (!estaVencido && !_esModoSalida)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(14, 16, 14, 0),
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton.icon(
+                              onPressed: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => RutaScreen(
+                                    fechaExpiracion: DateTime.tryParse(
+                                      reserva['fechaExpiracion'] ?? '',
+                                    ),
+                                    codigoEspacio:
+                                        reserva['codigo'] ?? reserva['espacio'],
+                                  ),
+                                ),
+                              ),
+                              icon: const Icon(Icons.map_outlined, size: 18),
+                              label: const Text(
+                                'Ver ruta al parqueadero',
+                                style: TextStyle(fontWeight: FontWeight.w800),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF2171E5),
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 13,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       // Botón cancelar (siempre al final)
                       if (!estaVencido && !_esModoSalida)
                         Padding(

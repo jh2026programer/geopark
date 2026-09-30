@@ -9,6 +9,7 @@ import '../services/llegada_service.dart';
 import '../services/reloj_servidor.dart';
 import '../services/reserva_service.dart';
 import '../services/suspension_service.dart';
+import 'ruta_screen.dart';
 
 class ReservarScreen extends StatefulWidget {
   final Function(Map<String, String>) onReservaConfirmada;
@@ -210,13 +211,20 @@ class _ReservarScreenState extends State<ReservarScreen>
     final espacio = _seleccionado;
     if (espacio == null) return;
 
-    final estimacionPrevia = _estimacion;
-    if (estimacionPrevia == null ||
-        DateTime.now().difference(estimacionPrevia.calculadaEn) >
-            const Duration(minutes: 5)) {
-      await _calcularLlegada();
-      if (!mounted || !_llegaATiempo) return;
+    // Al confirmar se vuelve a verificar SIEMPRE: con la ubicación apagada
+    // (o si ya no llega a tiempo) no se puede reservar, aunque el cálculo al
+    // entrar a la pantalla haya salido bien.
+    await _calcularLlegada();
+    if (!mounted) return;
+    if (_problemaUbicacion != null) {
+      _mostrarDialogo(
+        'Activa tu ubicación',
+        'La ubicación es obligatoria para reservar. Actívala e inténtalo de '
+            'nuevo.',
+      );
+      return;
     }
+    if (!_llegaATiempo || _estimacion == null) return;
     final estimacion = _estimacion!;
 
     setState(() => isLoading = true);
@@ -565,15 +573,32 @@ class _ReservarScreenState extends State<ReservarScreen>
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Tienes ${_duracion.inMinutes} min para validar tu QR'
-                  '${e.conTrafico ? ' · con tráfico' : ' · estimado sin tráfico'}',
+                  'Tienes ${_duracion.inMinutes} min para validar tu QR',
                   style: const TextStyle(
                     color: Color(0xFF86EFAC),
                     fontSize: 11,
                   ),
                 ),
+                const SizedBox(height: 2),
+                // De dónde sale el cálculo, para poder verificarlo.
+                Text(
+                  'Fuente: ${e.fuente.descripcion}'
+                  '${e.fuente == FuenteEstimacion.tomtom ? ' · en línea recta ${EstimacionLlegada.formatearDistancia(e.distanciaLineaRectaMetros)}' : ''}',
+                  style: const TextStyle(
+                    color: Color(0xFF5B9BD5),
+                    fontSize: 10,
+                  ),
+                ),
               ],
             ),
+          ),
+          IconButton(
+            tooltip: 'Ver ruta en el mapa',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const RutaScreen()),
+            ),
+            icon: const Icon(Icons.map_outlined, color: Color(0xFF86EFAC)),
           ),
           IconButton(
             tooltip: 'Volver a calcular',

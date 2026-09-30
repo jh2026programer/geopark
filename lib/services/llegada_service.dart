@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../config/secretos.dart';
 
@@ -27,54 +28,120 @@ class UbicacionNoDisponibleException implements Exception {
   final ProblemaUbicacion problema;
 }
 
-/// Tiempo y distancia estimados desde la ubicación del usuario hasta la
-/// entrada del parqueadero.
-class EstimacionLlegada {
-  const EstimacionLlegada({
-    required this.distanciaMetros,
-    required this.tiempoSegundos,
-    required this.conTrafico,
-    required this.calculadaEn,
+/// De dónde salió el tiempo estimado (se muestra al usuario).
+enum FuenteEstimacion {
+  /// TomTom: ruta por calles, en moto, considerando el tráfico.
+  tomtom('TomTom · ruta por calles con tráfico'),
+
+  /// Respaldo si TomTom no responde: línea recta ÷ 25 km/h.
+  respaldo('Estimado sin tráfico (línea recta ÷ 25 km/h)'),
+
+  /// A menos de [LlegadaService.radioLlegadaMetros] de la entrada (p. ej.
+  /// dentro del campus): se considera que ya llegó.
+  zonaDeLlegada('Ya estás en la zona del parqueadero');
+
+  const FuenteEstimacion(this.descripcion);
+
+  final String descripcion;
+}
+
+/// Una indicación de la ruta ("Gire a la derecha en Carrera 24").
+class InstruccionRuta {
+  const InstruccionRuta({
+    required this.mensaje,
+    required this.metrosDesdeInicio,
+    required this.punto,
   });
 
-  /// Distancia por calles (TomTom) o en línea recta (respaldo).
-  final int distanciaMetros;
-  final int tiempoSegundos;
+  final String mensaje;
 
-  /// `true` si viene de TomTom (considera el tráfico); `false` si es el
-  /// respaldo distancia ÷ velocidad promedio.
-  final bool conTrafico;
+  /// Distancia desde el inicio de la ruta hasta esta maniobra.
+  final int metrosDesdeInicio;
+  final LatLng punto;
+}
+
+/// Tiempo y distancia estimados desde la ubicación del usuario hasta la
+/// entrada del parqueadero y, si vino de TomTom, la ruta para el mapa.
+class EstimacionLlegada {
+  const EstimacionLlegada({
+    required this.origen,
+    required this.distanciaMetros,
+    required this.distanciaLineaRectaMetros,
+    required this.tiempoSegundos,
+    required this.fuente,
+    required this.calculadaEn,
+    this.puntos = const [],
+    this.instrucciones = const [],
+  });
+
+  final LatLng origen;
+
+  /// Por calles (TomTom) o en línea recta (respaldo / zona de llegada).
+  final int distanciaMetros;
+  final int distanciaLineaRectaMetros;
+  final int tiempoSegundos;
+  final FuenteEstimacion fuente;
   final DateTime calculadaEn;
+
+  /// Geometría de la ruta (vacía si no vino de TomTom).
+  final List<LatLng> puntos;
+  final List<InstruccionRuta> instrucciones;
+
+  /// Considera el tráfico (vino de TomTom).
+  bool get conTrafico => fuente == FuenteEstimacion.tomtom;
 
   /// Minutos redondeados hacia arriba (lo que se muestra y se compara).
   int get minutos => (tiempoSegundos / 60).ceil();
 
-  /// "850 m" o "3,2 km".
-  String get distanciaTexto => distanciaMetros < 1000
-      ? '$distanciaMetros m'
-      : '${(distanciaMetros / 1000).toStringAsFixed(1).replaceAll('.', ',')} km';
+  String get distanciaTexto => formatearDistancia(distanciaMetros);
 
   /// Llega dentro del plazo de la reserva.
   bool llegaEn(Duration plazo) => tiempoSegundos <= plazo.inSeconds;
+
+  static String formatearDistancia(num metros) => metros < 1000
+      ? '${metros.round()} m'
+      : '${(metros / 1000).toStringAsFixed(1).replaceAll('.', ',')} km';
 }
 
-/// Calcula cuánto tardaría el usuario en llegar al parqueadero, para decidir
-/// si puede reservar (requisito de llegada, ver CLAUDE.md).
+/// Calcula cuánto tardaría el usuario en llegar al parqueadero (requisito de
+/// llegada para reservar) y la ruta para el mapa "Cómo llegar".
 ///
 /// La ubicación viene del GPS del celular (`geolocator`, sin costo). El
-/// tiempo, de la API de enrutamiento de TomTom en modo moto y con tráfico;
-/// si no hay clave o TomTom no responde, se estima con la distancia en línea
-/// recta a [velocidadRespaldoKmH].
+/// tiempo y la ruta, de la API de enrutamiento de TomTom (moto, con tráfico,
+/// instrucciones en español). Si no hay clave o TomTom no responde, se estima
+/// con la distancia en línea recta a [velocidadRespaldoKmH].
 class LlegadaService {
   /// Entrada del parqueadero de sótanos de la UTS.
-  static const destinoLatitud = 7.105830;
-  static const destinoLongitud = -73.123216;
+  static const destino = LatLng(7.105830, -73.123216);
 
   static const velocidadRespaldoKmH = 25;
+
+  /// Dentro de este radio (en línea recta) se considera que el usuario ya
+  /// está en la zona del parqueadero (p. ej. dentro del campus): TomTom
+  /// calcularía una vuelta por calles que no tiene sentido a pie.
+  static const radioLlegadaMetros = 300;
 
   /// Obtiene la ubicación actual. Lanza [UbicacionNoDisponibleException] si
   /// el GPS está apagado, no hay permiso o no hay señal.
   Future<Position> obtenerUbicacion() async {
+    await verificarUbicacionDisponible();
+    try {
+      return await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 15),
+        ),
+      );
+    } on TimeoutException {
+      final ultima = await Geolocator.getLastKnownPosition();
+      if (ultima != null) return ultima;
+      throw const UbicacionNoDisponibleException(ProblemaUbicacion.sinSenal);
+    }
+  }
+
+  /// Lanza [UbicacionNoDisponibleException] si el GPS está apagado o no hay
+  /// permiso (pide el permiso si todavía no se había pedido).
+  Future<void> verificarUbicacionDisponible() async {
     if (!await Geolocator.isLocationServiceEnabled()) {
       throw const UbicacionNoDisponibleException(
         ProblemaUbicacion.servicioApagado,
@@ -94,31 +161,62 @@ class LlegadaService {
         ProblemaUbicacion.permisoDenegado,
       );
     }
-    try {
-      return await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          timeLimit: Duration(seconds: 15),
-        ),
-      );
-    } on TimeoutException {
-      final ultima = await Geolocator.getLastKnownPosition();
-      if (ultima != null) return ultima;
-      throw const UbicacionNoDisponibleException(ProblemaUbicacion.sinSenal);
-    }
   }
 
-  /// Ubicación + tiempo estimado de llegada.
+  /// Posición en vivo (cada ~10 m) para seguir la ruta en el mapa.
+  Stream<Position> escucharUbicacion() => Geolocator.getPositionStream(
+    locationSettings: const LocationSettings(
+      accuracy: LocationAccuracy.high,
+      distanceFilter: 10,
+    ),
+  );
+
+  /// Ubicación actual + tiempo estimado de llegada (y ruta, si hay TomTom).
   Future<EstimacionLlegada> estimar() async {
     final posicion = await obtenerUbicacion();
+    return estimarDesde(LatLng(posicion.latitude, posicion.longitude));
+  }
+
+  /// Tiempo estimado (y ruta) desde [origen].
+  Future<EstimacionLlegada> estimarDesde(LatLng origen) async {
+    final lineaRecta = distanciaLineaRecta(origen);
+    if (lineaRecta <= radioLlegadaMetros) {
+      return EstimacionLlegada(
+        origen: origen,
+        distanciaMetros: lineaRecta.round(),
+        distanciaLineaRectaMetros: lineaRecta.round(),
+        tiempoSegundos: 60,
+        fuente: FuenteEstimacion.zonaDeLlegada,
+        calculadaEn: DateTime.now(),
+      );
+    }
     try {
-      return await _consultarTomTom(posicion);
+      return await _consultarTomTom(origen, lineaRecta);
     } catch (_) {
-      return _estimarSinTrafico(posicion);
+      final metrosPorSegundo = velocidadRespaldoKmH * 1000 / 3600;
+      return EstimacionLlegada(
+        origen: origen,
+        distanciaMetros: lineaRecta.round(),
+        distanciaLineaRectaMetros: lineaRecta.round(),
+        tiempoSegundos: (lineaRecta / metrosPorSegundo).round(),
+        fuente: FuenteEstimacion.respaldo,
+        calculadaEn: DateTime.now(),
+      );
     }
   }
 
-  Future<EstimacionLlegada> _consultarTomTom(Position origen) async {
+  static double distanciaLineaRecta(LatLng origen) =>
+      Geolocator.distanceBetween(
+        origen.latitude,
+        origen.longitude,
+        destino.latitude,
+        destino.longitude,
+      );
+
+  Future<EstimacionLlegada> _consultarTomTom(
+    LatLng origen,
+    double lineaRecta,
+  ) async {
     if (tomtomApiKey.isEmpty) throw StateError('Sin clave de TomTom');
 
     // El modo moto está en beta en TomTom: si no responde, se intenta como
@@ -128,12 +226,14 @@ class LlegadaService {
         'api.tomtom.com',
         '/routing/1/calculateRoute/'
             '${origen.latitude},${origen.longitude}:'
-            '$destinoLatitud,$destinoLongitud/json',
+            '${destino.latitude},${destino.longitude}/json',
         {
           'key': tomtomApiKey,
           'travelMode': modo,
           'traffic': 'true',
           'routeType': 'fastest',
+          'instructionsType': 'text',
+          'language': 'es-ES',
         },
       );
       final cliente = HttpClient()
@@ -144,35 +244,48 @@ class LlegadaService {
         )).close().timeout(const Duration(seconds: 10));
         final cuerpo = await respuesta.transform(utf8.decoder).join();
         if (respuesta.statusCode != 200) continue;
-        final resumen = (jsonDecode(cuerpo)['routes'] as List).first['summary'];
+
+        final ruta = (jsonDecode(cuerpo)['routes'] as List).first as Map;
+        final resumen = ruta['summary'] as Map;
+        final puntos = <LatLng>[
+          for (final tramo in ruta['legs'] as List)
+            for (final p in (tramo as Map)['points'] as List)
+              LatLng(
+                ((p as Map)['latitude'] as num).toDouble(),
+                (p['longitude'] as num).toDouble(),
+              ),
+        ];
+        final guia = ruta['guidance'];
+        final instrucciones = <InstruccionRuta>[
+          if (guia is Map)
+            for (final i in guia['instructions'] as List)
+              if ((i as Map)['message'] != null && i['point'] is Map)
+                InstruccionRuta(
+                  mensaje: i['message'].toString(),
+                  metrosDesdeInicio:
+                      (i['routeOffsetInMeters'] as num?)?.toInt() ?? 0,
+                  punto: LatLng(
+                    ((i['point'] as Map)['latitude'] as num).toDouble(),
+                    (i['point']['longitude'] as num).toDouble(),
+                  ),
+                ),
+        ];
         return EstimacionLlegada(
+          origen: origen,
           distanciaMetros: (resumen['lengthInMeters'] as num).toInt(),
+          distanciaLineaRectaMetros: lineaRecta.round(),
           // Según TomTom, incluye la demora por tráfico.
           tiempoSegundos: (resumen['travelTimeInSeconds'] as num).toInt(),
-          conTrafico: true,
+          fuente: FuenteEstimacion.tomtom,
           calculadaEn: DateTime.now(),
+          puntos: puntos,
+          instrucciones: instrucciones,
         );
       } finally {
         cliente.close();
       }
     }
     throw StateError('TomTom no devolvió una ruta');
-  }
-
-  EstimacionLlegada _estimarSinTrafico(Position origen) {
-    final metros = Geolocator.distanceBetween(
-      origen.latitude,
-      origen.longitude,
-      destinoLatitud,
-      destinoLongitud,
-    );
-    final metrosPorSegundo = velocidadRespaldoKmH * 1000 / 3600;
-    return EstimacionLlegada(
-      distanciaMetros: metros.round(),
-      tiempoSegundos: (metros / metrosPorSegundo).round(),
-      conTrafico: false,
-      calculadaEn: DateTime.now(),
-    );
   }
 
   /// Abre los ajustes de ubicación del celular (GPS apagado).
