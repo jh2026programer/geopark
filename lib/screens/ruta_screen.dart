@@ -1,21 +1,39 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 import '../config/secretos.dart';
+import '../models/reserva.dart';
 import '../services/llegada_service.dart';
 import '../services/reloj_servidor.dart';
+import '../services/reserva_service.dart';
+
+/// Cómo va el usuario respecto al plazo de su reserva.
+enum _Ritmo { aTiempo, justo, noAlcanza, vencida }
 
 /// Mapa "Ruta al parqueadero" dentro de la app (opción D): posición en vivo,
-/// ruta de TomTom, siguiente indicación y tiempo restante.
+/// ruta de TomTom, siguiente indicación, tiempo restante y, si hay una
+/// reserva activa, si alcanza a llegar antes de que venza.
+///
+/// Si el usuario pulsa "Cancelar reserva", la pantalla se cierra devolviendo
+/// `true`; quien la abrió pide la confirmación y cancela.
 class RutaScreen extends StatefulWidget {
-  const RutaScreen({super.key, this.fechaExpiracion, this.codigoEspacio});
+  const RutaScreen({
+    super.key,
+    this.fechaExpiracion,
+    this.codigoEspacio,
+    this.reservaId,
+  });
 
   /// Si hay una reserva activa: su límite para validar el QR (cuenta
-  /// regresiva) y el espacio.
+  /// regresiva), el espacio y su id (para enterarse si se valida, vence o
+  /// se cancela mientras el mapa está abierto).
   final DateTime? fechaExpiracion;
   final String? codigoEspacio;
+  final String? reservaId;
 
   @override
   State<RutaScreen> createState() => _RutaScreenState();
@@ -24,6 +42,8 @@ class RutaScreen extends StatefulWidget {
 class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
   static const _azul = Color(0xFF2171E5);
   static const _verde = Color(0xFF22C55E);
+  static const _amarillo = Color(0xFFFBBF24);
+  static const _rojo = Color(0xFFEF4444);
   static const _textoSuave = Color(0xFF9AB8D4);
 
   /// Se considera "llegó" a menos de estos metros de la entrada.
@@ -32,16 +52,26 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
   /// Recalcular la ruta si se aleja más que esto del trazado…
   static const _desvioMaximo = 60.0;
 
-  /// …pero no más seguido que esto, ni más de [_maxRecalculos] veces (cuota
-  /// gratuita de TomTom: 20.000 rutas al mes).
+  /// …pero no más seguido que esto. Además, estando en la ruta se vuelve a
+  /// pedir cada [_refrescoTrafico] para actualizar el tiempo con el tráfico.
+  /// Tope de [_maxRecalculos] por sesión (cuota gratuita de TomTom: 20.000
+  /// rutas al mes).
   static const _esperaEntreRecalculos = Duration(seconds: 45);
-  static const _maxRecalculos = 20;
+  static const _refrescoTrafico = Duration(minutes: 2);
+  static const _maxRecalculos = 30;
+
+  /// Con menos de este margen entre la llegada estimada y el vencimiento se
+  /// avisa que va justo.
+  static const _margenJusto = Duration(minutes: 2);
 
   final _llegada = LlegadaService();
+  final _reservas = ReservaService();
   final _mapa = MapController();
 
   EstimacionLlegada? _ruta;
   LatLng? _yo;
+  double? _precision;
+  bool _gpsDebil = false;
   ProblemaUbicacion? _problema;
   bool _cargando = true;
   bool _seguirme = true;
@@ -50,14 +80,31 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
   int _recalculos = 0;
   bool _recalculando = false;
 
+  /// Aviso temporal bajo la indicación ("Nueva ruta: ~8 min").
+  String? _aviso;
+  Timer? _avisoTimer;
+
+  /// Estado de la reserva si dejó de estar `activa` con el mapa abierto.
+  EstadoReserva? _estadoFinal;
+  _Ritmo? _ritmoAnterior;
+
   StreamSubscription<Position>? _posiciones;
   StreamSubscription<ServiceStatus>? _estadoGps;
+  StreamSubscription<Reserva?>? _reserva;
   Timer? _reloj;
+  Timer? _refresco;
+
+  bool get _conReserva => widget.fechaExpiracion != null;
+
+  /// Ya no hay nada que guiar (la reserva se validó, venció o se canceló).
+  bool get _terminado => _estadoFinal != null || _ritmo == _Ritmo.vencida;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Pantalla encendida mientras guía (como Waze / Google Maps).
+    WakelockPlus.enable();
     _iniciar();
     // Si apaga el GPS en medio del camino, se avisa.
     _estadoGps = Geolocator.getServiceStatusStream().listen((estado) {
@@ -68,10 +115,29 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
         _iniciar();
       }
     });
-    // Cuenta regresiva de la reserva.
-    if (widget.fechaExpiracion != null) {
+    // Cuenta regresiva de la reserva y aviso si deja de alcanzar.
+    if (_conReserva) {
       _reloj = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (mounted) setState(() {});
+        if (!mounted) return;
+        setState(() {});
+        _avisarCambioDeRitmo();
+      });
+    }
+    // Tiempo actualizado con el tráfico mientras va en camino.
+    _refresco = Timer.periodic(const Duration(seconds: 30), (_) {
+      final yo = _yo;
+      if (yo == null || _llego || _terminado) return;
+      if (DateTime.now().difference(_ultimoRecalculo) >= _refrescoTrafico) {
+        _recalcular(yo, porDesvio: false);
+      }
+    });
+    final reservaId = widget.reservaId;
+    if (reservaId != null && reservaId.isNotEmpty) {
+      _reserva = _reservas.escucharReserva(reservaId).listen((reserva) {
+        if (!mounted || reserva == null) return;
+        if (reserva.estado != EstadoReserva.activa) {
+          setState(() => _estadoFinal = reserva.estado);
+        }
       });
     }
   }
@@ -79,9 +145,13 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    WakelockPlus.disable();
     _posiciones?.cancel();
     _estadoGps?.cancel();
+    _reserva?.cancel();
     _reloj?.cancel();
+    _refresco?.cancel();
+    _avisoTimer?.cancel();
     super.dispose();
   }
 
@@ -101,6 +171,10 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
       setState(() {
         _ruta = ruta;
         _yo = ruta.origen;
+        _precision = ruta.precisionMetros;
+        _llego =
+            LlegadaService.distanciaLineaRecta(ruta.origen) <=
+            _radioLlegadaMapa;
         _ultimoRecalculo = DateTime.now();
       });
       _encuadrar();
@@ -115,6 +189,8 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
       );
     } on UbicacionNoDisponibleException catch (e) {
       if (mounted) setState(() => _problema = e.problema);
+    } catch (_) {
+      if (mounted) setState(() => _problema = ProblemaUbicacion.sinSenal);
     } finally {
       if (mounted) setState(() => _cargando = false);
     }
@@ -122,35 +198,122 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
 
   void _alMoverse(Position posicion) {
     if (!mounted) return;
+    // Lecturas con mucho error (wifi/antenas) hacen "saltar" el punto: se
+    // ignoran si ya se tiene una posición.
+    if (posicion.accuracy > LlegadaService.precisionMaximaMetros &&
+        _yo != null) {
+      setState(() {
+        _gpsDebil = true;
+        _precision = posicion.accuracy;
+      });
+      return;
+    }
     final yo = LatLng(posicion.latitude, posicion.longitude);
     setState(() {
       _yo = yo;
+      _precision = posicion.accuracy;
+      _gpsDebil = false;
       _llego = LlegadaService.distanciaLineaRecta(yo) <= _radioLlegadaMapa;
     });
     if (_seguirme) _mapa.move(yo, _mapa.camera.zoom);
 
-    // ¿Se salió de la ruta? Recalcular (con moderación).
+    // ¿Tomó otro camino? Recalcular (con moderación).
     final ruta = _ruta;
-    if (_llego || ruta == null || _recalculando) return;
+    if (_llego || _terminado || ruta == null) return;
     final fueraDeRuta =
         ruta.puntos.isNotEmpty && _distanciaARuta(yo, ruta) > _desvioMaximo;
     final puede =
-        DateTime.now().difference(_ultimoRecalculo) > _esperaEntreRecalculos &&
-        _recalculos < _maxRecalculos;
-    if (fueraDeRuta && puede) _recalcular(yo);
+        DateTime.now().difference(_ultimoRecalculo) > _esperaEntreRecalculos;
+    if (fueraDeRuta && puede) _recalcular(yo, porDesvio: true);
   }
 
-  Future<void> _recalcular(LatLng desde) async {
+  /// Pide una ruta nueva desde [desde]: porque se desvió o para actualizar
+  /// el tiempo con el tráfico.
+  Future<void> _recalcular(LatLng desde, {required bool porDesvio}) async {
+    if (_recalculando || _recalculos >= _maxRecalculos) return;
     _recalculando = true;
     _recalculos++;
     _ultimoRecalculo = DateTime.now();
+    if (mounted) setState(() {});
+    final antes = _segundosRestantes();
     try {
       final nueva = await _llegada.estimarDesde(desde);
-      if (mounted) setState(() => _ruta = nueva);
+      if (!mounted) return;
+      setState(() => _ruta = nueva);
+      final minutos = (nueva.tiempoSegundos / 60).ceil();
+      if (porDesvio) {
+        _mostrarAviso('Tomaste otro camino. Nueva ruta: ~$minutos min');
+      } else if (antes != null && (nueva.tiempoSegundos - antes).abs() >= 120) {
+        _mostrarAviso(
+          nueva.tiempoSegundos > antes
+              ? 'Más tráfico en la ruta: ahora ~$minutos min'
+              : 'El tráfico mejoró: ahora ~$minutos min',
+        );
+      }
     } finally {
       _recalculando = false;
+      if (mounted) setState(() {});
     }
   }
+
+  void _mostrarAviso(String texto) {
+    _avisoTimer?.cancel();
+    setState(() => _aviso = texto);
+    _avisoTimer = Timer(const Duration(seconds: 8), () {
+      if (mounted) setState(() => _aviso = null);
+    });
+  }
+
+  // ---- Tiempo y plazo ----------------------------------------------------
+
+  /// Segundos estimados para llegar: el tiempo de la última ruta de TomTom,
+  /// en proporción a lo que falta de ella.
+  int? _segundosRestantes() {
+    final ruta = _ruta;
+    final yo = _yo;
+    if (ruta == null || yo == null) return null;
+    if (_llego) return 0;
+    if (ruta.distanciaMetros <= 0) return ruta.tiempoSegundos;
+    final metros = _metrosRestantes(yo, ruta);
+    return (ruta.tiempoSegundos * metros / ruta.distanciaMetros).round();
+  }
+
+  Duration? get _quedaReserva {
+    final expira = widget.fechaExpiracion;
+    if (expira == null) return null;
+    return expira.difference(RelojServidor.ahora().toUtc());
+  }
+
+  _Ritmo? get _ritmo {
+    final queda = _quedaReserva;
+    if (queda == null) return null;
+    if (queda.inSeconds <= 0) return _Ritmo.vencida;
+    final eta = _segundosRestantes();
+    if (eta == null || _llego) return _Ritmo.aTiempo;
+    final margen = queda.inSeconds - eta;
+    if (margen < 0) return _Ritmo.noAlcanza;
+    if (margen < _margenJusto.inSeconds) return _Ritmo.justo;
+    return _Ritmo.aTiempo;
+  }
+
+  /// Vibra al pasar a "vas justo" o "no alcanzas".
+  void _avisarCambioDeRitmo() {
+    final ritmo = _ritmo;
+    if (ritmo == _ritmoAnterior) return;
+    if (ritmo == _Ritmo.noAlcanza || ritmo == _Ritmo.vencida) {
+      HapticFeedback.heavyImpact();
+    } else if (ritmo == _Ritmo.justo) {
+      HapticFeedback.mediumImpact();
+    }
+    _ritmoAnterior = ritmo;
+  }
+
+  static String _mmss(Duration d) {
+    if (d.isNegative) return '0:00';
+    return '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+  }
+
+  static String _minutos(int segundos) => '~${(segundos / 60).ceil()} min';
 
   // ---- Geometría ---------------------------------------------------------
 
@@ -196,7 +359,7 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
     _mapa.fitCamera(
       CameraFit.coordinates(
         coordinates: puntos,
-        padding: const EdgeInsets.fromLTRB(40, 170, 40, 230),
+        padding: const EdgeInsets.fromLTRB(40, 170, 40, 260),
         maxZoom: 17,
       ),
     );
@@ -219,7 +382,7 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
       body: _problema != null
           ? _bloqueoUbicacion(_problema!)
           : _cargando && _ruta == null
-          ? const Center(child: CircularProgressIndicator(color: _azul))
+          ? _cargandoRuta()
           : Stack(
               children: [
                 _buildMapa(),
@@ -227,35 +390,74 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
                   top: 12,
                   left: 12,
                   right: 12,
-                  child: _llego ? _tarjetaLlegada() : _tarjetaIndicacion(),
+                  child: Column(
+                    children: [
+                      _tarjetaSuperior(),
+                      if (_aviso != null) ...[
+                        const SizedBox(height: 8),
+                        _chipAviso(_aviso!),
+                      ],
+                    ],
+                  ),
                 ),
                 Positioned(
                   left: 12,
                   right: 12,
                   bottom: 12,
-                  child: _tarjetaResumen(),
-                ),
-                Positioned(
-                  right: 16,
-                  bottom: 150,
-                  child: FloatingActionButton.small(
-                    heroTag: 'recentrar',
-                    backgroundColor: _seguirme ? _azul : Colors.white,
-                    onPressed: () {
-                      setState(() => _seguirme = true);
-                      final yo = _yo;
-                      if (yo != null) _mapa.move(yo, 17);
-                    },
-                    child: Icon(
-                      Icons.my_location,
-                      color: _seguirme ? Colors.white : _azul,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              '© TomTom · © OpenStreetMap',
+                              style: TextStyle(
+                                color: Colors.white54,
+                                fontSize: 9,
+                              ),
+                            ),
+                          ),
+                          FloatingActionButton.small(
+                            heroTag: 'recentrar',
+                            backgroundColor: _seguirme ? _azul : Colors.white,
+                            onPressed: () {
+                              setState(() => _seguirme = true);
+                              final yo = _yo;
+                              if (yo != null) _mapa.move(yo, 17);
+                            },
+                            child: Icon(
+                              Icons.my_location,
+                              color: _seguirme ? Colors.white : _azul,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      _tarjetaResumen(),
+                    ],
                   ),
                 ),
               ],
             ),
     );
   }
+
+  Widget _cargandoRuta() => const Center(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        CircularProgressIndicator(color: _azul),
+        SizedBox(height: 14),
+        Text(
+          'Buscando tu ubicación…',
+          style: TextStyle(color: _textoSuave, fontSize: 13),
+        ),
+      ],
+    ),
+  );
 
   Widget _buildMapa() {
     final yo = _yo;
@@ -295,6 +497,20 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
               ),
             ],
           ),
+        // Margen de error del GPS alrededor del usuario.
+        if (yo != null && (_precision ?? 0) > 15)
+          CircleLayer(
+            circles: [
+              CircleMarker(
+                point: yo,
+                radius: _precision!,
+                useRadiusInMeter: true,
+                color: _azul.withOpacity(0.15),
+                borderColor: _azul.withOpacity(0.4),
+                borderStrokeWidth: 1,
+              ),
+            ],
+          ),
         MarkerLayer(
           markers: [
             Marker(
@@ -326,7 +542,7 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
                 height: 26,
                 child: Container(
                   decoration: BoxDecoration(
-                    color: _azul,
+                    color: _gpsDebil ? Colors.grey : _azul,
                     shape: BoxShape.circle,
                     border: Border.all(color: Colors.white, width: 3),
                     boxShadow: const [
@@ -337,16 +553,6 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
               ),
           ],
         ),
-        const Align(
-          alignment: Alignment.bottomLeft,
-          child: Padding(
-            padding: EdgeInsets.only(left: 6, bottom: 132),
-            child: Text(
-              '© TomTom · © OpenStreetMap',
-              style: TextStyle(color: Colors.white54, fontSize: 9),
-            ),
-          ),
-        ),
       ],
     );
   }
@@ -356,11 +562,105 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
     decoration: BoxDecoration(
       color: const Color(0xF21A1A2A),
       borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: (borde ?? _azul).withOpacity(0.4)),
+      border: Border.all(color: (borde ?? _azul).withOpacity(0.5)),
       boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 10)],
     ),
     child: child,
   );
+
+  Widget _filaIcono(IconData icono, Color color, String texto) => Row(
+    children: [
+      Icon(icono, color: color, size: 30),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Text(
+          texto,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 14,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ),
+    ],
+  );
+
+  Widget _chipAviso(String texto) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+    decoration: BoxDecoration(
+      color: _azul,
+      borderRadius: BorderRadius.circular(20),
+      boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 8)],
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(Icons.alt_route, color: Colors.white, size: 16),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            texto,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  /// Arriba: la siguiente indicación, o "llegaste", o cómo terminó la
+  /// reserva.
+  Widget _tarjetaSuperior() {
+    final espacio = widget.codigoEspacio;
+    switch (_estadoFinal) {
+      case EstadoReserva.enCurso:
+        return _tarjeta(
+          borde: _verde,
+          child: _filaIcono(
+            Icons.check_circle,
+            _verde,
+            espacio == null
+                ? '¡Ingreso registrado! Ya puedes estacionar.'
+                : '¡Ingreso registrado! Ya puedes estacionar en el $espacio.',
+          ),
+        );
+      case EstadoReserva.cancelada:
+      case EstadoReserva.canceladaAdmin:
+      case EstadoReserva.expirada:
+      case EstadoReserva.completada:
+        return _tarjeta(
+          borde: _rojo,
+          child: _filaIcono(Icons.cancel, _rojo, _textoFinal(_estadoFinal!)),
+        );
+      case EstadoReserva.activa:
+      case null:
+        break;
+    }
+    if (_llego) {
+      return _tarjeta(
+        borde: _verde,
+        child: _filaIcono(
+          Icons.check_circle,
+          _verde,
+          espacio == null
+              ? '¡Llegaste al parqueadero!'
+              : '¡Llegaste! Muestra tu QR en la entrada para ocupar el '
+                    '$espacio.',
+        ),
+      );
+    }
+    return _tarjetaIndicacion();
+  }
+
+  static String _textoFinal(EstadoReserva estado) => switch (estado) {
+    EstadoReserva.cancelada => 'Cancelaste la reserva.',
+    EstadoReserva.canceladaAdmin => 'Administración canceló tu reserva.',
+    EstadoReserva.completada => 'Tu reserva ya terminó.',
+    _ => 'Tu reserva venció.',
+  };
 
   Widget _tarjetaIndicacion() {
     final ruta = _ruta;
@@ -417,111 +717,200 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
     );
   }
 
-  Widget _tarjetaLlegada() => _tarjeta(
-    borde: _verde,
-    child: Row(
-      children: [
-        const Icon(Icons.check_circle, color: _verde, size: 30),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            widget.codigoEspacio == null
-                ? '¡Llegaste al parqueadero!'
-                : '¡Llegaste! Muestra tu QR en la entrada para ocupar el '
-                      '${widget.codigoEspacio}.',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 14,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
-
+  /// Abajo: cuánto falta y, con reserva, si alcanza a llegar a tiempo.
   Widget _tarjetaResumen() {
     final ruta = _ruta;
     final yo = _yo;
-    var restante = '';
-    if (ruta != null && yo != null) {
-      final metros = _metrosRestantes(yo, ruta);
-      // Tiempo restante proporcional a lo que falta de la ruta.
-      final segundos = ruta.distanciaMetros > 0
-          ? ruta.tiempoSegundos * (metros / ruta.distanciaMetros)
-          : 0;
+    final eta = _segundosRestantes();
+    final ritmo = _estadoFinal == null ? _ritmo : null;
+    final queda = _quedaReserva;
+
+    var restante = 'Calculando…';
+    if (_llego) {
+      restante = 'Estás en la entrada';
+    } else if (ruta != null && yo != null && eta != null) {
       restante =
-          '~${(segundos / 60).ceil()} min · '
-          '${EstimacionLlegada.formatearDistancia(metros)}';
+          'Faltan ${_minutos(eta)} · '
+          '${EstimacionLlegada.formatearDistancia(_metrosRestantes(yo, ruta))}';
     }
 
-    String? cuenta;
-    final expira = widget.fechaExpiracion;
-    if (expira != null) {
-      final queda = expira.difference(RelojServidor.ahora().toUtc());
-      cuenta = queda.isNegative
-          ? 'Tu reserva venció'
-          : 'Tu reserva vence en ${queda.inMinutes}:${(queda.inSeconds % 60).toString().padLeft(2, '0')}';
-    }
+    final color = switch (ritmo) {
+      _Ritmo.aTiempo => _verde,
+      _Ritmo.justo => _amarillo,
+      _Ritmo.noAlcanza || _Ritmo.vencida => _rojo,
+      null => _azul,
+    };
 
     return _tarjeta(
+      borde: color,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              const Icon(Icons.two_wheeler, color: _verde),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  restante.isEmpty ? 'Calculando…' : 'Faltan $restante',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
+          if (ritmo != _Ritmo.vencida && _estadoFinal == null)
+            Row(
+              children: [
+                const Icon(Icons.two_wheeler, color: _verde),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    restante,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w900,
+                    ),
                   ),
                 ),
-              ),
-              if (_recalculando)
-                const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                if (_recalculando)
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+              ],
+            ),
+          if (ritmo != null && queda != null)
+            ..._estadoPlazo(ritmo, queda, eta ?? 0),
+          if (_terminado) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () => Navigator.pop(context),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _azul,
+                  foregroundColor: Colors.white,
                 ),
+                child: const Text('Salir del mapa'),
+              ),
+            ),
+          ] else ...[
+            if (ruta != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                'Fuente: ${ruta.fuente.descripcion}',
+                style: const TextStyle(color: _textoSuave, fontSize: 11),
+              ),
             ],
-          ),
-          if (cuenta != null) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: 2),
             Text(
-              cuenta,
-              style: const TextStyle(
-                color: Color(0xFFFBBF24),
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
+              _gpsDebil
+                  ? 'Señal de GPS débil (±${_precision?.round()} m): tu '
+                        'posición puede no ser exacta.'
+                  : 'Mantén la ubicación activa durante el camino'
+                        '${_precision == null ? '' : ' · GPS ±${_precision!.round()} m'}.',
+              style: TextStyle(
+                color: _gpsDebil ? _amarillo : const Color(0xFF5B9BD5),
+                fontSize: 10,
               ),
             ),
           ],
-          if (ruta != null) ...[
-            const SizedBox(height: 4),
-            Text(
-              'Fuente: ${ruta.fuente.descripcion}',
-              style: const TextStyle(color: _textoSuave, fontSize: 11),
-            ),
-          ],
-          const SizedBox(height: 2),
-          const Text(
-            'Mantén la ubicación activa durante el camino.',
-            style: TextStyle(color: Color(0xFF5B9BD5), fontSize: 10),
-          ),
         ],
       ),
     );
   }
 
+  /// Mensajes según cómo va respecto al vencimiento de la reserva.
+  List<Widget> _estadoPlazo(_Ritmo ritmo, Duration queda, int eta) {
+    Widget titulo(String texto, Color color) => Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Text(
+        texto,
+        style: TextStyle(
+          color: color,
+          fontSize: 13,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+    Widget detalle(String texto) => Padding(
+      padding: const EdgeInsets.only(top: 3),
+      child: Text(
+        texto,
+        style: const TextStyle(color: _textoSuave, fontSize: 12),
+      ),
+    );
+    final vence = _mmss(queda);
+    final sobran = ((queda.inSeconds - eta) / 60).floor();
+
+    switch (ritmo) {
+      case _Ritmo.aTiempo:
+        return [
+          titulo(
+            _llego
+                ? 'Muestra tu QR antes de que venza ($vence)'
+                : sobran >= 1
+                ? 'Vas a tiempo: te sobran ~$sobran min'
+                : 'Vas a tiempo',
+            _verde,
+          ),
+          if (!_llego) detalle('Tu reserva vence en $vence'),
+        ];
+      case _Ritmo.justo:
+        return [
+          titulo('Vas justo de tiempo', _amarillo),
+          detalle(
+            'Tu reserva vence en $vence. Evita desvíos y paradas para '
+            'alcanzar a validar el QR.',
+          ),
+        ];
+      case _Ritmo.noAlcanza:
+        return [
+          titulo('Con esta ruta no alcanzas a llegar', _rojo),
+          detalle(
+            'Llegas en ${_minutos(eta)} y tu reserva vence en $vence. Si no '
+            'validas el QR a tiempo, la reserva vence y el espacio queda '
+            'libre para otros. El tiempo no se puede ampliar.',
+          ),
+          if (widget.reservaId != null) ...[
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => Navigator.pop(context, true),
+                icon: const Icon(Icons.close, size: 18),
+                label: const Text('Cancelar reserva y liberar el espacio'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: _rojo,
+                  side: const BorderSide(color: _rojo),
+                ),
+              ),
+            ),
+          ],
+        ];
+      case _Ritmo.vencida:
+        return [
+          titulo('Tu reserva venció', _rojo),
+          detalle(
+            'No alcanzaste a validar el QR. El espacio queda libre para '
+            'otros; si todavía lo necesitas, haz una nueva reserva.',
+          ),
+        ];
+    }
+  }
+
   Widget _bloqueoUbicacion(ProblemaUbicacion problema) {
-    final bloqueado = problema == ProblemaUbicacion.permisoBloqueado;
     final apagado = problema == ProblemaUbicacion.servicioApagado;
+    final aAjustes =
+        problema == ProblemaUbicacion.permisoBloqueado ||
+        problema == ProblemaUbicacion.precisionReducida;
+    final (titulo, texto) = switch (problema) {
+      ProblemaUbicacion.precisionReducida => (
+        'Activa la ubicación precisa',
+        'Con ubicación aproximada el mapa no puede guiarte. En Ajustes → '
+            'Permisos → Ubicación, activa "Usar ubicación precisa".',
+      ),
+      ProblemaUbicacion.sinSenal => (
+        'No encontramos tu ubicación',
+        'No hay señal de GPS en este momento. Intenta de nuevo, idealmente '
+            'al aire libre.',
+      ),
+      _ => (
+        'Activa tu ubicación para ver la ruta',
+        'El mapa necesita tu ubicación para guiarte al parqueadero.',
+      ),
+    };
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(28),
@@ -534,27 +923,27 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
               size: 48,
             ),
             const SizedBox(height: 14),
-            const Text(
-              'Activa tu ubicación para ver la ruta',
+            Text(
+              titulo,
               textAlign: TextAlign.center,
-              style: TextStyle(
+              style: const TextStyle(
                 color: Colors.white,
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
-              'El mapa necesita tu ubicación para guiarte al parqueadero.',
+            Text(
+              texto,
               textAlign: TextAlign.center,
-              style: TextStyle(color: _textoSuave, fontSize: 13),
+              style: const TextStyle(color: _textoSuave, fontSize: 13),
             ),
             const SizedBox(height: 18),
             ElevatedButton.icon(
               onPressed: () async {
                 if (apagado) {
                   await _llegada.abrirAjustesUbicacion();
-                } else if (bloqueado) {
+                } else if (aAjustes) {
                   await _llegada.abrirAjustesApp();
                 } else {
                   await _iniciar();
@@ -564,8 +953,10 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
               label: Text(
                 apagado
                     ? 'Activar ubicación'
-                    : bloqueado
+                    : aAjustes
                     ? 'Abrir ajustes'
+                    : problema == ProblemaUbicacion.sinSenal
+                    ? 'Volver a intentar'
                     : 'Dar permiso',
               ),
               style: ElevatedButton.styleFrom(

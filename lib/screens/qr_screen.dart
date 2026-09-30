@@ -432,18 +432,27 @@ class _QRScreenState extends State<QRScreen> {
                           child: SizedBox(
                             width: double.infinity,
                             child: ElevatedButton.icon(
-                              onPressed: () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => RutaScreen(
-                                    fechaExpiracion: DateTime.tryParse(
-                                      reserva['fechaExpiracion'] ?? '',
+                              onPressed: () async {
+                                // `true`: desde el mapa pidió cancelar
+                                // (porque no alcanza a llegar).
+                                final cancelar = await Navigator.push<bool>(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => RutaScreen(
+                                      fechaExpiracion: DateTime.tryParse(
+                                        reserva['fechaExpiracion'] ?? '',
+                                      ),
+                                      codigoEspacio:
+                                          reserva['codigo'] ??
+                                          reserva['espacio'],
+                                      reservaId: reserva['numeroReserva'],
                                     ),
-                                    codigoEspacio:
-                                        reserva['codigo'] ?? reserva['espacio'],
                                   ),
-                                ),
-                              ),
+                                );
+                                if (cancelar == true && mounted) {
+                                  _cancelarReservaManual();
+                                }
+                              },
                               icon: const Icon(Icons.map_outlined, size: 18),
                               label: const Text(
                                 'Ver ruta al parqueadero',

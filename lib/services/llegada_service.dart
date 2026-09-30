@@ -20,6 +20,10 @@ enum ProblemaUbicacion {
 
   /// No se obtuvo una posición a tiempo (p. ej. sin señal).
   sinSenal,
+
+  /// Dio permiso solo de "ubicación aproximada" (puede errar por cientos de
+  /// metros o kilómetros): hay que activar "Usar ubicación precisa".
+  precisionReducida,
 }
 
 class UbicacionNoDisponibleException implements Exception {
@@ -36,8 +40,8 @@ enum FuenteEstimacion {
   /// Respaldo si TomTom no responde: línea recta ÷ 25 km/h.
   respaldo('Estimado sin tráfico (línea recta ÷ 25 km/h)'),
 
-  /// A menos de [LlegadaService.radioLlegadaMetros] de la entrada (p. ej.
-  /// dentro del campus): se considera que ya llegó.
+  /// A menos de [LlegadaService.radioLlegadaMetros] de la entrada y TomTom
+  /// no respondió: se considera que ya llegó.
   zonaDeLlegada('Ya estás en la zona del parqueadero');
 
   const FuenteEstimacion(this.descripcion);
@@ -70,6 +74,7 @@ class EstimacionLlegada {
     required this.tiempoSegundos,
     required this.fuente,
     required this.calculadaEn,
+    this.precisionMetros,
     this.puntos = const [],
     this.instrucciones = const [],
   });
@@ -83,6 +88,9 @@ class EstimacionLlegada {
   final FuenteEstimacion fuente;
   final DateTime calculadaEn;
 
+  /// Margen de error de la ubicación del GPS (null si no se conoce).
+  final double? precisionMetros;
+
   /// Geometría de la ruta (vacía si no vino de TomTom).
   final List<LatLng> puntos;
   final List<InstruccionRuta> instrucciones;
@@ -95,8 +103,28 @@ class EstimacionLlegada {
 
   String get distanciaTexto => formatearDistancia(distanciaMetros);
 
-  /// Llega dentro del plazo de la reserva.
-  bool llegaEn(Duration plazo) => tiempoSegundos <= plazo.inSeconds;
+  /// Está a [LlegadaService.radioLlegadaMetros] o menos (en línea recta) de
+  /// la entrada.
+  bool get enZonaDeLlegada =>
+      distanciaLineaRectaMetros <= LlegadaService.radioLlegadaMetros;
+
+  /// Llega dentro del plazo de la reserva. En la zona de llegada siempre
+  /// puede reservar: la ruta por calles (que se muestra igual) puede dar una
+  /// vuelta de varios minutos por los sentidos de las vías.
+  bool llegaEn(Duration plazo) =>
+      enZonaDeLlegada || tiempoSegundos <= plazo.inSeconds;
+
+  EstimacionLlegada conPrecision(double? metros) => EstimacionLlegada(
+    origen: origen,
+    distanciaMetros: distanciaMetros,
+    distanciaLineaRectaMetros: distanciaLineaRectaMetros,
+    tiempoSegundos: tiempoSegundos,
+    fuente: fuente,
+    calculadaEn: calculadaEn,
+    precisionMetros: metros,
+    puntos: puntos,
+    instrucciones: instrucciones,
+  );
 
   static String formatearDistancia(num metros) => metros < 1000
       ? '${metros.round()} m'
@@ -116,27 +144,53 @@ class LlegadaService {
 
   static const velocidadRespaldoKmH = 25;
 
-  /// Dentro de este radio (en línea recta) se considera que el usuario ya
-  /// está en la zona del parqueadero (p. ej. dentro del campus): TomTom
-  /// calcularía una vuelta por calles que no tiene sentido a pie.
+  /// Dentro de este radio (en línea recta) el usuario ya está en la zona del
+  /// parqueadero: siempre puede reservar, aunque la ruta por calles de TomTom
+  /// dé una vuelta más larga (la ruta se muestra igual, para guiarlo).
   static const radioLlegadaMetros = 300;
+
+  /// Una lectura del GPS con este margen de error o menos se da por buena.
+  static const precisionAceptableMetros = 30.0;
+
+  /// Las lecturas con más error que esto se descartan al seguir la ruta.
+  static const precisionMaximaMetros = 60.0;
 
   /// Obtiene la ubicación actual. Lanza [UbicacionNoDisponibleException] si
   /// el GPS está apagado, no hay permiso o no hay señal.
+  ///
+  /// La primera lectura del celular suele venir de wifi/antenas (cientos de
+  /// metros de error): se escuchan lecturas hasta 12 s y se queda la más
+  /// precisa (termina antes si alguna tiene ≤ [precisionAceptableMetros]).
   Future<Position> obtenerUbicacion() async {
     await verificarUbicacionDisponible();
-    try {
-      return await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          timeLimit: Duration(seconds: 15),
-        ),
-      );
-    } on TimeoutException {
-      final ultima = await Geolocator.getLastKnownPosition();
-      if (ultima != null) return ultima;
-      throw const UbicacionNoDisponibleException(ProblemaUbicacion.sinSenal);
+    Position? mejor;
+    final lista = Completer<void>();
+    final lecturas =
+        Geolocator.getPositionStream(
+          locationSettings: _ajustes(distanceFilter: 0),
+        ).listen(
+          (p) {
+            if (mejor == null || p.accuracy < mejor!.accuracy) mejor = p;
+            if (p.accuracy <= precisionAceptableMetros && !lista.isCompleted) {
+              lista.complete();
+            }
+          },
+          onError: (_) {
+            if (!lista.isCompleted) lista.complete();
+          },
+        );
+    await lista.future.timeout(const Duration(seconds: 12), onTimeout: () {});
+    await lecturas.cancel();
+    if (mejor != null) return mejor!;
+
+    // Sin lectura nueva: solo sirve la última conocida si es reciente.
+    final ultima = await Geolocator.getLastKnownPosition();
+    if (ultima != null &&
+        DateTime.now().difference(ultima.timestamp) <
+            const Duration(minutes: 2)) {
+      return ultima;
     }
+    throw const UbicacionNoDisponibleException(ProblemaUbicacion.sinSenal);
   }
 
   /// Lanza [UbicacionNoDisponibleException] si el GPS está apagado o no hay
@@ -161,38 +215,76 @@ class LlegadaService {
         ProblemaUbicacion.permisoDenegado,
       );
     }
+    if (await Geolocator.getLocationAccuracy() ==
+        LocationAccuracyStatus.reduced) {
+      throw const UbicacionNoDisponibleException(
+        ProblemaUbicacion.precisionReducida,
+      );
+    }
   }
 
-  /// Posición en vivo (cada ~10 m) para seguir la ruta en el mapa.
+  /// Posición en vivo para seguir la ruta en el mapa: cada ~2 s o 5 m.
+  ///
+  /// Corre como servicio en primer plano (con una notificación mientras el
+  /// mapa está abierto), así sigue recibiendo la ubicación con la pantalla
+  /// apagada o el celular en el bolsillo.
   Stream<Position> escucharUbicacion() => Geolocator.getPositionStream(
-    locationSettings: const LocationSettings(
-      accuracy: LocationAccuracy.high,
-      distanceFilter: 10,
-    ),
+    locationSettings: _ajustes(distanceFilter: 5, enSegundoPlano: true),
   );
+
+  static LocationSettings _ajustes({
+    required int distanceFilter,
+    bool enSegundoPlano = false,
+  }) {
+    if (!Platform.isAndroid) {
+      return LocationSettings(
+        accuracy: LocationAccuracy.best,
+        distanceFilter: distanceFilter,
+      );
+    }
+    return AndroidSettings(
+      accuracy: LocationAccuracy.best,
+      distanceFilter: distanceFilter,
+      intervalDuration: const Duration(seconds: 2),
+      foregroundNotificationConfig: enSegundoPlano
+          ? const ForegroundNotificationConfig(
+              notificationTitle: 'GeoPark · Ruta al parqueadero',
+              notificationText:
+                  'Siguiendo tu ubicación hasta la entrada del parqueadero.',
+              notificationChannelName: 'Ruta al parqueadero',
+              enableWakeLock: true,
+              setOngoing: true,
+            )
+          : null,
+    );
+  }
 
   /// Ubicación actual + tiempo estimado de llegada (y ruta, si hay TomTom).
   Future<EstimacionLlegada> estimar() async {
     final posicion = await obtenerUbicacion();
-    return estimarDesde(LatLng(posicion.latitude, posicion.longitude));
+    final estimacion = await estimarDesde(
+      LatLng(posicion.latitude, posicion.longitude),
+    );
+    return estimacion.conPrecision(posicion.accuracy);
   }
 
-  /// Tiempo estimado (y ruta) desde [origen].
+  /// Tiempo estimado (y ruta) desde [origen]. La ruta se pide a TomTom
+  /// aunque esté cerca, para poder guiarlo por las calles.
   Future<EstimacionLlegada> estimarDesde(LatLng origen) async {
     final lineaRecta = distanciaLineaRecta(origen);
-    if (lineaRecta <= radioLlegadaMetros) {
-      return EstimacionLlegada(
-        origen: origen,
-        distanciaMetros: lineaRecta.round(),
-        distanciaLineaRectaMetros: lineaRecta.round(),
-        tiempoSegundos: 60,
-        fuente: FuenteEstimacion.zonaDeLlegada,
-        calculadaEn: DateTime.now(),
-      );
-    }
     try {
       return await _consultarTomTom(origen, lineaRecta);
     } catch (_) {
+      if (lineaRecta <= radioLlegadaMetros) {
+        return EstimacionLlegada(
+          origen: origen,
+          distanciaMetros: lineaRecta.round(),
+          distanciaLineaRectaMetros: lineaRecta.round(),
+          tiempoSegundos: 60,
+          fuente: FuenteEstimacion.zonaDeLlegada,
+          calculadaEn: DateTime.now(),
+        );
+      }
       final metrosPorSegundo = velocidadRespaldoKmH * 1000 / 3600;
       return EstimacionLlegada(
         origen: origen,

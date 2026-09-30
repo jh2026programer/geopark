@@ -3,6 +3,10 @@
 <!-- Ubicación: calcular el tiempo de llegada al parqueadero antes de reservar. -->
 <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
 <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+<!-- Mapa "Ruta al parqueadero": seguir la ubicación con la pantalla apagada
+     (servicio en primer plano con notificación; no pide ubicación en segundo plano). -->
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
 <!-- Consultas a Firebase y a TomTom (en debug Flutter la agrega solo). -->
 <uses-permission android:name="android.permission.INTERNET"/>
     <application

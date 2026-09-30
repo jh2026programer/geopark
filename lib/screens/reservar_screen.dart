@@ -573,7 +573,10 @@ class _ReservarScreenState extends State<ReservarScreen>
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Tienes ${_duracion.inMinutes} min para validar tu QR',
+                  e.enZonaDeLlegada
+                      ? 'Estás a ${EstimacionLlegada.formatearDistancia(e.distanciaLineaRectaMetros)} de la entrada: '
+                            'tienes ${_duracion.inMinutes} min para validar tu QR'
+                      : 'Tienes ${_duracion.inMinutes} min para validar tu QR',
                   style: const TextStyle(
                     color: Color(0xFF86EFAC),
                     fontSize: 11,
@@ -583,7 +586,8 @@ class _ReservarScreenState extends State<ReservarScreen>
                 // De dónde sale el cálculo, para poder verificarlo.
                 Text(
                   'Fuente: ${e.fuente.descripcion}'
-                  '${e.fuente == FuenteEstimacion.tomtom ? ' · en línea recta ${EstimacionLlegada.formatearDistancia(e.distanciaLineaRectaMetros)}' : ''}',
+                  '${e.fuente == FuenteEstimacion.tomtom ? ' · en línea recta ${EstimacionLlegada.formatearDistancia(e.distanciaLineaRectaMetros)}' : ''}'
+                  '${e.precisionMetros == null ? '' : ' · GPS ±${e.precisionMetros!.round()} m'}',
                   style: const TextStyle(
                     color: Color(0xFF5B9BD5),
                     fontSize: 10,
@@ -639,6 +643,14 @@ class _ReservarScreenState extends State<ReservarScreen>
             'al aire libre.',
         'Volver a intentar',
         () async => _calcularLlegada(),
+      ),
+      ProblemaUbicacion.precisionReducida => (
+        'Activa la ubicación precisa',
+        'Diste permiso solo de ubicación aproximada, que puede fallar por '
+            'cientos de metros. En Ajustes → Permisos → Ubicación, activa '
+            '"Usar ubicación precisa".',
+        'Abrir ajustes',
+        () => _llegadaService.abrirAjustesApp(),
       ),
     };
     return _mensajeLlegada(
