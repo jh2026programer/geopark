@@ -223,13 +223,16 @@ class LlegadaService {
     }
   }
 
-  /// Posición en vivo para seguir la ruta en el mapa: cada ~2 s o 5 m.
+  /// Posición en vivo para seguir la ruta en el mapa: una lectura cada ~2 s,
+  /// también si está detenido (sin filtro de distancia; así "no llegan
+  /// lecturas" siempre significa un problema, no una parada).
   ///
   /// Corre como servicio en primer plano (con una notificación mientras el
   /// mapa está abierto), así sigue recibiendo la ubicación con la pantalla
-  /// apagada o el celular en el bolsillo.
+  /// apagada o el celular en el bolsillo. Android solo deja iniciarlo con la
+  /// app en primer plano.
   Stream<Position> escucharUbicacion() => Geolocator.getPositionStream(
-    locationSettings: _ajustes(distanceFilter: 5, enSegundoPlano: true),
+    locationSettings: _ajustes(distanceFilter: 0, enSegundoPlano: true),
   );
 
   static LocationSettings _ajustes({

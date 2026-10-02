@@ -88,11 +88,23 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
   EstadoReserva? _estadoFinal;
   _Ritmo? _ritmoAnterior;
 
+  /// El mapa ya se dibujó: antes de eso, mover la cámara lanza una excepción
+  /// (y cortaba el inicio del seguimiento: el punto quedaba quieto).
+  bool _mapaListo = false;
+
+  /// Cuándo llegó la última lectura del GPS (para el respaldo y el aviso de
+  /// "ubicación sin actualizar").
+  DateTime? _ultimaLectura;
+  bool _consultandoRespaldo = false;
+  bool _seguimientoCaido = false;
+  bool _enPrimerPlano = true;
+
   StreamSubscription<Position>? _posiciones;
   StreamSubscription<ServiceStatus>? _estadoGps;
   StreamSubscription<Reserva?>? _reserva;
   Timer? _reloj;
   Timer? _refresco;
+  Timer? _reintentoSeguimiento;
 
   bool get _conReserva => widget.fechaExpiracion != null;
 
@@ -115,14 +127,14 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
         _iniciar();
       }
     });
-    // Cuenta regresiva de la reserva y aviso si deja de alcanzar.
-    if (_conReserva) {
-      _reloj = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (!mounted) return;
-        setState(() {});
-        _avisarCambioDeRitmo();
-      });
-    }
+    // Cada segundo: cuenta regresiva de la reserva, aviso si deja de
+    // alcanzar y respaldo si el GPS dejó de enviar lecturas.
+    _reloj = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      setState(() {});
+      if (_conReserva) _avisarCambioDeRitmo();
+      _respaldoSiNoHayLecturas();
+    });
     // Tiempo actualizado con el tráfico mientras va en camino.
     _refresco = Timer.periodic(const Duration(seconds: 30), (_) {
       final yo = _yo;
@@ -152,12 +164,21 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
     _reloj?.cancel();
     _refresco?.cancel();
     _avisoTimer?.cancel();
+    _reintentoSeguimiento?.cancel();
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && _problema != null) _iniciar();
+    _enPrimerPlano = state == AppLifecycleState.resumed;
+    if (!_enPrimerPlano) return;
+    if (_problema != null) {
+      _iniciar();
+    } else if (_seguimientoCaido) {
+      // Android no deja iniciar el seguimiento con la app en segundo plano:
+      // si se cayó mientras tanto, se reinicia al volver.
+      _seguirUbicacion();
+    }
   }
 
   Future<void> _iniciar() async {
@@ -177,27 +198,75 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
             _radioLlegadaMapa;
         _ultimoRecalculo = DateTime.now();
       });
-      _encuadrar();
-      await _posiciones?.cancel();
-      _posiciones = _llegada.escucharUbicacion().listen(
-        _alMoverse,
-        onError: (_) {
-          if (mounted) {
-            setState(() => _problema = ProblemaUbicacion.servicioApagado);
-          }
-        },
-      );
+      // El encuadre lo hace el mapa al dibujarse (onMapReady); nada antes
+      // del seguimiento puede fallar.
+      await _seguirUbicacion();
     } on UbicacionNoDisponibleException catch (e) {
       if (mounted) setState(() => _problema = e.problema);
-    } catch (_) {
+    } catch (e) {
+      debugPrint('[ruta] error al iniciar: $e');
       if (mounted) setState(() => _problema = ProblemaUbicacion.sinSenal);
     } finally {
       if (mounted) setState(() => _cargando = false);
     }
   }
 
+  /// Escucha la posición en vivo. Si el flujo falla, se reintenta en unos
+  /// segundos con la app a la vista, o al volver a ella (si fue porque apagó
+  /// el GPS, lo maneja [_estadoGps]).
+  Future<void> _seguirUbicacion() async {
+    _reintentoSeguimiento?.cancel();
+    _seguimientoCaido = false;
+    await _posiciones?.cancel();
+    _ultimaLectura = DateTime.now();
+    _posiciones = _llegada.escucharUbicacion().listen(
+      _alMoverse,
+      onError: (e) {
+        debugPrint('[ruta] error del GPS: $e');
+        _seguimientoCaido = true;
+        _reintentoSeguimiento?.cancel();
+        _reintentoSeguimiento = Timer(const Duration(seconds: 3), () {
+          if (mounted && _problema == null && _enPrimerPlano) {
+            _seguirUbicacion();
+          }
+        });
+      },
+    );
+  }
+
+  /// Si pasan 15 s sin lecturas (con lecturas cada ~2 s, eso es un
+  /// problema, no una parada), se pide la ubicación directamente; si el
+  /// seguimiento se cayó y la app está a la vista, se reinicia.
+  Future<void> _respaldoSiNoHayLecturas() async {
+    final ultima = _ultimaLectura;
+    if (ultima == null ||
+        _problema != null ||
+        _consultandoRespaldo ||
+        DateTime.now().difference(ultima) < const Duration(seconds: 15)) {
+      return;
+    }
+    _consultandoRespaldo = true;
+    try {
+      final posicion = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.best,
+          timeLimit: Duration(seconds: 10),
+        ),
+      );
+      _alMoverse(posicion);
+      if (mounted && _enPrimerPlano && _seguimientoCaido) {
+        await _seguirUbicacion();
+      }
+    } catch (e) {
+      debugPrint('[ruta] respaldo sin lectura: $e');
+    } finally {
+      _consultandoRespaldo = false;
+    }
+  }
+
   void _alMoverse(Position posicion) {
     if (!mounted) return;
+    _ultimaLectura = DateTime.now();
     // Lecturas con mucho error (wifi/antenas) hacen "saltar" el punto: se
     // ignoran si ya se tiene una posición.
     if (posicion.accuracy > LlegadaService.precisionMaximaMetros &&
@@ -215,7 +284,7 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
       _gpsDebil = false;
       _llego = LlegadaService.distanciaLineaRecta(yo) <= _radioLlegadaMapa;
     });
-    if (_seguirme) _mapa.move(yo, _mapa.camera.zoom);
+    if (_seguirme) _moverCamara(() => _mapa.move(yo, _mapa.camera.zoom));
 
     // ¿Tomó otro camino? Recalcular (con moderación).
     final ruta = _ruta;
@@ -308,6 +377,14 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
     _ritmoAnterior = ritmo;
   }
 
+  /// Segundos sin lecturas del GPS, si son más de 20 (si no, null).
+  int? get _sinActualizar {
+    final ultima = _ultimaLectura;
+    if (ultima == null || _llego) return null;
+    final s = DateTime.now().difference(ultima).inSeconds;
+    return s > 20 ? s : null;
+  }
+
   static String _mmss(Duration d) {
     if (d.isNegative) return '0:00';
     return '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
@@ -352,15 +429,28 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
     return total;
   }
 
+  /// Mueve la cámara solo si el mapa ya está dibujado; un fallo al moverla
+  /// nunca debe afectar el seguimiento.
+  void _moverCamara(void Function() mover) {
+    if (!_mapaListo) return;
+    try {
+      mover();
+    } catch (e) {
+      debugPrint('[ruta] no se pudo mover el mapa: $e');
+    }
+  }
+
   void _encuadrar() {
     final yo = _yo;
     if (yo == null) return;
     final puntos = [yo, LlegadaService.destino, ...?_ruta?.puntos];
-    _mapa.fitCamera(
-      CameraFit.coordinates(
-        coordinates: puntos,
-        padding: const EdgeInsets.fromLTRB(40, 170, 40, 260),
-        maxZoom: 17,
+    _moverCamara(
+      () => _mapa.fitCamera(
+        CameraFit.coordinates(
+          coordinates: puntos,
+          padding: const EdgeInsets.fromLTRB(40, 170, 40, 260),
+          maxZoom: 17,
+        ),
       ),
     );
   }
@@ -369,6 +459,8 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    // Si se muestra otra cosa en lugar del mapa, al volver se dibuja de nuevo.
+    if (_problema != null || _ruta == null) _mapaListo = false;
     return Scaffold(
       backgroundColor: const Color(0xFF0A0A0F),
       appBar: AppBar(
@@ -426,7 +518,9 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
                             onPressed: () {
                               setState(() => _seguirme = true);
                               final yo = _yo;
-                              if (yo != null) _mapa.move(yo, 17);
+                              if (yo != null) {
+                                _moverCamara(() => _mapa.move(yo, 17));
+                              }
                             },
                             child: Icon(
                               Icons.my_location,
@@ -468,6 +562,13 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
       options: MapOptions(
         initialCenter: yo ?? LlegadaService.destino,
         initialZoom: 15,
+        onMapReady: () {
+          _mapaListo = true;
+          // Tras el primer cuadro, cuando el mapa ya conoce su tamaño.
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _encuadrar();
+          });
+        },
         // Si el usuario mueve el mapa, deja de seguirlo hasta "recentrar".
         onPositionChanged: (_, conGesto) {
           if (conGesto && _seguirme) setState(() => _seguirme = false);
@@ -795,13 +896,18 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
             ],
             const SizedBox(height: 2),
             Text(
-              _gpsDebil
+              _sinActualizar != null
+                  ? 'Tu ubicación no se actualiza hace $_sinActualizar s. '
+                        'Revisa que el GPS siga activo.'
+                  : _gpsDebil
                   ? 'Señal de GPS débil (±${_precision?.round()} m): tu '
                         'posición puede no ser exacta.'
                   : 'Mantén la ubicación activa durante el camino'
                         '${_precision == null ? '' : ' · GPS ±${_precision!.round()} m'}.',
               style: TextStyle(
-                color: _gpsDebil ? _amarillo : const Color(0xFF5B9BD5),
+                color: _gpsDebil || _sinActualizar != null
+                    ? _amarillo
+                    : const Color(0xFF5B9BD5),
                 fontSize: 10,
               ),
             ),
