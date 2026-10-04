@@ -5,7 +5,9 @@ import 'services/reloj_servidor.dart';
 import 'services/usuario_service.dart';
 import 'screens/login_screen.dart';
 import 'screens/home_screen.dart';
-import 'screens/admin_home_screen.dart'; // ← Importar el verdadero AdminHomePage
+import 'screens/admin_home_screen.dart';
+import 'theme/paleta.dart';
+import 'theme/tema.dart'; // ← Importar el verdadero AdminHomePage
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
@@ -25,6 +27,7 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
   RelojServidor.iniciar();
+  await TemaApp.cargar();
   runApp(const MyApp());
 }
 
@@ -33,13 +36,24 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: TemaApp.modo,
+      builder: (context, modo, _) => _app(modo),
+    );
+  }
+
+  Widget _app(ThemeMode modo) {
     return MaterialApp(
       title: 'GeoPark',
       debugShowCheckedModeBanner: false,
       navigatorKey: navigatorKey,
-      theme: ThemeData(
-        primaryColor: const Color(0xFFE05A1F),
-        scaffoldBackgroundColor: const Color(0xFFF5F6FA),
+      theme: TemaApp.claro(),
+      darkTheme: TemaApp.oscuro(),
+      themeMode: modo,
+      // Íconos de la barra de estado acordes al tema.
+      builder: (context, child) => AnnotatedRegion(
+        value: TemaApp.estiloBarraEstado(context.paleta),
+        child: child!,
       ),
       home: StreamBuilder<User?>(
         stream: AuthService().cambiosDeSesion(),

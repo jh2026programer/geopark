@@ -45,6 +45,7 @@ dependencies:
   latlong2: ^0.10.1
   wakelock_plus: ^1.4.0
   package_info_plus: ^9.0.1
+  shared_preferences: ^2.5.5
  
 
 dev_dependencies:
