@@ -12,6 +12,7 @@ import 'qr_screen.dart';
 import 'perfil_screen.dart';
 import 'reservas_screen.dart';
 import 'inicio_screen.dart';
+import '../theme/paleta.dart';
 
 class MyHomePage extends StatefulWidget {
   final String userId;
@@ -473,10 +474,10 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
-      return const Scaffold(
-        backgroundColor: Color(0xFF0A0A0F),
+      return Scaffold(
+        backgroundColor: context.paleta.fondo,
         body: Center(
-          child: CircularProgressIndicator(color: Color(0xFF2171E5)),
+          child: CircularProgressIndicator(color: context.paleta.primario),
         ),
       );
     }
@@ -485,7 +486,7 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
         .where((r) => r['estado'] == 'activa' || r['estado'] == 'en_curso')
         .length;
 
-    final List<Widget> _pages = [
+    final List<Widget> pages = [
       InicioScreen(
         onNavegar: _onItemTapped,
         notificaciones: notificaciones,
@@ -497,7 +498,7 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
         reservasActivas: reservasActivas,
         historialReservas: reservas.toList(),
       ),
-      ReservasScreen(),
+      const ReservasScreen(),
       ReservarScreen(
         onReservaConfirmada: _agregarReserva,
         onNavegar: _onItemTapped,
@@ -528,14 +529,14 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
           final shouldPop = await showDialog<bool>(
             context: context,
             builder: (context) => AlertDialog(
-              backgroundColor: const Color(0xFF1A1A2A),
-              title: const Text(
+              backgroundColor: context.paleta.superficie,
+              title: Text(
                 'Salir de la app',
-                style: TextStyle(color: Colors.white),
+                style: TextStyle(color: context.paleta.texto),
               ),
-              content: const Text(
+              content: Text(
                 '¿Estás seguro que deseas salir?',
-                style: TextStyle(color: Color(0xFF9AB8D4)),
+                style: TextStyle(color: context.paleta.textoSecundario),
               ),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
@@ -543,9 +544,9 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context, false),
-                  child: const Text(
+                  child: Text(
                     'Cancelar',
-                    style: TextStyle(color: Color(0xFF3D6E9E)),
+                    style: TextStyle(color: context.paleta.textoTenue),
                   ),
                 ),
                 ElevatedButton(
@@ -556,9 +557,9 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  child: const Text(
+                  child: Text(
                     'Salir',
-                    style: TextStyle(color: Colors.white),
+                    style: TextStyle(color: context.paleta.sobrePrimario),
                   ),
                 ),
               ],
@@ -568,15 +569,17 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
         }
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFF0A0A0F),
-        body: _pages[_selectedIndex],
+        backgroundColor: context.paleta.fondo,
+        body: pages[_selectedIndex],
         bottomNavigationBar: BottomNavigationBar(
           currentIndex: _selectedIndex,
           onTap: _onItemTapped,
           type: BottomNavigationBarType.fixed,
-          backgroundColor: const Color(0xFF1A1A2A),
-          selectedItemColor: const Color(0xFF2171E5),
-          unselectedItemColor: const Color(0xFF5B9BD5),
+          backgroundColor: context.paleta.superficie,
+          selectedItemColor: context.paleta.primario,
+          unselectedItemColor: context.paleta.esOscura
+              ? context.paleta.primarioClaro
+              : context.paleta.textoTenue,
           elevation: 0,
           showSelectedLabels: true,
           showUnselectedLabels: true,

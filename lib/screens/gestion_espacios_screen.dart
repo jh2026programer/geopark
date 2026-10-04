@@ -4,6 +4,7 @@ import '../models/registro_auditoria.dart';
 import '../services/auditoria_service.dart';
 import '../services/auth_service.dart';
 import '../services/espacio_service.dart';
+import '../theme/paleta.dart';
 
 /// CRUD de espacios y override de estado, solo para `super_admin`. Toda
 /// acción pide un motivo y queda en el historial de auditoría.
@@ -15,13 +16,13 @@ class GestionEspaciosScreen extends StatefulWidget {
 }
 
 class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
-  static const _fondo = Color(0xFF0A0A0F);
-  static const _tarjeta = Color(0xFF132952);
-  static const _azul = Color(0xFF2171E5);
-  static const _amarillo = Color(0xFFF59E0B);
-  static const _gris = Color(0xFF6B7280);
-  static const _rojo = Color(0xFFEF4444);
-  static const _textoSuave = Color(0xFF5B9BD5);
+  Color get _fondo => context.paleta.fondo;
+  Color get _tarjeta => context.paleta.destacada;
+  Color get _azul => context.paleta.primario;
+  Color get _amarillo => context.paleta.aviso;
+  Color get _gris => context.paleta.gris;
+  Color get _rojo => context.paleta.error;
+  Color get _textoSuave => context.paleta.primarioClaro;
 
   final _espacioService = EspacioService();
   final _auditoriaService = AuditoriaService();
@@ -34,14 +35,14 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
 
   String get _miUid => _authService.usuarioActual?.uid ?? '';
 
-  static const _fueraColor = Color(0xFFF87171);
+  Color get _fueraColor => context.paleta.errorTexto;
 
   /// Color y texto de un espacio: "Fuera de servicio" tiene prioridad.
-  static (Color, String) _estiloDe(Espacio e) => e.fueraDeServicio
+  (Color, String) _estiloDe(Espacio e) => e.fueraDeServicio
       ? (_fueraColor, 'Fuera de servicio')
       : _estilo(e.estado);
 
-  static (Color, String) _estilo(EstadoEspacio estado) => switch (estado) {
+  (Color, String) _estilo(EstadoEspacio estado) => switch (estado) {
     EstadoEspacio.disponible => (_azul, 'Disponible'),
     EstadoEspacio.reservado => (_amarillo, 'Reservado'),
     EstadoEspacio.ocupado => (_gris, 'Ocupado'),
@@ -61,8 +62,9 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
     required String titulo,
     required String descripcion,
     required String textoBoton,
-    Color colorBoton = _azul,
+    Color? colorBoton,
   }) {
+    colorBoton ??= _azul;
     final controlador = TextEditingController();
     String? error;
     return showDialog<String>(
@@ -70,14 +72,14 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           scrollable: true,
-          backgroundColor: const Color(0xFF1A1A2A),
+          backgroundColor: context.paleta.superficie,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
           ),
           title: Text(
             titulo,
-            style: const TextStyle(
-              color: Colors.white,
+            style: TextStyle(
+              color: context.paleta.texto,
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -87,22 +89,25 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
             children: [
               Text(
                 descripcion,
-                style: const TextStyle(color: Color(0xFF9AB8D4), fontSize: 13),
+                style: TextStyle(
+                  color: context.paleta.textoSecundario,
+                  fontSize: 13,
+                ),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: controlador,
                 maxLines: 2,
-                style: const TextStyle(color: Colors.white, fontSize: 13),
+                style: TextStyle(color: context.paleta.texto, fontSize: 13),
                 decoration: InputDecoration(
                   hintText: 'Escribe el motivo',
-                  hintStyle: const TextStyle(
-                    color: Color(0xFF3D6E9E),
+                  hintStyle: TextStyle(
+                    color: context.paleta.textoTenue,
                     fontSize: 12,
                   ),
                   errorText: error,
                   filled: true,
-                  fillColor: const Color(0xFF0F0F17),
+                  fillColor: context.paleta.superficieAlta,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide.none,
@@ -114,9 +119,9 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text(
+              child: Text(
                 'Cancelar',
-                style: TextStyle(color: Color(0xFF3D6E9E)),
+                style: TextStyle(color: context.paleta.textoTenue),
               ),
             ),
             ElevatedButton(
@@ -133,7 +138,7 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
               },
               child: Text(
                 textoBoton,
-                style: const TextStyle(color: Colors.white),
+                style: TextStyle(color: context.paleta.sobrePrimario),
               ),
             ),
           ],
@@ -180,12 +185,12 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
     final confirmado = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1A2A),
+        backgroundColor: context.paleta.superficie,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
           'Poner ${espacio.codigo} fuera de servicio',
-          style: const TextStyle(
-            color: Colors.white,
+          style: TextStyle(
+            color: context.paleta.texto,
             fontWeight: FontWeight.bold,
           ),
         ),
@@ -194,22 +199,22 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
           'habilites de nuevo.'
           '${reservado ? '\n\nTiene una reserva: se cancelará y el usuario '
                     'recibirá el aviso "cancelada por administración".' : ''}',
-          style: const TextStyle(color: Color(0xFF9AB8D4)),
+          style: TextStyle(color: context.paleta.textoSecundario),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text(
+            child: Text(
               'Cancelar',
-              style: TextStyle(color: Color(0xFF3D6E9E)),
+              style: TextStyle(color: context.paleta.textoTenue),
             ),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: _rojo),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text(
+            child: Text(
               'Inhabilitar',
-              style: TextStyle(color: Colors.white),
+              style: TextStyle(color: context.paleta.sobrePrimario),
             ),
           ),
         ],
@@ -247,7 +252,7 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
     final fuera = espacio.fueraDeServicio;
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF1A1A2A),
+      backgroundColor: context.paleta.superficie,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -260,8 +265,8 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
               child: Text(
                 'Espacio ${espacio.codigo} · ${_estiloDe(espacio).$2}',
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: context.paleta.texto,
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
                 ),
@@ -272,17 +277,17 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
                 child: Text(
                   'Reserva ${espacio.reservaId}',
-                  style: const TextStyle(color: _textoSuave, fontSize: 11),
+                  style: TextStyle(color: _textoSuave, fontSize: 11),
                 ),
               ),
             if (!disponible)
               ListTile(
-                leading: const Icon(Icons.lock_open, color: _azul),
-                title: const Text(
+                leading: Icon(Icons.lock_open, color: _azul),
+                title: Text(
                   'Liberar (forzar disponible)',
-                  style: TextStyle(color: Colors.white),
+                  style: TextStyle(color: context.paleta.texto),
                 ),
-                subtitle: const Text(
+                subtitle: Text(
                   'Para un espacio bloqueado por error. Cancela su reserva.',
                   style: TextStyle(color: _textoSuave, fontSize: 11),
                 ),
@@ -293,12 +298,12 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
               ),
             if (disponible && !fuera)
               ListTile(
-                leading: const Icon(Icons.two_wheeler, color: _gris),
-                title: const Text(
+                leading: Icon(Icons.two_wheeler, color: _gris),
+                title: Text(
                   'Marcar ocupado',
-                  style: TextStyle(color: Colors.white),
+                  style: TextStyle(color: context.paleta.texto),
                 ),
-                subtitle: const Text(
+                subtitle: Text(
                   'Una moto lo ocupa sin reserva.',
                   style: TextStyle(color: _textoSuave, fontSize: 11),
                 ),
@@ -309,12 +314,12 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
               ),
             if (fuera)
               ListTile(
-                leading: const Icon(Icons.check_circle_outline, color: _azul),
-                title: const Text(
+                leading: Icon(Icons.check_circle_outline, color: _azul),
+                title: Text(
                   'Habilitar de nuevo',
-                  style: TextStyle(color: Colors.white),
+                  style: TextStyle(color: context.paleta.texto),
                 ),
-                subtitle: const Text(
+                subtitle: Text(
                   'Vuelve a estar disponible para reservar.',
                   style: TextStyle(color: _textoSuave, fontSize: 11),
                 ),
@@ -332,7 +337,9 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
                 ),
                 title: Text(
                   'Poner fuera de servicio',
-                  style: TextStyle(color: ocupado ? _gris : Colors.white),
+                  style: TextStyle(
+                    color: ocupado ? _gris : context.paleta.texto,
+                  ),
                 ),
                 subtitle: Text(
                   ocupado
@@ -340,7 +347,7 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
                             'moto.'
                       : 'Por ejemplo, si está dañado. No se borra: se '
                             'puede habilitar después.',
-                  style: const TextStyle(color: _textoSuave, fontSize: 11),
+                  style: TextStyle(color: _textoSuave, fontSize: 11),
                 ),
                 onTap: () {
                   Navigator.pop(context);
@@ -365,13 +372,16 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           scrollable: true,
-          backgroundColor: const Color(0xFF1A1A2A),
+          backgroundColor: context.paleta.superficie,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
           ),
-          title: const Text(
+          title: Text(
             'Agregar espacios',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+            style: TextStyle(
+              color: context.paleta.texto,
+              fontWeight: FontWeight.bold,
+            ),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -386,17 +396,20 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
                 ],
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Para uno solo, deja "Hasta" vacío. Los que ya existan se '
                 'omiten.',
-                style: TextStyle(color: Color(0xFF3D6E9E), fontSize: 11),
+                style: TextStyle(
+                  color: context.paleta.textoTenue,
+                  fontSize: 11,
+                ),
               ),
               if (error != null) ...[
                 const SizedBox(height: 8),
                 Text(
                   error!,
-                  style: const TextStyle(
-                    color: Color(0xFFF87171),
+                  style: TextStyle(
+                    color: context.paleta.errorTexto,
                     fontSize: 12,
                   ),
                 ),
@@ -406,9 +419,9 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text(
+              child: Text(
                 'Cancelar',
-                style: TextStyle(color: Color(0xFF3D6E9E)),
+                style: TextStyle(color: context.paleta.textoTenue),
               ),
             ),
             ElevatedButton(
@@ -435,9 +448,9 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
                 }
                 Navigator.pop(context, (sotano!, desde!, hasta!));
               },
-              child: const Text(
+              child: Text(
                 'Agregar',
-                style: TextStyle(color: Colors.white),
+                style: TextStyle(color: context.paleta.sobrePrimario),
               ),
             ),
           ],
@@ -480,13 +493,13 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
     return TextField(
       controller: controlador,
       keyboardType: TextInputType.number,
-      style: const TextStyle(color: Colors.white, fontSize: 13),
+      style: TextStyle(color: context.paleta.texto, fontSize: 13),
       decoration: InputDecoration(
         isDense: true,
         labelText: etiqueta,
-        labelStyle: const TextStyle(color: _textoSuave, fontSize: 12),
+        labelStyle: TextStyle(color: _textoSuave, fontSize: 12),
         filled: true,
-        fillColor: const Color(0xFF0F0F17),
+        fillColor: context.paleta.superficieAlta,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide.none,
@@ -504,10 +517,13 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _agregar,
         backgroundColor: _azul,
-        icon: const Icon(Icons.add, color: Colors.white),
-        label: const Text(
+        icon: Icon(Icons.add, color: context.paleta.sobrePrimario),
+        label: Text(
           'Agregar espacios',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+          style: TextStyle(
+            color: context.paleta.sobrePrimario,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
       body: StreamBuilder<List<Espacio>>(
@@ -518,12 +534,12 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
               child: Text(
                 'No se pudieron cargar los espacios.\n${snapshot.error}',
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: _textoSuave),
+                style: TextStyle(color: _textoSuave),
               ),
             );
           }
           if (!snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator(color: _azul));
+            return Center(child: CircularProgressIndicator(color: _azul));
           }
           final todos = snapshot.data!;
           final sotanos = todos.map((e) => e.sotano).toSet().toList()..sort();
@@ -545,7 +561,7 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
             children: [
               Container(
                 padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
-                color: const Color(0xFF0F0F17),
+                color: context.paleta.superficieAlta,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -555,27 +571,30 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
                       '${cuantos(EstadoEspacio.reservado)} reservados · '
                       '${cuantos(EstadoEspacio.ocupado)} ocupados'
                       '${fueraDeServicio > 0 ? ' · $fueraDeServicio fuera de servicio' : ''}',
-                      style: const TextStyle(color: _textoSuave, fontSize: 11),
+                      style: TextStyle(color: _textoSuave, fontSize: 11),
                     ),
                     const SizedBox(height: 8),
                     TextField(
                       keyboardType: TextInputType.number,
                       onChanged: (v) => setState(() => _busqueda = v),
-                      style: const TextStyle(color: Colors.white, fontSize: 13),
+                      style: TextStyle(
+                        color: context.paleta.texto,
+                        fontSize: 13,
+                      ),
                       decoration: InputDecoration(
                         isDense: true,
                         hintText: 'Buscar por número',
-                        hintStyle: const TextStyle(
-                          color: Color(0xFF3D6E9E),
+                        hintStyle: TextStyle(
+                          color: context.paleta.textoTenue,
                           fontSize: 12,
                         ),
-                        prefixIcon: const Icon(
+                        prefixIcon: Icon(
                           Icons.search,
                           color: _textoSuave,
                           size: 18,
                         ),
                         filled: true,
-                        fillColor: const Color(0xFF1A1A2A),
+                        fillColor: context.paleta.superficie,
                         contentPadding: const EdgeInsets.symmetric(
                           vertical: 10,
                         ),
@@ -601,9 +620,9 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
                                 onSelected: (_) =>
                                     setState(() => _sotanoFiltro = sotano),
                                 selectedColor: _azul,
-                                backgroundColor: const Color(0xFF1A1A2A),
-                                labelStyle: const TextStyle(
-                                  color: Colors.white,
+                                backgroundColor: context.paleta.superficie,
+                                labelStyle: TextStyle(
+                                  color: context.paleta.texto,
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -621,7 +640,7 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
               ),
               Expanded(
                 child: visibles.isEmpty
-                    ? const Center(
+                    ? Center(
                         child: Text(
                           'No hay espacios que coincidan.',
                           style: TextStyle(color: _textoSuave),
@@ -659,8 +678,8 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
             Expanded(
               child: Text(
                 'Espacio ${espacio.codigo}',
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: context.paleta.texto,
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                 ),
@@ -683,7 +702,7 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
               ),
             ),
             const SizedBox(width: 4),
-            const Icon(Icons.more_vert, color: _textoSuave, size: 18),
+            Icon(Icons.more_vert, color: _textoSuave, size: 18),
           ],
         ),
       ),

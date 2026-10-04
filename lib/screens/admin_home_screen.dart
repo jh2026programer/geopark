@@ -10,10 +10,11 @@ import '../services/usuario_service.dart';
 import 'admin_reservas_screen.dart';
 import 'admin_qr_screen.dart';
 import 'gestion_screen.dart';
+import '../theme/paleta.dart';
 
 class AdminHomePage extends StatefulWidget {
   final VoidCallback onCerrarSesion;
-  const AdminHomePage({required this.onCerrarSesion});
+  const AdminHomePage({super.key, required this.onCerrarSesion});
 
   @override
   State<AdminHomePage> createState() => _AdminHomePageState();
@@ -70,8 +71,9 @@ class _AdminHomePageState extends State<AdminHomePage>
     try {
       final espacios = await _espacioService.obtenerEspacios();
       final expiradas = await _reservaService.expirarVencidas(espacios);
-      if (expiradas > 0)
+      if (expiradas > 0) {
         print("⏰ $expiradas reserva(s) vencida(s) expirada(s)");
+      }
     } catch (e) {
       print("❌ Error revisando vencidas: $e");
     }
@@ -187,9 +189,9 @@ class _AdminHomePageState extends State<AdminHomePage>
 
   @override
   Widget build(BuildContext context) {
-    final List<Widget> _pages = [
+    final List<Widget> pages = [
       AdminInicioScreen(
-        key: ValueKey('admin_inicio_${_reservasHoy}_${_espaciosLibres}'),
+        key: ValueKey('admin_inicio_${_reservasHoy}_$_espaciosLibres'),
         onCerrarSesion: _cerrarSesionReal,
         espaciosLibres: _espaciosLibres,
         espaciosOcupados: _espaciosOcupados,
@@ -198,8 +200,8 @@ class _AdminHomePageState extends State<AdminHomePage>
         isLoading: _isLoading,
         onNavegar: _onItemTapped,
       ),
-      AdminReservasScreen(),
-      AdminQRScreen(),
+      const AdminReservasScreen(),
+      const AdminQRScreen(),
       if (_esSuperAdmin) const GestionScreen(),
     ];
 
@@ -212,14 +214,14 @@ class _AdminHomePageState extends State<AdminHomePage>
           final shouldPop = await showDialog<bool>(
             context: context,
             builder: (context) => AlertDialog(
-              backgroundColor: const Color(0xFF1A1A2A),
-              title: const Text(
+              backgroundColor: context.paleta.superficie,
+              title: Text(
                 'Salir de la app',
-                style: TextStyle(color: Colors.white),
+                style: TextStyle(color: context.paleta.texto),
               ),
-              content: const Text(
+              content: Text(
                 '¿Estás seguro que deseas salir?',
-                style: TextStyle(color: Color(0xFF9AB8D4)),
+                style: TextStyle(color: context.paleta.textoSecundario),
               ),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
@@ -227,9 +229,9 @@ class _AdminHomePageState extends State<AdminHomePage>
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context, false),
-                  child: const Text(
+                  child: Text(
                     'Cancelar',
-                    style: TextStyle(color: Color(0xFF3D6E9E)),
+                    style: TextStyle(color: context.paleta.textoTenue),
                   ),
                 ),
                 ElevatedButton(
@@ -240,9 +242,9 @@ class _AdminHomePageState extends State<AdminHomePage>
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  child: const Text(
+                  child: Text(
                     'Salir',
-                    style: TextStyle(color: Colors.white),
+                    style: TextStyle(color: context.paleta.sobrePrimario),
                   ),
                 ),
               ],
@@ -252,22 +254,20 @@ class _AdminHomePageState extends State<AdminHomePage>
         }
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFF0A0A0F),
-        body: _pages[_selectedIndex],
+        backgroundColor: context.paleta.fondo,
+        body: pages[_selectedIndex],
         // ✅ MENÚ DE NAVEGACIÓN REDISEÑADO - Mismo estilo que usuario
         bottomNavigationBar: BottomNavigationBar(
           currentIndex: _selectedIndex,
           onTap: _onItemTapped,
           type: BottomNavigationBarType.fixed,
-          backgroundColor: const Color(
-            0xFF1A1A2A,
-          ), // Fondo oscuro que contrasta
-          selectedItemColor: const Color(
-            0xFF2171E5,
-          ), // Azul brillante para el seleccionado
-          unselectedItemColor: const Color(
-            0xFF5B9BD5,
-          ), // Azul claro para los demás
+          backgroundColor:
+              context.paleta.superficie, // Fondo oscuro que contrasta
+          selectedItemColor:
+              context.paleta.primario, // Azul brillante para el seleccionado
+          unselectedItemColor: context.paleta.esOscura
+              ? context.paleta.primarioClaro
+              : context.paleta.textoTenue, // Azul claro para los demás
           elevation: 0, // Sin sombra
           showSelectedLabels: true,
           showUnselectedLabels: true,
@@ -339,17 +339,17 @@ class AdminInicioScreen extends StatelessWidget {
     final porcentajeReservas = proporcion(reservasHoy);
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0F0F17),
+      backgroundColor: context.paleta.superficieAlta,
       body: isLoading
-          ? const Center(
-              child: CircularProgressIndicator(color: Color(0xFF2171E5)),
+          ? Center(
+              child: CircularProgressIndicator(color: context.paleta.primario),
             )
           : CustomScrollView(
               slivers: [
                 // Hero Section
                 SliverToBoxAdapter(
                   child: Container(
-                    decoration: const BoxDecoration(color: Color(0xFF0D1B3E)),
+                    decoration: BoxDecoration(color: context.paleta.cabecera),
                     child: Stack(
                       children: [
                         // Glow effects
@@ -360,7 +360,7 @@ class AdminInicioScreen extends StatelessWidget {
                             width: 200,
                             height: 200,
                             decoration: BoxDecoration(
-                              color: const Color(0xFF2171E5).withOpacity(0.18),
+                              color: context.paleta.primario.withOpacity(0.18),
                               shape: BoxShape.circle,
                             ),
                           ),
@@ -372,7 +372,9 @@ class AdminInicioScreen extends StatelessWidget {
                             width: 140,
                             height: 140,
                             decoration: BoxDecoration(
-                              color: const Color(0xFF0A3A8C).withOpacity(0.25),
+                              color: context.paleta.degradadoB.withOpacity(
+                                0.25,
+                              ),
                               shape: BoxShape.circle,
                             ),
                           ),
@@ -384,7 +386,9 @@ class AdminInicioScreen extends StatelessWidget {
                             width: 90,
                             height: 90,
                             decoration: BoxDecoration(
-                              color: const Color(0xFF1A5CB0).withOpacity(0.12),
+                              color: context.paleta.degradadoA.withOpacity(
+                                0.12,
+                              ),
                               shape: BoxShape.circle,
                             ),
                           ),
@@ -406,21 +410,19 @@ class AdminInicioScreen extends StatelessWidget {
                                           width: 36,
                                           height: 36,
                                           decoration: BoxDecoration(
-                                            color: Colors.white.withOpacity(
-                                              0.1,
-                                            ),
+                                            color: context.paleta.texto
+                                                .withOpacity(0.1),
                                             borderRadius: BorderRadius.circular(
                                               11,
                                             ),
                                             border: Border.all(
-                                              color: Colors.white.withOpacity(
-                                                0.15,
-                                              ),
+                                              color: context.paleta.texto
+                                                  .withOpacity(0.15),
                                             ),
                                           ),
-                                          child: const Icon(
+                                          child: Icon(
                                             Icons.directions_car,
-                                            color: Colors.white,
+                                            color: context.paleta.texto,
                                             size: 20,
                                           ),
                                         ),
@@ -428,11 +430,11 @@ class AdminInicioScreen extends StatelessWidget {
                                         Column(
                                           crossAxisAlignment:
                                               CrossAxisAlignment.start,
-                                          children: const [
+                                          children: [
                                             Text(
                                               'GeoPark',
                                               style: TextStyle(
-                                                color: Colors.white,
+                                                color: context.paleta.texto,
                                                 fontSize: 13,
                                                 fontWeight: FontWeight.w700,
                                               ),
@@ -440,7 +442,9 @@ class AdminInicioScreen extends StatelessWidget {
                                             Text(
                                               'ADMINISTRADOR',
                                               style: TextStyle(
-                                                color: Color(0xFF5B9BD5),
+                                                color: context
+                                                    .paleta
+                                                    .primarioClaro,
                                                 fontSize: 8,
                                                 letterSpacing: 1.5,
                                               ),
@@ -455,21 +459,19 @@ class AdminInicioScreen extends StatelessWidget {
                                         width: 34,
                                         height: 34,
                                         decoration: BoxDecoration(
-                                          color: const Color(
-                                            0xFFEF4444,
-                                          ).withOpacity(0.12),
+                                          color: context.paleta.error
+                                              .withOpacity(0.12),
                                           border: Border.all(
-                                            color: const Color(
-                                              0xFFEF4444,
-                                            ).withOpacity(0.2),
+                                            color: context.paleta.error
+                                                .withOpacity(0.2),
                                           ),
                                           borderRadius: BorderRadius.circular(
                                             11,
                                           ),
                                         ),
-                                        child: const Icon(
+                                        child: Icon(
                                           Icons.logout,
-                                          color: Color(0xFFF87171),
+                                          color: context.paleta.errorTexto,
                                           size: 17,
                                         ),
                                       ),
@@ -484,29 +486,29 @@ class AdminInicioScreen extends StatelessWidget {
                                     vertical: 4,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: const Color(
-                                      0xFFFB923C,
-                                    ).withOpacity(0.15),
+                                    color: context.paleta.naranja.withOpacity(
+                                      0.15,
+                                    ),
                                     border: Border.all(
-                                      color: const Color(
-                                        0xFFFB923C,
-                                      ).withOpacity(0.3),
+                                      color: context.paleta.naranja.withOpacity(
+                                        0.3,
+                                      ),
                                     ),
                                     borderRadius: BorderRadius.circular(99),
                                   ),
-                                  child: const Row(
+                                  child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Icon(
                                         Icons.admin_panel_settings,
-                                        color: Color(0xFFFB923C),
+                                        color: context.paleta.naranja,
                                         size: 10,
                                       ),
-                                      SizedBox(width: 5),
+                                      const SizedBox(width: 5),
                                       Text(
                                         'Admin · Acceso total',
                                         style: TextStyle(
-                                          color: Color(0xFFFB923C),
+                                          color: context.paleta.naranja,
                                           fontSize: 9,
                                           fontWeight: FontWeight.w700,
                                         ),
@@ -515,20 +517,20 @@ class AdminInicioScreen extends StatelessWidget {
                                   ),
                                 ),
                                 const SizedBox(height: 8),
-                                const Text(
+                                Text(
                                   'Panel de control',
                                   style: TextStyle(
-                                    color: Colors.white,
+                                    color: context.paleta.texto,
                                     fontSize: 22,
                                     fontWeight: FontWeight.w900,
                                     letterSpacing: -0.4,
                                   ),
                                 ),
                                 const SizedBox(height: 3),
-                                const Text(
+                                Text(
                                   'Estado en tiempo real del parqueadero',
                                   style: TextStyle(
-                                    color: Color(0xFF3D6E9E),
+                                    color: context.paleta.textoTenue,
                                     fontSize: 11,
                                   ),
                                 ),
@@ -546,35 +548,39 @@ class AdminInicioScreen extends StatelessWidget {
                   sliver: SliverGrid(
                     delegate: SliverChildListDelegate([
                       _statCard(
+                        context,
                         icon: Icons.local_parking,
                         value: espaciosLibres,
                         total: totalEspacios,
                         label: 'Espacios libres',
-                        color: const Color(0xFF2171E5),
+                        color: context.paleta.primario,
                         progress: porcentajeLibres,
                       ),
                       _statCard(
+                        context,
                         icon: Icons.two_wheeler,
                         value: espaciosOcupados,
                         total: totalEspacios,
                         label: 'Ocupados ahora',
-                        color: const Color(0xFF22C55E),
+                        color: context.paleta.exito,
                         progress: porcentajeOcupados,
                       ),
                       _statCard(
+                        context,
                         icon: Icons.calendar_today,
                         value: reservasHoy,
                         total: null,
                         label: 'Reservas hoy',
-                        color: const Color(0xFFF59E0B),
+                        color: context.paleta.aviso,
                         progress: porcentajeReservas,
                       ),
                       _statCard(
+                        context,
                         icon: Icons.grid_on,
                         value: totalEspacios,
                         total: null,
                         label: 'Espacios totales',
-                        color: const Color(0xFFA78BFA),
+                        color: context.paleta.morado,
                         progress: 1.0,
                       ),
                     ]),
@@ -594,32 +600,34 @@ class AdminInicioScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Acceso rápido',
                           style: TextStyle(
-                            color: Colors.white,
+                            color: context.paleta.texto,
                             fontSize: 12,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
                         const SizedBox(height: 10),
                         _quickAccessItem(
+                          context,
                           icon: Icons.list_alt,
                           title: 'Ver reservas activas',
                           subtitle: 'Gestionar reservas en curso',
                           count: reservasHoy,
-                          iconBg: const Color(0xFF2171E5).withOpacity(0.2),
-                          iconColor: const Color(0xFF5B9BD5),
+                          iconBg: context.paleta.primario.withOpacity(0.2),
+                          iconColor: context.paleta.primarioClaro,
                           onTap: () => onNavegar(1),
                         ),
                         const SizedBox(height: 8),
                         _quickAccessItem(
+                          context,
                           icon: Icons.qr_code_scanner,
                           title: 'Escanear código QR',
                           subtitle: 'Registrar entrada / salida',
                           count: null,
-                          iconBg: const Color(0xFF22C55E).withOpacity(0.15),
-                          iconColor: const Color(0xFF22C55E),
+                          iconBg: context.paleta.exito.withOpacity(0.15),
+                          iconColor: context.paleta.exito,
                           onTap: () => onNavegar(2),
                         ),
                       ],
@@ -631,7 +639,8 @@ class AdminInicioScreen extends StatelessWidget {
     );
   }
 
-  Widget _statCard({
+  Widget _statCard(
+    BuildContext context, {
     required IconData icon,
     required int value,
     int? total,
@@ -642,9 +651,9 @@ class AdminInicioScreen extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF1A1A2A),
+        color: context.paleta.superficie,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withOpacity(0.05)),
+        border: Border.all(color: context.paleta.texto.withOpacity(0.05)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -665,8 +674,8 @@ class AdminInicioScreen extends StatelessWidget {
             children: [
               Text(
                 value.toString(),
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: context.paleta.texto,
                   fontSize: 22,
                   fontWeight: FontWeight.w900,
                   height: 1,
@@ -677,8 +686,8 @@ class AdminInicioScreen extends StatelessWidget {
                   padding: const EdgeInsets.only(left: 2),
                   child: Text(
                     '/$total',
-                    style: const TextStyle(
-                      color: Color(0xFF3D6E9E),
+                    style: TextStyle(
+                      color: context.paleta.textoTenue,
                       fontSize: 12,
                     ),
                   ),
@@ -688,7 +697,7 @@ class AdminInicioScreen extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             label,
-            style: const TextStyle(color: Color(0xFF3D6E9E), fontSize: 9),
+            style: TextStyle(color: context.paleta.textoTenue, fontSize: 9),
           ),
           const SizedBox(height: 6),
           ClipRRect(
@@ -696,7 +705,7 @@ class AdminInicioScreen extends StatelessWidget {
             child: LinearProgressIndicator(
               value: progress.clamp(0.0, 1.0),
               minHeight: 2,
-              backgroundColor: Colors.white.withOpacity(0.06),
+              backgroundColor: context.paleta.texto.withOpacity(0.06),
               valueColor: AlwaysStoppedAnimation<Color>(color),
             ),
           ),
@@ -705,7 +714,8 @@ class AdminInicioScreen extends StatelessWidget {
     );
   }
 
-  Widget _quickAccessItem({
+  Widget _quickAccessItem(
+    BuildContext context, {
     required IconData icon,
     required String title,
     required String subtitle,
@@ -719,9 +729,9 @@ class AdminInicioScreen extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: const Color(0xFF1A1A2A),
+          color: context.paleta.superficie,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.white.withOpacity(0.05)),
+          border: Border.all(color: context.paleta.texto.withOpacity(0.05)),
         ),
         child: Row(
           children: [
@@ -741,8 +751,8 @@ class AdminInicioScreen extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: context.paleta.texto,
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                     ),
@@ -750,8 +760,8 @@ class AdminInicioScreen extends StatelessWidget {
                   const SizedBox(height: 1),
                   Text(
                     subtitle,
-                    style: const TextStyle(
-                      color: Color(0xFF3D6E9E),
+                    style: TextStyle(
+                      color: context.paleta.textoTenue,
                       fontSize: 9,
                     ),
                   ),
@@ -762,19 +772,19 @@ class AdminInicioScreen extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2171E5).withOpacity(0.2),
+                  color: context.paleta.primario.withOpacity(0.2),
                   borderRadius: BorderRadius.circular(99),
                 ),
                 child: Text(
                   count.toString(),
-                  style: const TextStyle(
-                    color: Color(0xFF5B9BD5),
+                  style: TextStyle(
+                    color: context.paleta.primarioClaro,
                     fontSize: 9,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
-            const Icon(Icons.chevron_right, color: Color(0xFF2A2A3D), size: 14),
+            Icon(Icons.chevron_right, color: context.paleta.divisor, size: 14),
           ],
         ),
       ),

@@ -9,6 +9,7 @@ import '../services/reserva_service.dart';
 import '../utils/codigo_qr.dart';
 import 'ruta_screen.dart';
 import '../widgets/boton_volver.dart';
+import '../theme/paleta.dart';
 
 class QRScreen extends StatefulWidget {
   final List<Map<String, String>> reservas;
@@ -171,20 +172,26 @@ class _QRScreenState extends State<QRScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1A2A),
-        title: const Text(
+        backgroundColor: context.paleta.superficie,
+        title: Text(
           'Cancelar reserva',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          style: TextStyle(
+            color: context.paleta.texto,
+            fontWeight: FontWeight.bold,
+          ),
         ),
-        content: const Text(
+        content: Text(
           '¿Estás seguro que deseas cancelar tu reserva?',
-          style: TextStyle(color: Color(0xFF9AB8D4)),
+          style: TextStyle(color: context.paleta.textoSecundario),
         ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('No', style: TextStyle(color: Color(0xFF3D6E9E))),
+            child: Text(
+              'No',
+              style: TextStyle(color: context.paleta.textoTenue),
+            ),
           ),
           ElevatedButton(
             onPressed: () {
@@ -194,14 +201,14 @@ class _QRScreenState extends State<QRScreen> {
               widget.onCancelarReserva();
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFEF4444),
+              backgroundColor: context.paleta.error,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
             ),
-            child: const Text(
+            child: Text(
               'Sí, cancelar',
-              style: TextStyle(color: Colors.white),
+              style: TextStyle(color: context.paleta.sobrePrimario),
             ),
           ),
         ],
@@ -226,7 +233,7 @@ class _QRScreenState extends State<QRScreen> {
     final letraEspacio = 'Sótano ${reserva['sotano'] ?? '1'}';
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0F),
+      backgroundColor: context.paleta.fondo,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -243,23 +250,20 @@ class _QRScreenState extends State<QRScreen> {
                         children: [
                           const SizedBox(height: 8),
                           // Header
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 18),
+                          const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 18),
                             child: Row(
-                              children: [
-                                const BotonVolverCuadrado(),
-                                const Spacer(),
-                              ],
+                              children: [BotonVolverCuadrado(), Spacer()],
                             ),
                           ),
                           const SizedBox(height: 8),
                           // Título
-                          const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 18),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 18),
                             child: Text(
                               'Código QR',
                               style: TextStyle(
-                                color: Colors.white,
+                                color: context.paleta.texto,
                                 fontSize: 19,
                                 fontWeight: FontWeight.w900,
                                 letterSpacing: -0.3,
@@ -267,12 +271,12 @@ class _QRScreenState extends State<QRScreen> {
                             ),
                           ),
                           const SizedBox(height: 4),
-                          const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 18),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 18),
                             child: Text(
                               'Muéstralo al ingresar al parqueadero',
                               style: TextStyle(
-                                color: Color(0xFF3D6E9E),
+                                color: context.paleta.textoTenue,
                                 fontSize: 11,
                               ),
                             ),
@@ -332,38 +336,38 @@ class _QRScreenState extends State<QRScreen> {
                                   vertical: 7,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: const Color(
-                                    0xFF2171E5,
-                                  ).withOpacity(0.15),
+                                  color: context.paleta.primario.withOpacity(
+                                    0.15,
+                                  ),
                                   border: Border.all(
-                                    color: const Color(
-                                      0xFF2171E5,
-                                    ).withOpacity(0.3),
+                                    color: context.paleta.primario.withOpacity(
+                                      0.3,
+                                    ),
                                   ),
                                   borderRadius: BorderRadius.circular(99),
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    const Icon(
+                                    Icon(
                                       Icons.access_time,
-                                      color: Color(0xFF5B9BD5),
+                                      color: context.paleta.primarioClaro,
                                       size: 14,
                                     ),
                                     const SizedBox(width: 8),
                                     Text(
                                       _formatearTiempo(_segundosRestantes),
-                                      style: const TextStyle(
-                                        color: Colors.white,
+                                      style: TextStyle(
+                                        color: context.paleta.texto,
                                         fontSize: 14,
                                         fontWeight: FontWeight.w900,
                                       ),
                                     ),
                                     const SizedBox(width: 6),
-                                    const Text(
+                                    Text(
                                       'Tiempo de validez',
                                       style: TextStyle(
-                                        color: Color(0xFF3D6E9E),
+                                        color: context.paleta.textoTenue,
                                         fontSize: 10,
                                       ),
                                     ),
@@ -377,9 +381,9 @@ class _QRScreenState extends State<QRScreen> {
                             margin: const EdgeInsets.symmetric(horizontal: 14),
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF1A1A2A),
+                              color: context.paleta.superficie,
                               border: Border.all(
-                                color: Colors.white.withOpacity(0.06),
+                                color: context.paleta.texto.withOpacity(0.06),
                               ),
                               borderRadius: BorderRadius.circular(18),
                             ),
@@ -389,17 +393,17 @@ class _QRScreenState extends State<QRScreen> {
                                   'Número de reserva',
                                   reserva['numeroReserva'] ?? '',
                                 ),
-                                const Divider(
+                                Divider(
                                   height: 1,
-                                  color: Color(0xFF2A2A3D),
+                                  color: context.paleta.divisor,
                                 ),
                                 _infoRow(
                                   'Espacio asignado',
                                   '${reserva['codigo'] ?? reserva['espacio']} · $letraEspacio',
                                 ),
-                                const Divider(
+                                Divider(
                                   height: 1,
-                                  color: Color(0xFF2A2A3D),
+                                  color: context.paleta.divisor,
                                 ),
                                 _infoRow(
                                   'Estado',
@@ -445,8 +449,8 @@ class _QRScreenState extends State<QRScreen> {
                                 style: TextStyle(fontWeight: FontWeight.w800),
                               ),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF2171E5),
-                                foregroundColor: Colors.white,
+                                backgroundColor: context.paleta.primario,
+                                foregroundColor: context.paleta.sobrePrimario,
                                 padding: const EdgeInsets.symmetric(
                                   vertical: 13,
                                 ),
@@ -467,27 +471,25 @@ class _QRScreenState extends State<QRScreen> {
                               width: double.infinity,
                               padding: const EdgeInsets.symmetric(vertical: 13),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFEF4444).withOpacity(0.1),
+                                color: context.paleta.error.withOpacity(0.1),
                                 border: Border.all(
-                                  color: const Color(
-                                    0xFFEF4444,
-                                  ).withOpacity(0.2),
+                                  color: context.paleta.error.withOpacity(0.2),
                                 ),
                                 borderRadius: BorderRadius.circular(14),
                               ),
-                              child: const Row(
+                              child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   Icon(
                                     Icons.close,
-                                    color: Color(0xFFF87171),
+                                    color: context.paleta.errorTexto,
                                     size: 16,
                                   ),
-                                  SizedBox(width: 8),
+                                  const SizedBox(width: 8),
                                   Text(
                                     'Cancelar reserva',
                                     style: TextStyle(
-                                      color: Color(0xFFF87171),
+                                      color: context.paleta.errorTexto,
                                       fontSize: 13,
                                       fontWeight: FontWeight.w800,
                                     ),
@@ -512,7 +514,7 @@ class _QRScreenState extends State<QRScreen> {
 
   Widget _buildVacio() {
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0F),
+      backgroundColor: context.paleta.fondo,
       body: SafeArea(
         child: Center(
           child: Column(
@@ -522,29 +524,34 @@ class _QRScreenState extends State<QRScreen> {
                 width: 70,
                 height: 70,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF1A1A2A),
-                  border: Border.all(color: Colors.white.withOpacity(0.06)),
+                  color: context.paleta.superficie,
+                  border: Border.all(
+                    color: context.paleta.texto.withOpacity(0.06),
+                  ),
                   borderRadius: BorderRadius.circular(22),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.qr_code,
-                  color: Color(0xFF2A2A3D),
+                  color: context.paleta.divisor,
                   size: 34,
                 ),
               ),
               const SizedBox(height: 14),
-              const Text(
+              Text(
                 'No tienes reservas activas',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: context.paleta.texto,
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
                 ),
               ),
               const SizedBox(height: 6),
-              const Text(
+              Text(
                 'Reserva un espacio para generar tu QR',
-                style: TextStyle(color: Color(0xFF3D6E9E), fontSize: 12),
+                style: TextStyle(
+                  color: context.paleta.textoTenue,
+                  fontSize: 12,
+                ),
               ),
             ],
           ),
@@ -558,7 +565,7 @@ class _QRScreenState extends State<QRScreen> {
     final letraEspacio = 'Sótano ${reserva['sotano'] ?? '1'}';
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0F),
+      backgroundColor: context.paleta.fondo,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -574,23 +581,20 @@ class _QRScreenState extends State<QRScreen> {
                         children: [
                           const SizedBox(height: 8),
                           // Header
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 18),
+                          const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 18),
                             child: Row(
-                              children: [
-                                const BotonVolverCuadrado(),
-                                const Spacer(),
-                              ],
+                              children: [BotonVolverCuadrado(), Spacer()],
                             ),
                           ),
                           const SizedBox(height: 8),
                           // Título
-                          const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 18),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 18),
                             child: Text(
                               'Código QR',
                               style: TextStyle(
-                                color: Colors.white,
+                                color: context.paleta.texto,
                                 fontSize: 19,
                                 fontWeight: FontWeight.w900,
                                 letterSpacing: -0.3,
@@ -598,12 +602,12 @@ class _QRScreenState extends State<QRScreen> {
                             ),
                           ),
                           const SizedBox(height: 4),
-                          const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 18),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 18),
                             child: Text(
                               'Muéstralo al salir del parqueadero',
                               style: TextStyle(
-                                color: Color(0xFF3D6E9E),
+                                color: context.paleta.textoTenue,
                                 fontSize: 11,
                               ),
                             ),
@@ -637,29 +641,25 @@ class _QRScreenState extends State<QRScreen> {
                                 vertical: 7,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(
-                                  0xFF22C55E,
-                                ).withOpacity(0.15),
+                                color: context.paleta.exito.withOpacity(0.15),
                                 border: Border.all(
-                                  color: const Color(
-                                    0xFF22C55E,
-                                  ).withOpacity(0.3),
+                                  color: context.paleta.exito.withOpacity(0.3),
                                 ),
                                 borderRadius: BorderRadius.circular(99),
                               ),
-                              child: const Row(
+                              child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Icon(
                                     Icons.check_circle,
-                                    color: Color(0xFF22C55E),
+                                    color: context.paleta.exito,
                                     size: 14,
                                   ),
-                                  SizedBox(width: 8),
+                                  const SizedBox(width: 8),
                                   Text(
                                     'QR válido para SALIDA',
                                     style: TextStyle(
-                                      color: Color(0xFF22C55E),
+                                      color: context.paleta.exito,
                                       fontSize: 12,
                                       fontWeight: FontWeight.w700,
                                     ),
@@ -674,9 +674,9 @@ class _QRScreenState extends State<QRScreen> {
                             margin: const EdgeInsets.symmetric(horizontal: 14),
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF1A1A2A),
+                              color: context.paleta.superficie,
                               border: Border.all(
-                                color: Colors.white.withOpacity(0.06),
+                                color: context.paleta.texto.withOpacity(0.06),
                               ),
                               borderRadius: BorderRadius.circular(18),
                             ),
@@ -686,17 +686,17 @@ class _QRScreenState extends State<QRScreen> {
                                   'Número de reserva',
                                   reserva['numeroReserva'] ?? '',
                                 ),
-                                const Divider(
+                                Divider(
                                   height: 1,
-                                  color: Color(0xFF2A2A3D),
+                                  color: context.paleta.divisor,
                                 ),
                                 _infoRow(
                                   'Espacio asignado',
                                   '${reserva['codigo'] ?? reserva['espacio']} · $letraEspacio',
                                 ),
-                                const Divider(
+                                Divider(
                                   height: 1,
-                                  color: Color(0xFF2A2A3D),
+                                  color: context.paleta.divisor,
                                 ),
                                 _infoRow(
                                   'Estado',
@@ -728,8 +728,8 @@ class _QRScreenState extends State<QRScreen> {
         children: [
           Text(
             label,
-            style: const TextStyle(
-              color: Color(0xFF3D6E9E),
+            style: TextStyle(
+              color: context.paleta.textoTenue,
               fontSize: 10,
               fontWeight: FontWeight.w500,
             ),
@@ -737,7 +737,7 @@ class _QRScreenState extends State<QRScreen> {
           Text(
             value,
             style: TextStyle(
-              color: isGreen ? const Color(0xFF22C55E) : Colors.white,
+              color: isGreen ? context.paleta.exito : context.paleta.texto,
               fontSize: 11,
               fontWeight: FontWeight.w700,
             ),

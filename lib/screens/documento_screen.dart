@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../config/documentos.dart';
 import '../widgets/boton_volver.dart';
+import '../theme/paleta.dart';
 
 /// Muestra un documento de texto (guía de uso, términos, privacidad).
 class DocumentoScreen extends StatelessWidget {
@@ -11,12 +12,12 @@ class DocumentoScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0F),
+      backgroundColor: context.paleta.fondo,
       body: Column(
         children: [
           Container(
             width: double.infinity,
-            color: const Color(0xFF0D1B3E),
+            color: context.paleta.cabecera,
             child: SafeArea(
               bottom: false,
               child: Padding(
@@ -24,12 +25,12 @@ class DocumentoScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const BotonVolver(color: Color(0xFF4A7FA5)),
+                    BotonVolver(color: context.paleta.textoAtenuado),
                     const SizedBox(height: 6),
                     Text(
                       documento.titulo,
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: context.paleta.texto,
                         fontSize: 19,
                         fontWeight: FontWeight.w900,
                       ),
@@ -37,8 +38,8 @@ class DocumentoScreen extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       documento.subtitulo,
-                      style: const TextStyle(
-                        color: Color(0xFF6B8FB5),
+                      style: TextStyle(
+                        color: context.paleta.textoAtenuado,
                         fontSize: 11,
                       ),
                     ),
@@ -56,16 +57,16 @@ class DocumentoScreen extends StatelessWidget {
                     margin: const EdgeInsets.only(bottom: 16),
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF59E0B).withOpacity(0.1),
+                      color: context.paleta.aviso.withOpacity(0.1),
                       border: Border.all(
-                        color: const Color(0xFFF59E0B).withOpacity(0.3),
+                        color: context.paleta.aviso.withOpacity(0.3),
                       ),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
                       documento.aviso!,
-                      style: const TextStyle(
-                        color: Color(0xFFFCD34D),
+                      style: TextStyle(
+                        color: context.paleta.avisoTexto,
                         fontSize: 11,
                       ),
                     ),
@@ -74,8 +75,8 @@ class DocumentoScreen extends StatelessWidget {
                   if (i > 0) const SizedBox(height: 18),
                   Text(
                     s.titulo,
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: context.paleta.texto,
                       fontSize: 14,
                       fontWeight: FontWeight.w800,
                     ),
@@ -83,8 +84,8 @@ class DocumentoScreen extends StatelessWidget {
                   const SizedBox(height: 6),
                   Text(
                     s.texto,
-                    style: const TextStyle(
-                      color: Color(0xFFB8CCE0),
+                    style: TextStyle(
+                      color: context.paleta.textoClaro,
                       fontSize: 12.5,
                       height: 1.5,
                     ),

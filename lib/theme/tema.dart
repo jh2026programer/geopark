@@ -70,6 +70,26 @@ class TemaApp {
       ),
       bottomSheetTheme: BottomSheetThemeData(backgroundColor: p.superficie),
       progressIndicatorTheme: ProgressIndicatorThemeData(color: p.primario),
+      // Botones con el color principal y texto legible encima, aunque la
+      // pantalla no indique colores.
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: p.primario,
+          foregroundColor: p.sobrePrimario,
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(foregroundColor: p.primarioClaro),
+      ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: p.primario,
+        foregroundColor: p.sobrePrimario,
+      ),
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: p.primario,
+        selectionHandleColor: p.primario,
+        selectionColor: p.primario.withOpacity(0.3),
+      ),
       appBarTheme: AppBarTheme(
         backgroundColor: p.cabecera,
         foregroundColor: p.textoCabecera,

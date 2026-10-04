@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
 import '../services/reserva_service.dart';
 import 'qr_screen.dart';
+import '../theme/paleta.dart';
 
 class ReservasScreen extends StatefulWidget {
   const ReservasScreen({super.key});
@@ -150,17 +151,17 @@ class _ReservasScreenState extends State<ReservasScreen> {
   Color _getEstadoColor(String estado) {
     switch (estado) {
       case 'activa':
-        return const Color(0xFFFFC107);
+        return context.paleta.aviso;
       case 'en_curso':
-        return const Color(0xFFE05A1F);
+        return context.paleta.naranja;
       case 'completada':
         return Colors.green;
       case 'cancelada':
       case 'cancelada_admin':
       case 'expirada':
-        return const Color(0xFFF87171);
+        return context.paleta.errorTexto;
       default:
-        return const Color(0xFF3D6E9E);
+        return context.paleta.textoTenue;
     }
   }
 
@@ -198,16 +199,16 @@ class _ReservasScreenState extends State<ReservasScreen> {
     final totalReservas = todasLasReservas.length;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0F),
+      backgroundColor: context.paleta.fondo,
       body: isLoading
-          ? const Center(
-              child: CircularProgressIndicator(color: Color(0xFF2171E5)),
+          ? Center(
+              child: CircularProgressIndicator(color: context.paleta.primario),
             )
           : Column(
               children: [
                 // Topbar
                 Container(
-                  decoration: const BoxDecoration(color: Color(0xFF0D1B3E)),
+                  decoration: BoxDecoration(color: context.paleta.cabecera),
                   child: SafeArea(
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
@@ -218,10 +219,10 @@ class _ReservasScreenState extends State<ReservasScreen> {
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
+                              Text(
                                 'Mis reservas',
                                 style: TextStyle(
-                                  color: Colors.white,
+                                  color: context.paleta.texto,
                                   fontSize: 19,
                                   fontWeight: FontWeight.w900,
                                   letterSpacing: -0.3,
@@ -232,8 +233,8 @@ class _ReservasScreenState extends State<ReservasScreen> {
                                 hayReservaActiva
                                     ? '1 reserva activa ahora'
                                     : 'Historial de tu actividad',
-                                style: const TextStyle(
-                                  color: Color(0xFF3D6E9E),
+                                style: TextStyle(
+                                  color: context.paleta.textoTenue,
                                   fontSize: 11,
                                 ),
                               ),
@@ -246,12 +247,12 @@ class _ReservasScreenState extends State<ReservasScreen> {
                             ),
                             decoration: BoxDecoration(
                               color: hayReservaActiva
-                                  ? const Color(0xFF22C55E).withOpacity(0.12)
-                                  : const Color(0xFF2171E5).withOpacity(0.2),
+                                  ? context.paleta.exito.withOpacity(0.12)
+                                  : context.paleta.primario.withOpacity(0.2),
                               border: Border.all(
                                 color: hayReservaActiva
-                                    ? const Color(0xFF22C55E).withOpacity(0.3)
-                                    : const Color(0xFF2171E5).withOpacity(0.3),
+                                    ? context.paleta.exito.withOpacity(0.3)
+                                    : context.paleta.primario.withOpacity(0.3),
                               ),
                               borderRadius: BorderRadius.circular(99),
                             ),
@@ -260,8 +261,8 @@ class _ReservasScreenState extends State<ReservasScreen> {
                                 Icon(
                                   hayReservaActiva ? Icons.circle : Icons.list,
                                   color: hayReservaActiva
-                                      ? const Color(0xFF22C55E)
-                                      : const Color(0xFF5B9BD5),
+                                      ? context.paleta.exito
+                                      : context.paleta.primarioClaro,
                                   size: 10,
                                 ),
                                 const SizedBox(width: 5),
@@ -271,8 +272,8 @@ class _ReservasScreenState extends State<ReservasScreen> {
                                       : '$totalReservas total',
                                   style: TextStyle(
                                     color: hayReservaActiva
-                                        ? const Color(0xFF22C55E)
-                                        : const Color(0xFF5B9BD5),
+                                        ? context.paleta.exito
+                                        : context.paleta.primarioClaro,
                                     fontSize: 10,
                                     fontWeight: FontWeight.w700,
                                   ),
@@ -302,10 +303,10 @@ class _ReservasScreenState extends State<ReservasScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Text(
+                              Text(
                                 'Historial',
                                 style: TextStyle(
-                                  color: Colors.white,
+                                  color: context.paleta.texto,
                                   fontSize: 12,
                                   fontWeight: FontWeight.w800,
                                   letterSpacing: -0.1,
@@ -313,8 +314,8 @@ class _ReservasScreenState extends State<ReservasScreen> {
                               ),
                               Text(
                                 '${historial.length} registros',
-                                style: const TextStyle(
-                                  color: Color(0xFF2171E5),
+                                style: TextStyle(
+                                  color: context.paleta.primario,
                                   fontSize: 10,
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -336,32 +337,34 @@ class _ReservasScreenState extends State<ReservasScreen> {
                                   width: 70,
                                   height: 70,
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF1A1A2A),
+                                    color: context.paleta.superficie,
                                     border: Border.all(
-                                      color: Colors.white.withOpacity(0.06),
+                                      color: context.paleta.texto.withOpacity(
+                                        0.06,
+                                      ),
                                     ),
                                     borderRadius: BorderRadius.circular(22),
                                   ),
-                                  child: const Icon(
+                                  child: Icon(
                                     Icons.history,
-                                    color: Color(0xFF2A2A3D),
+                                    color: context.paleta.divisor,
                                     size: 32,
                                   ),
                                 ),
                                 const SizedBox(height: 14),
-                                const Text(
+                                Text(
                                   'No tienes reservas',
                                   style: TextStyle(
-                                    color: Colors.white,
+                                    color: context.paleta.texto,
                                     fontSize: 15,
                                     fontWeight: FontWeight.w800,
                                   ),
                                 ),
                                 const SizedBox(height: 6),
-                                const Text(
+                                Text(
                                   'Reserva un espacio para empezar',
                                   style: TextStyle(
-                                    color: Color(0xFF3D6E9E),
+                                    color: context.paleta.textoTenue,
                                     fontSize: 12,
                                   ),
                                 ),
@@ -386,8 +389,8 @@ class _ReservasScreenState extends State<ReservasScreen> {
 
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF132952),
-        border: Border.all(color: const Color(0xFF2171E5).withOpacity(0.3)),
+        color: context.paleta.destacada,
+        border: Border.all(color: context.paleta.primario.withOpacity(0.3)),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
@@ -400,16 +403,16 @@ class _ReservasScreenState extends State<ReservasScreen> {
                 Container(
                   width: 7,
                   height: 7,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFF22C55E),
+                  decoration: BoxDecoration(
+                    color: context.paleta.exito,
                     shape: BoxShape.circle,
                   ),
                 ),
                 const SizedBox(width: 6),
-                const Text(
+                Text(
                   'Reserva activa',
                   style: TextStyle(
-                    color: Color(0xFF22C55E),
+                    color: context.paleta.exito,
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.8,
@@ -427,15 +430,15 @@ class _ReservasScreenState extends State<ReservasScreen> {
                 Container(
                   width: 44,
                   height: 44,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFF2171E5),
-                    borderRadius: BorderRadius.all(Radius.circular(14)),
+                  decoration: BoxDecoration(
+                    color: context.paleta.primario,
+                    borderRadius: const BorderRadius.all(Radius.circular(14)),
                   ),
                   child: Center(
                     child: Text(
                       letraEspacio,
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: context.paleta.sobrePrimario,
                         fontSize: 16,
                         fontWeight: FontWeight.w900,
                       ),
@@ -449,17 +452,17 @@ class _ReservasScreenState extends State<ReservasScreen> {
                     children: [
                       Text(
                         'Espacio $codigo · $seccion',
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: context.paleta.texto,
                           fontSize: 15,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
                       const SizedBox(height: 2),
-                      const Text(
+                      Text(
                         'UTS Parqueadero principal',
                         style: TextStyle(
-                          color: Color(0xFF4A7FA5),
+                          color: context.paleta.textoAtenuado,
                           fontSize: 11,
                         ),
                       ),
@@ -495,22 +498,26 @@ class _ReservasScreenState extends State<ReservasScreen> {
                   _abrirQR(reserva);
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2171E5),
+                  backgroundColor: context.paleta.primario,
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),
                   elevation: 0,
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.qr_code, color: Colors.white, size: 16),
-                    SizedBox(width: 8),
+                    Icon(
+                      Icons.qr_code,
+                      color: context.paleta.sobrePrimario,
+                      size: 16,
+                    ),
+                    const SizedBox(width: 8),
                     Text(
                       'Ver código QR',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: context.paleta.sobrePrimario,
                         fontSize: 13,
                         fontWeight: FontWeight.w800,
                       ),
@@ -528,11 +535,11 @@ class _ReservasScreenState extends State<ReservasScreen> {
   Widget _metaItem(IconData icon, String text) {
     return Row(
       children: [
-        Icon(icon, color: const Color(0xFF3D6E9E), size: 13),
+        Icon(icon, color: context.paleta.textoTenue, size: 13),
         const SizedBox(width: 6),
         Text(
           text,
-          style: const TextStyle(color: Color(0xFF4A7FA5), fontSize: 11),
+          style: TextStyle(color: context.paleta.textoAtenuado, fontSize: 11),
         ),
       ],
     );
@@ -555,8 +562,8 @@ class _ReservasScreenState extends State<ReservasScreen> {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF1A1A2A),
-        border: Border.all(color: Colors.white.withOpacity(0.05)),
+        color: context.paleta.superficie,
+        border: Border.all(color: context.paleta.texto.withOpacity(0.05)),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
@@ -565,15 +572,15 @@ class _ReservasScreenState extends State<ReservasScreen> {
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              color: const Color(0xFF13131F),
-              border: Border.all(color: Colors.white.withOpacity(0.08)),
+              color: context.paleta.superficieAlta,
+              border: Border.all(color: context.paleta.texto.withOpacity(0.08)),
               borderRadius: BorderRadius.circular(11),
             ),
             child: Center(
               child: Text(
                 letraEspacio,
-                style: const TextStyle(
-                  color: Color(0xFF2A3A50),
+                style: TextStyle(
+                  color: context.paleta.deshabilitado,
                   fontSize: 13,
                   fontWeight: FontWeight.w800,
                 ),
@@ -587,8 +594,8 @@ class _ReservasScreenState extends State<ReservasScreen> {
               children: [
                 Text(
                   'Espacio $codigo · $seccion',
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: context.paleta.texto,
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
@@ -596,8 +603,8 @@ class _ReservasScreenState extends State<ReservasScreen> {
                 const SizedBox(height: 1),
                 Text(
                   '${reserva['fecha']} · ${reserva['horaInicio']}',
-                  style: const TextStyle(
-                    color: Color(0xFF3D6E9E),
+                  style: TextStyle(
+                    color: context.paleta.textoTenue,
                     fontSize: 10,
                   ),
                 ),
@@ -608,12 +615,12 @@ class _ReservasScreenState extends State<ReservasScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
             decoration: BoxDecoration(
               color: esCancelada
-                  ? const Color(0xFFEF4444).withOpacity(0.12)
-                  : const Color(0xFF22C55E).withOpacity(0.12),
+                  ? context.paleta.error.withOpacity(0.12)
+                  : context.paleta.exito.withOpacity(0.12),
               border: Border.all(
                 color: esCancelada
-                    ? const Color(0xFFEF4444).withOpacity(0.2)
-                    : const Color(0xFF22C55E).withOpacity(0.2),
+                    ? context.paleta.error.withOpacity(0.2)
+                    : context.paleta.exito.withOpacity(0.2),
               ),
               borderRadius: BorderRadius.circular(99),
             ),
@@ -621,8 +628,8 @@ class _ReservasScreenState extends State<ReservasScreen> {
               _getEstadoTexto(estado),
               style: TextStyle(
                 color: esCancelada
-                    ? const Color(0xFFF87171)
-                    : const Color(0xFF22C55E),
+                    ? context.paleta.errorTexto
+                    : context.paleta.exito,
                 fontSize: 9,
                 fontWeight: FontWeight.w700,
               ),

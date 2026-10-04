@@ -6,7 +6,9 @@ import '../config/documentos.dart';
 import '../services/auth_service.dart';
 import '../widgets/boton_volver.dart';
 import '../widgets/seccion.dart';
+import '../widgets/selector_tema.dart';
 import 'documento_screen.dart';
+import '../theme/paleta.dart';
 
 class ConfiguracionScreen extends StatefulWidget {
   const ConfiguracionScreen({super.key});
@@ -18,24 +20,30 @@ class ConfiguracionScreen extends StatefulWidget {
 /// Estado del permiso de ubicación, para mostrarlo y saber a qué ajuste
 /// llevar al usuario.
 enum _EstadoUbicacion {
-  revisando('Revisando…', Color(0xFF6B8FB5)),
-  lista('Activa y precisa', Color(0xFF22C55E)),
-  aproximada('Solo aproximada', Color(0xFFFBBF24)),
-  gpsApagado('GPS apagado', Color(0xFFFBBF24)),
-  sinPermiso('Sin permiso', Color(0xFFF87171));
+  revisando('Revisando…'),
+  lista('Activa y precisa'),
+  aproximada('Solo aproximada'),
+  gpsApagado('GPS apagado'),
+  sinPermiso('Sin permiso');
 
-  const _EstadoUbicacion(this.texto, this.color);
+  const _EstadoUbicacion(this.texto);
 
   final String texto;
-  final Color color;
+
+  Color color(Paleta p) => switch (this) {
+    revisando => p.textoAtenuado,
+    lista => p.exito,
+    aproximada || gpsApagado => p.aviso,
+    sinPermiso => p.errorTexto,
+  };
 }
 
 class _ConfiguracionScreenState extends State<ConfiguracionScreen>
     with WidgetsBindingObserver {
-  static const _azul = Color(0xFF5B9BD5);
-  static const _verde = Color(0xFF22C55E);
-  static const _morado = Color(0xFFA78BFA);
-  static const _naranja = Color(0xFFFB923C);
+  Color get _azul => context.paleta.primarioClaro;
+  Color get _verde => context.paleta.exito;
+  Color get _morado => context.paleta.morado;
+  Color get _naranja => context.paleta.naranja;
 
   final _authService = AuthService();
   _EstadoUbicacion _ubicacion = _EstadoUbicacion.revisando;
@@ -144,9 +152,9 @@ class _ConfiguracionScreenState extends State<ConfiguracionScreen>
     bool isLoading = false;
 
     // ✅ Variables para mostrar/ocultar contraseñas
-    bool _showCurrentPass = false;
-    bool _showNewPass = false;
-    bool _showConfirmPass = false;
+    bool showCurrentPass = false;
+    bool showNewPass = false;
+    bool showConfirmPass = false;
 
     showDialog(
       context: context,
@@ -154,14 +162,14 @@ class _ConfiguracionScreenState extends State<ConfiguracionScreen>
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) {
           return AlertDialog(
-            backgroundColor: const Color(0xFF1A1A2A),
+            backgroundColor: context.paleta.superficie,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
             ),
-            title: const Text(
+            title: Text(
               'Cambiar contraseña',
               style: TextStyle(
-                color: Colors.white,
+                color: context.paleta.texto,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -171,14 +179,14 @@ class _ConfiguracionScreenState extends State<ConfiguracionScreen>
                 // ✅ Contraseña actual con ojo
                 TextField(
                   controller: currentPassController,
-                  obscureText: !_showCurrentPass,
-                  style: const TextStyle(color: Colors.white),
+                  obscureText: !showCurrentPass,
+                  style: TextStyle(color: context.paleta.texto),
                   decoration: InputDecoration(
                     hintText: 'Contraseña actual',
                     hintStyle: TextStyle(color: Colors.grey.shade600),
                     suffixIcon: IconButton(
                       icon: Icon(
-                        _showCurrentPass
+                        showCurrentPass
                             ? Icons.visibility
                             : Icons.visibility_off,
                         color: Colors.grey.shade500,
@@ -186,7 +194,7 @@ class _ConfiguracionScreenState extends State<ConfiguracionScreen>
                       ),
                       onPressed: () {
                         setDialogState(() {
-                          _showCurrentPass = !_showCurrentPass;
+                          showCurrentPass = !showCurrentPass;
                         });
                       },
                     ),
@@ -204,20 +212,20 @@ class _ConfiguracionScreenState extends State<ConfiguracionScreen>
                 // ✅ Nueva contraseña con ojo
                 TextField(
                   controller: nuevaPassController,
-                  obscureText: !_showNewPass,
-                  style: const TextStyle(color: Colors.white),
+                  obscureText: !showNewPass,
+                  style: TextStyle(color: context.paleta.texto),
                   decoration: InputDecoration(
                     hintText: 'Nueva contraseña',
                     hintStyle: TextStyle(color: Colors.grey.shade600),
                     suffixIcon: IconButton(
                       icon: Icon(
-                        _showNewPass ? Icons.visibility : Icons.visibility_off,
+                        showNewPass ? Icons.visibility : Icons.visibility_off,
                         color: Colors.grey.shade500,
                         size: 20,
                       ),
                       onPressed: () {
                         setDialogState(() {
-                          _showNewPass = !_showNewPass;
+                          showNewPass = !showNewPass;
                         });
                       },
                     ),
@@ -235,14 +243,14 @@ class _ConfiguracionScreenState extends State<ConfiguracionScreen>
                 // ✅ Confirmar contraseña con ojo
                 TextField(
                   controller: confirmPassController,
-                  obscureText: !_showConfirmPass,
-                  style: const TextStyle(color: Colors.white),
+                  obscureText: !showConfirmPass,
+                  style: TextStyle(color: context.paleta.texto),
                   decoration: InputDecoration(
                     hintText: 'Confirmar nueva contraseña',
                     hintStyle: TextStyle(color: Colors.grey.shade600),
                     suffixIcon: IconButton(
                       icon: Icon(
-                        _showConfirmPass
+                        showConfirmPass
                             ? Icons.visibility
                             : Icons.visibility_off,
                         color: Colors.grey.shade500,
@@ -250,7 +258,7 @@ class _ConfiguracionScreenState extends State<ConfiguracionScreen>
                       ),
                       onPressed: () {
                         setDialogState(() {
-                          _showConfirmPass = !_showConfirmPass;
+                          showConfirmPass = !showConfirmPass;
                         });
                       },
                     ),
@@ -269,9 +277,9 @@ class _ConfiguracionScreenState extends State<ConfiguracionScreen>
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text(
+                child: Text(
                   'Cancelar',
-                  style: TextStyle(color: Color(0xFF3D6E9E)),
+                  style: TextStyle(color: context.paleta.textoTenue),
                 ),
               ),
               ElevatedButton(
@@ -347,18 +355,18 @@ class _ConfiguracionScreenState extends State<ConfiguracionScreen>
                         }
                       },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2171E5),
+                  backgroundColor: context.paleta.primario,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
                 child: isLoading
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 20,
                         height: 20,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: context.paleta.sobrePrimario,
                         ),
                       )
                     : const Text('Actualizar'),
@@ -384,34 +392,37 @@ class _ConfiguracionScreenState extends State<ConfiguracionScreen>
     final correo = _authService.usuarioActual?.email ?? '';
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0F),
+      backgroundColor: context.paleta.fondo,
       body: Column(
         children: [
           Container(
             width: double.infinity,
-            color: const Color(0xFF0D1B3E),
-            child: const SafeArea(
+            color: context.paleta.cabecera,
+            child: SafeArea(
               bottom: false,
               child: Padding(
-                padding: EdgeInsets.fromLTRB(18, 8, 18, 18),
+                padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    BotonVolver(color: Color(0xFF4A7FA5)),
-                    SizedBox(height: 6),
+                    BotonVolver(color: context.paleta.textoAtenuado),
+                    const SizedBox(height: 6),
                     Text(
                       'Configuración',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: context.paleta.texto,
                         fontSize: 19,
                         fontWeight: FontWeight.w900,
                         letterSpacing: -0.3,
                       ),
                     ),
-                    SizedBox(height: 2),
+                    const SizedBox(height: 2),
                     Text(
-                      'Tu cuenta, permisos e información de la app',
-                      style: TextStyle(color: Color(0xFF6B8FB5), fontSize: 11),
+                      'Tu cuenta, apariencia, permisos e información',
+                      style: TextStyle(
+                        color: context.paleta.textoAtenuado,
+                        fontSize: 11,
+                      ),
                     ),
                   ],
                 ),
@@ -432,9 +443,9 @@ class _ConfiguracionScreenState extends State<ConfiguracionScreen>
                       titulo: 'Correo institucional',
                       subtitulo: correo,
                       color: _azul,
-                      extremo: const Icon(
+                      extremo: Icon(
                         Icons.lock_outline,
-                        color: Color(0xFF3A3A50),
+                        color: context.paleta.deshabilitado,
                         size: 15,
                       ),
                     ),
@@ -449,6 +460,13 @@ class _ConfiguracionScreenState extends State<ConfiguracionScreen>
                 ),
                 const SizedBox(height: 12),
                 TarjetaSeccion(
+                  icono: Icons.palette_outlined,
+                  titulo: 'Apariencia',
+                  color: context.paleta.primarioClaro,
+                  children: const [SelectorTema()],
+                ),
+                const SizedBox(height: 12),
+                TarjetaSeccion(
                   icono: Icons.location_on_outlined,
                   titulo: 'Ubicación',
                   color: _verde,
@@ -457,7 +475,7 @@ class _ConfiguracionScreenState extends State<ConfiguracionScreen>
                       icono: Icons.my_location,
                       titulo: 'Permiso de ubicación',
                       subtitulo: _ayudaUbicacion,
-                      color: _ubicacion.color,
+                      color: _ubicacion.color(context.paleta),
                       alPulsar: _ubicacion == _EstadoUbicacion.lista
                           ? null
                           : _corregirUbicacion,
@@ -467,13 +485,15 @@ class _ConfiguracionScreenState extends State<ConfiguracionScreen>
                           vertical: 3,
                         ),
                         decoration: BoxDecoration(
-                          color: _ubicacion.color.withOpacity(0.12),
+                          color: _ubicacion
+                              .color(context.paleta)
+                              .withOpacity(0.12),
                           borderRadius: BorderRadius.circular(99),
                         ),
                         child: Text(
                           _ubicacion.texto,
                           style: TextStyle(
-                            color: _ubicacion.color,
+                            color: _ubicacion.color(context.paleta),
                             fontSize: 10,
                             fontWeight: FontWeight.w700,
                           ),
@@ -503,13 +523,13 @@ class _ConfiguracionScreenState extends State<ConfiguracionScreen>
                       subtitulo: _version ?? '…',
                       color: _morado,
                     ),
-                    const ItemSeccion(
+                    ItemSeccion(
                       icono: Icons.school_outlined,
                       titulo: AppInfo.institucion,
                       subtitulo: '${AppInfo.sede} · Proyecto académico',
                       color: _morado,
                     ),
-                    const ItemSeccion(
+                    ItemSeccion(
                       icono: Icons.map_outlined,
                       titulo: 'Mapas y rutas',
                       subtitulo: '© TomTom · © colaboradores de OpenStreetMap',

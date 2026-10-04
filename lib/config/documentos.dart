@@ -38,7 +38,7 @@ class Documentos {
     titulo: 'Guía de uso',
     subtitulo: 'Cómo reservar y usar el parqueadero con GeoPark',
     secciones: [
-      SeccionDocumento(
+      const SeccionDocumento(
         '1. Antes de reservar',
         'Activa la ubicación del celular con la opción "Usar ubicación '
             'precisa". GeoPark la necesita para calcular cuánto tardas en '
@@ -60,17 +60,17 @@ class Documentos {
             'la app te guía por las calles, te dice cuánto te falta y te avisa '
             'si vas justo o si ya no alcanzas.',
       ),
-      SeccionDocumento(
+      const SeccionDocumento(
         '4. Entrar',
         'Muestra tu código QR al personal de la entrada. Al escanearlo queda '
             'registrada tu entrada y el espacio pasa a "ocupado".',
       ),
-      SeccionDocumento(
+      const SeccionDocumento(
         '5. Salir',
         'Al salir, muestra de nuevo el mismo código QR. Al escanearlo queda '
             'registrada tu salida y el espacio vuelve a estar disponible.',
       ),
-      SeccionDocumento(
+      const SeccionDocumento(
         'Si no vas a llegar',
         'Cancela la reserva desde la pestaña QR para que otra persona pueda '
             'usar el espacio. Si no la cancelas y no llegas a tiempo, la '

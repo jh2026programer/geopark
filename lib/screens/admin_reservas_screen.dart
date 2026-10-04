@@ -4,6 +4,7 @@ import '../models/reserva.dart';
 import '../models/usuario.dart';
 import '../services/reserva_service.dart';
 import '../services/usuario_service.dart';
+import '../theme/paleta.dart';
 
 class AdminReservasScreen extends StatefulWidget {
   const AdminReservasScreen({super.key});
@@ -168,20 +169,26 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1A2A),
-        title: const Text(
+        backgroundColor: context.paleta.superficie,
+        title: Text(
           'Cancelar reserva',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          style: TextStyle(
+            color: context.paleta.texto,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         content: Text(
           '¿Estás seguro de cancelar la reserva de $estudiante?',
-          style: const TextStyle(color: Color(0xFF9AB8D4)),
+          style: TextStyle(color: context.paleta.textoSecundario),
         ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('No', style: TextStyle(color: Color(0xFF3D6E9E))),
+            child: Text(
+              'No',
+              style: TextStyle(color: context.paleta.textoTenue),
+            ),
           ),
           ElevatedButton(
             onPressed: () {
@@ -189,14 +196,14 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
               _cancelarReserva(reservaId, espacio, usuarioId);
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFEF4444),
+              backgroundColor: context.paleta.error,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
             ),
-            child: const Text(
+            child: Text(
               'Sí, cancelar',
-              style: TextStyle(color: Colors.white),
+              style: TextStyle(color: context.paleta.sobrePrimario),
             ),
           ),
         ],
@@ -208,10 +215,13 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1A2A),
-        title: const Text(
+        backgroundColor: context.paleta.superficie,
+        title: Text(
           'Código QR',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          style: TextStyle(
+            color: context.paleta.texto,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -222,12 +232,15 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(16),
               ),
-              child: Icon(Icons.qr_code, size: 120, color: Colors.black),
+              child: const Icon(Icons.qr_code, size: 120, color: Colors.black),
             ),
             const SizedBox(height: 12),
             Text(
               'Reserva ID: $reservaId',
-              style: const TextStyle(color: Color(0xFF4A7FA5), fontSize: 11),
+              style: TextStyle(
+                color: context.paleta.textoAtenuado,
+                fontSize: 11,
+              ),
             ),
           ],
         ),
@@ -235,9 +248,9 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text(
+            child: Text(
               'Cerrar',
-              style: TextStyle(color: Color(0xFF2171E5)),
+              style: TextStyle(color: context.paleta.primario),
             ),
           ),
         ],
@@ -250,18 +263,18 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
     final totalActivas = _reservas.length;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0F),
+      backgroundColor: context.paleta.fondo,
       body: RefreshIndicator(
         onRefresh: _cargarReservas,
-        color: const Color(0xFF2171E5),
-        backgroundColor: const Color(0xFF1A1A2A),
+        color: context.paleta.primario,
+        backgroundColor: context.paleta.superficie,
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
             // Topbar
             SliverToBoxAdapter(
               child: Container(
-                decoration: const BoxDecoration(color: Color(0xFF0D1B3E)),
+                decoration: BoxDecoration(color: context.paleta.cabecera),
                 child: Stack(
                   children: [
                     // Glow effects
@@ -272,7 +285,7 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
                         width: 160,
                         height: 160,
                         decoration: BoxDecoration(
-                          color: const Color(0xFF2171E5).withOpacity(0.18),
+                          color: context.paleta.primario.withOpacity(0.18),
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -284,7 +297,7 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
                         width: 100,
                         height: 100,
                         decoration: BoxDecoration(
-                          color: const Color(0xFF0A3A8C).withOpacity(0.25),
+                          color: context.paleta.degradadoB.withOpacity(0.25),
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -295,20 +308,20 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
+                            Text(
                               'Reservas activas',
                               style: TextStyle(
-                                color: Colors.white,
+                                color: context.paleta.texto,
                                 fontSize: 19,
                                 fontWeight: FontWeight.w900,
                                 letterSpacing: -0.3,
                               ),
                             ),
                             const SizedBox(height: 2),
-                            const Text(
+                            Text(
                               'Gestión en tiempo real',
                               style: TextStyle(
-                                color: Color(0xFF3D6E9E),
+                                color: context.paleta.textoTenue,
                                 fontSize: 11,
                               ),
                             ),
@@ -318,13 +331,13 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
                                 _buildPill(
                                   icon: Icons.circle,
                                   label: '$totalActivas en curso',
-                                  color: const Color(0xFF22C55E),
+                                  color: context.paleta.exito,
                                 ),
                                 const SizedBox(width: 8),
                                 _buildPill(
                                   icon: Icons.access_time,
                                   label: 'Actualizado ahora',
-                                  color: const Color(0xFF5B9BD5),
+                                  color: context.paleta.primarioClaro,
                                 ),
                               ],
                             ),
@@ -338,9 +351,11 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
             ),
             // Lista de reservas
             if (_isLoading)
-              const SliverFillRemaining(
+              SliverFillRemaining(
                 child: Center(
-                  child: CircularProgressIndicator(color: Color(0xFF2171E5)),
+                  child: CircularProgressIndicator(
+                    color: context.paleta.primario,
+                  ),
                 ),
               )
             else if (_reservas.isEmpty)
@@ -353,32 +368,32 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
                         width: 70,
                         height: 70,
                         decoration: BoxDecoration(
-                          color: const Color(0xFF1A1A2A),
+                          color: context.paleta.superficie,
                           border: Border.all(
-                            color: Colors.white.withOpacity(0.06),
+                            color: context.paleta.texto.withOpacity(0.06),
                           ),
                           borderRadius: BorderRadius.circular(22),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.event_busy,
-                          color: Color(0xFF2A2A3D),
+                          color: context.paleta.divisor,
                           size: 34,
                         ),
                       ),
                       const SizedBox(height: 14),
-                      const Text(
+                      Text(
                         'No hay reservas activas',
                         style: TextStyle(
-                          color: Colors.white,
+                          color: context.paleta.texto,
                           fontSize: 15,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
                       const SizedBox(height: 6),
-                      const Text(
+                      Text(
                         'Las reservas aparecerán aquí cuando los estudiantes reserven',
                         style: TextStyle(
-                          color: Color(0xFF3D6E9E),
+                          color: context.paleta.textoTenue,
                           fontSize: 12,
                         ),
                       ),
@@ -465,8 +480,8 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFF132952),
-        border: Border.all(color: const Color(0xFF2171E5).withOpacity(0.2)),
+        color: context.paleta.destacada,
+        border: Border.all(color: context.paleta.primario.withOpacity(0.2)),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
@@ -480,8 +495,8 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
               children: [
                 Text(
                   'Espacio $espacio · $sotano',
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: context.paleta.texto,
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.2,
@@ -494,12 +509,12 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
                   ),
                   decoration: BoxDecoration(
                     color: isActiva
-                        ? const Color(0xFF22C55E).withOpacity(0.12)
-                        : const Color(0xFFF59E0B).withOpacity(0.12),
+                        ? context.paleta.exito.withOpacity(0.12)
+                        : context.paleta.aviso.withOpacity(0.12),
                     border: Border.all(
                       color: isActiva
-                          ? const Color(0xFF22C55E).withOpacity(0.25)
-                          : const Color(0xFFF59E0B).withOpacity(0.25),
+                          ? context.paleta.exito.withOpacity(0.25)
+                          : context.paleta.aviso.withOpacity(0.25),
                     ),
                     borderRadius: BorderRadius.circular(99),
                   ),
@@ -510,8 +525,8 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
                         height: 5,
                         decoration: BoxDecoration(
                           color: isActiva
-                              ? const Color(0xFF22C55E)
-                              : const Color(0xFFF59E0B),
+                              ? context.paleta.exito
+                              : context.paleta.aviso,
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -520,8 +535,8 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
                         estado.toUpperCase(),
                         style: TextStyle(
                           color: isActiva
-                              ? const Color(0xFF22C55E)
-                              : const Color(0xFFF59E0B),
+                              ? context.paleta.exito
+                              : context.paleta.aviso,
                           fontSize: 9,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 0.5,
@@ -571,7 +586,7 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
                       ),
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2171E5),
+                      backgroundColor: context.paleta.primario,
                       padding: const EdgeInsets.symmetric(vertical: 9),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
@@ -593,12 +608,12 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
                       ),
                     ),
                     style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: Color(0xFFEF4444)),
+                      side: BorderSide(color: context.paleta.error),
                       padding: const EdgeInsets.symmetric(vertical: 9),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      foregroundColor: const Color(0xFFF87171),
+                      foregroundColor: context.paleta.errorTexto,
                     ),
                   ),
                 ),
@@ -613,18 +628,18 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
   Widget _infoRow(IconData icon, String label, String value) {
     return Row(
       children: [
-        Icon(icon, color: const Color(0xFF3D6E9E), size: 14),
+        Icon(icon, color: context.paleta.textoTenue, size: 14),
         const SizedBox(width: 9),
         Text(
           label,
-          style: const TextStyle(color: Color(0xFF4A7FA5), fontSize: 11),
+          style: TextStyle(color: context.paleta.textoAtenuado, fontSize: 11),
         ),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
             value,
-            style: const TextStyle(
-              color: Color(0xFFC8DFF5),
+            style: TextStyle(
+              color: context.paleta.textoClaro,
               fontSize: 11,
               fontWeight: FontWeight.w600,
             ),

@@ -3,6 +3,7 @@ import 'ajustes_screen.dart';
 import 'gestion_espacios_screen.dart';
 import 'gestion_usuarios_screen.dart';
 import 'historial_auditoria_screen.dart';
+import '../theme/paleta.dart';
 
 /// Pestaña "Gestión" del panel admin, solo para `super_admin`: cuentas
 /// (roles y suspensiones), espacios (CRUD + override), historial de auditoría
@@ -15,24 +16,27 @@ class GestionScreen extends StatelessWidget {
     return DefaultTabController(
       length: 4,
       child: Scaffold(
-        backgroundColor: const Color(0xFF0A0A0F),
+        backgroundColor: context.paleta.fondo,
         appBar: AppBar(
-          backgroundColor: const Color(0xFF0D1B3E),
+          backgroundColor: context.paleta.cabecera,
           automaticallyImplyLeading: false,
-          title: const Text(
+          title: Text(
             'Gestión',
             style: TextStyle(
-              color: Colors.white,
+              color: context.paleta.texto,
               fontSize: 17,
               fontWeight: FontWeight.w800,
             ),
           ),
-          bottom: const TabBar(
-            indicatorColor: Color(0xFF2171E5),
-            labelColor: Colors.white,
-            unselectedLabelColor: Color(0xFF5B9BD5),
-            labelStyle: TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
-            tabs: [
+          bottom: TabBar(
+            indicatorColor: context.paleta.primario,
+            labelColor: context.paleta.texto,
+            unselectedLabelColor: context.paleta.primarioClaro,
+            labelStyle: const TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 12,
+            ),
+            tabs: const [
               Tab(icon: Icon(Icons.people_outline, size: 18), text: 'Cuentas'),
               Tab(icon: Icon(Icons.local_parking, size: 18), text: 'Espacios'),
               Tab(icon: Icon(Icons.history, size: 18), text: 'Historial'),

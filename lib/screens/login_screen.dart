@@ -4,6 +4,7 @@ import '../services/auth_service.dart';
 import '../services/usuario_service.dart';
 import 'register_screen.dart';
 import 'olvide_contrasena_screen.dart';
+import '../theme/paleta.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
@@ -93,7 +94,7 @@ class _AuthScreenState extends State<AuthScreen> {
     final keyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0F),
+      backgroundColor: context.paleta.fondo,
       resizeToAvoidBottomInset: true,
       body: SafeArea(
         child: LayoutBuilder(
@@ -111,8 +112,8 @@ class _AuthScreenState extends State<AuthScreen> {
                       Expanded(
                         flex: keyboardOpen ? 1 : 2,
                         child: Container(
-                          decoration: const BoxDecoration(
-                            color: Color(0xFF060D1E),
+                          decoration: BoxDecoration(
+                            color: context.paleta.fondoDegradado,
                           ),
                           child: Stack(
                             children: [
@@ -124,9 +125,13 @@ class _AuthScreenState extends State<AuthScreen> {
                                   width: 260,
                                   height: 260,
                                   decoration: BoxDecoration(
-                                    color: const Color(
-                                      0xFF0D2D6E,
-                                    ).withOpacity(0.6),
+                                    color: context.paleta.esOscura
+                                        ? context.paleta.degradadoB.withOpacity(
+                                            0.6,
+                                          )
+                                        : context.paleta.degradadoA.withOpacity(
+                                            0.45,
+                                          ),
                                     shape: BoxShape.circle,
                                   ),
                                 ),
@@ -139,9 +144,8 @@ class _AuthScreenState extends State<AuthScreen> {
                                   width: 200,
                                   height: 200,
                                   decoration: BoxDecoration(
-                                    color: const Color(
-                                      0xFF1A4FA0,
-                                    ).withOpacity(0.35),
+                                    color: context.paleta.degradadoA
+                                        .withOpacity(0.35),
                                     shape: BoxShape.circle,
                                   ),
                                 ),
@@ -154,9 +158,8 @@ class _AuthScreenState extends State<AuthScreen> {
                                   width: 160,
                                   height: 160,
                                   decoration: BoxDecoration(
-                                    color: const Color(
-                                      0xFF0A1F55,
-                                    ).withOpacity(0.5),
+                                    color: context.paleta.degradadoB
+                                        .withOpacity(0.5),
                                     shape: BoxShape.circle,
                                   ),
                                 ),
@@ -166,7 +169,9 @@ class _AuthScreenState extends State<AuthScreen> {
                                 child: Opacity(
                                   opacity: 0.06,
                                   child: CustomPaint(
-                                    painter: GridPatternPainter(),
+                                    painter: GridPatternPainter(
+                                      context.paleta.texto,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -182,8 +187,11 @@ class _AuthScreenState extends State<AuthScreen> {
                                       begin: Alignment.topCenter,
                                       end: Alignment.bottomCenter,
                                       colors: [
-                                        Colors.transparent,
-                                        const Color(0xFF0A0A0F),
+                                        // El mismo color transparente: con
+                                        // Colors.transparent (negro) se veía
+                                        // una franja gris en el tema claro.
+                                        context.paleta.fondo.withOpacity(0),
+                                        context.paleta.fondo,
                                       ],
                                     ),
                                   ),
@@ -199,38 +207,36 @@ class _AuthScreenState extends State<AuthScreen> {
                                       width: 64,
                                       height: 64,
                                       decoration: BoxDecoration(
-                                        color: const Color(
-                                          0xFF2171E5,
-                                        ).withOpacity(0.2),
+                                        color: context.paleta.primario
+                                            .withOpacity(0.2),
                                         border: Border.all(
-                                          color: const Color(
-                                            0xFF2171E5,
-                                          ).withOpacity(0.4),
+                                          color: context.paleta.primario
+                                              .withOpacity(0.4),
                                           width: 1.5,
                                         ),
                                         borderRadius: BorderRadius.circular(20),
                                       ),
-                                      child: const Icon(
+                                      child: Icon(
                                         Icons.directions_car,
-                                        color: Colors.white,
+                                        color: context.paleta.texto,
                                         size: 36,
                                       ),
                                     ),
                                     const SizedBox(height: 10),
-                                    const Text(
+                                    Text(
                                       'GeoPark',
                                       style: TextStyle(
                                         fontSize: 20,
                                         fontWeight: FontWeight.w900,
-                                        color: Colors.white,
+                                        color: context.paleta.texto,
                                         letterSpacing: -0.3,
                                       ),
                                     ),
-                                    const Text(
+                                    Text(
                                       'PARQUEADERO UTS',
                                       style: TextStyle(
                                         fontSize: 9,
-                                        color: Color(0xFF3D6E9E),
+                                        color: context.paleta.textoTenue,
                                         letterSpacing: 2.5,
                                         fontWeight: FontWeight.w600,
                                       ),
@@ -271,22 +277,22 @@ class _AuthScreenState extends State<AuthScreen> {
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
                             // Título centrado (sin mano)
-                            const Text(
+                            Text(
                               'Bienvenido',
                               style: TextStyle(
                                 fontSize: 24,
                                 fontWeight: FontWeight.w900,
-                                color: Colors.white,
+                                color: context.paleta.texto,
                                 letterSpacing: -0.4,
                               ),
                             ),
                             const SizedBox(height: 4),
-                            const Text(
+                            Text(
                               'Inicia sesión con tu correo institucional',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 11,
-                                color: Color(0xFF3D6E9E),
+                                color: context.paleta.textoTenue,
                               ),
                             ),
                             const SizedBox(height: 24),
@@ -322,11 +328,11 @@ class _AuthScreenState extends State<AuthScreen> {
                                 style: TextButton.styleFrom(
                                   padding: EdgeInsets.zero,
                                 ),
-                                child: const Text(
+                                child: Text(
                                   '¿Olvidaste tu contraseña?',
                                   style: TextStyle(
                                     fontSize: 11,
-                                    color: Color(0xFF2171E5),
+                                    color: context.paleta.primario,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
@@ -339,7 +345,7 @@ class _AuthScreenState extends State<AuthScreen> {
                               child: ElevatedButton(
                                 onPressed: isLoading ? null : _login,
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF2171E5),
+                                  backgroundColor: context.paleta.primario,
                                   padding: const EdgeInsets.symmetric(
                                     vertical: 14,
                                   ),
@@ -349,30 +355,31 @@ class _AuthScreenState extends State<AuthScreen> {
                                   elevation: 0,
                                 ),
                                 child: isLoading
-                                    ? const SizedBox(
+                                    ? SizedBox(
                                         height: 20,
                                         width: 20,
                                         child: CircularProgressIndicator(
-                                          color: Colors.white,
+                                          color: context.paleta.sobrePrimario,
                                           strokeWidth: 2,
                                         ),
                                       )
-                                    : const Row(
+                                    : Row(
                                         mainAxisAlignment:
                                             MainAxisAlignment.center,
                                         children: [
                                           Icon(
                                             Icons.login,
-                                            color: Colors.white,
+                                            color: context.paleta.sobrePrimario,
                                             size: 18,
                                           ),
-                                          SizedBox(width: 8),
+                                          const SizedBox(width: 8),
                                           Text(
                                             'Iniciar sesión',
                                             style: TextStyle(
                                               fontSize: 14,
                                               fontWeight: FontWeight.w800,
-                                              color: Colors.white,
+                                              color:
+                                                  context.paleta.sobrePrimario,
                                             ),
                                           ),
                                         ],
@@ -385,7 +392,9 @@ class _AuthScreenState extends State<AuthScreen> {
                               children: [
                                 Expanded(
                                   child: Divider(
-                                    color: Colors.white.withOpacity(0.08),
+                                    color: context.paleta.texto.withOpacity(
+                                      0.08,
+                                    ),
                                   ),
                                 ),
                                 Padding(
@@ -396,13 +405,17 @@ class _AuthScreenState extends State<AuthScreen> {
                                     'o',
                                     style: TextStyle(
                                       fontSize: 10,
-                                      color: Colors.white.withOpacity(0.3),
+                                      color: context.paleta.texto.withOpacity(
+                                        0.3,
+                                      ),
                                     ),
                                   ),
                                 ),
                                 Expanded(
                                   child: Divider(
-                                    color: Colors.white.withOpacity(0.08),
+                                    color: context.paleta.texto.withOpacity(
+                                      0.08,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -415,9 +428,9 @@ class _AuthScreenState extends State<AuthScreen> {
                                 onPressed: _irARegistro,
                                 style: OutlinedButton.styleFrom(
                                   side: BorderSide(
-                                    color: const Color(
-                                      0xFF2171E5,
-                                    ).withOpacity(0.35),
+                                    color: context.paleta.primario.withOpacity(
+                                      0.35,
+                                    ),
                                   ),
                                   padding: const EdgeInsets.symmetric(
                                     vertical: 14,
@@ -426,21 +439,21 @@ class _AuthScreenState extends State<AuthScreen> {
                                     borderRadius: BorderRadius.circular(16),
                                   ),
                                 ),
-                                child: const Row(
+                                child: Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
                                     Icon(
                                       Icons.person_add,
-                                      color: Color(0xFF5B9BD5),
+                                      color: context.paleta.primarioClaro,
                                       size: 18,
                                     ),
-                                    SizedBox(width: 8),
+                                    const SizedBox(width: 8),
                                     Text(
                                       'Crear cuenta nueva',
                                       style: TextStyle(
                                         fontSize: 14,
                                         fontWeight: FontWeight.w600,
-                                        color: Color(0xFF5B9BD5),
+                                        color: context.paleta.primarioClaro,
                                       ),
                                     ),
                                   ],
@@ -465,18 +478,18 @@ class _AuthScreenState extends State<AuthScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.07),
-        border: Border.all(color: Colors.white.withOpacity(0.1)),
+        color: context.paleta.texto.withOpacity(0.07),
+        border: Border.all(color: context.paleta.texto.withOpacity(0.1)),
         borderRadius: BorderRadius.circular(99),
       ),
       child: Row(
         children: [
-          Icon(icon, color: const Color(0xFF5B9BD5), size: 10),
+          Icon(icon, color: context.paleta.primarioClaro, size: 10),
           const SizedBox(width: 4),
           Text(
             label,
-            style: const TextStyle(
-              color: Color(0xFF9AB8D4),
+            style: TextStyle(
+              color: context.paleta.textoSecundario,
               fontSize: 9,
               fontWeight: FontWeight.w500,
             ),
@@ -501,10 +514,10 @@ class _AuthScreenState extends State<AuthScreen> {
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 10,
             fontWeight: FontWeight.w700,
-            color: Color(0xFF3D6E9E),
+            color: context.paleta.textoTenue,
             letterSpacing: 0.8,
           ),
         ),
@@ -512,22 +525,24 @@ class _AuthScreenState extends State<AuthScreen> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            color: const Color(0xFF13131F),
-            border: Border.all(color: Colors.white.withOpacity(0.06)),
+            color: context.paleta.superficieAlta,
+            border: Border.all(color: context.paleta.texto.withOpacity(0.06)),
             borderRadius: BorderRadius.circular(14),
           ),
           child: Row(
             children: [
-              Icon(icon, color: const Color(0xFF2171E5), size: 18),
+              Icon(icon, color: context.paleta.primario, size: 18),
               const SizedBox(width: 12),
               Expanded(
                 child: TextField(
                   controller: controller,
                   obscureText: obscure && isObscure,
-                  style: const TextStyle(color: Colors.white, fontSize: 13),
+                  style: TextStyle(color: context.paleta.texto, fontSize: 13),
                   decoration: InputDecoration(
                     hintText: hint,
-                    hintStyle: TextStyle(color: Colors.white.withOpacity(0.25)),
+                    hintStyle: TextStyle(
+                      color: context.paleta.texto.withOpacity(0.25),
+                    ),
                     border: InputBorder.none,
                     isDense: true,
                     contentPadding: EdgeInsets.zero,
@@ -539,7 +554,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   onTap: obscureToggle,
                   child: Icon(
                     isObscure ? Icons.visibility_off : Icons.visibility,
-                    color: Colors.white.withOpacity(0.3),
+                    color: context.paleta.texto.withOpacity(0.3),
                     size: 18,
                   ),
                 ),
@@ -553,10 +568,14 @@ class _AuthScreenState extends State<AuthScreen> {
 
 // Painter para el grid del fondo
 class GridPatternPainter extends CustomPainter {
+  GridPatternPainter(this.color);
+
+  final Color color;
+
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = Colors.white.withOpacity(0.3)
+      ..color = color.withOpacity(0.3)
       ..strokeWidth = 0.5
       ..style = PaintingStyle.stroke;
 
@@ -569,5 +588,6 @@ class GridPatternPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant GridPatternPainter oldDelegate) =>
+      oldDelegate.color != color;
 }

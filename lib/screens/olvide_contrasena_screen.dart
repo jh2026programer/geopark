@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../utils/correo_institucional.dart';
 import '../services/auth_service.dart';
 import '../widgets/boton_volver.dart';
+import '../theme/paleta.dart';
 
 class OlvideContrasenaScreen extends StatefulWidget {
   const OlvideContrasenaScreen({super.key});
@@ -46,7 +47,7 @@ class _OlvideContrasenaScreenState extends State<OlvideContrasenaScreen> {
           context: context,
           barrierDismissible: false,
           builder: (context) => AlertDialog(
-            backgroundColor: const Color(0xFF13131F),
+            backgroundColor: context.paleta.superficieAlta,
             title: const Icon(
               Icons.check_circle,
               color: Colors.green,
@@ -55,24 +56,27 @@ class _OlvideContrasenaScreenState extends State<OlvideContrasenaScreen> {
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
+                Text(
                   'Enlace enviado',
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
-                    color: Colors.white,
+                    color: context.paleta.texto,
                   ),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   'Revisa tu correo $email',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Color(0xFF9AB8D4)),
+                  style: TextStyle(color: context.paleta.textoSecundario),
                 ),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'Sigue las instrucciones para recuperar tu contraseña',
-                  style: TextStyle(fontSize: 12, color: Color(0xFF3D6E9E)),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: context.paleta.textoTenue,
+                  ),
                   textAlign: TextAlign.center,
                 ),
               ],
@@ -83,9 +87,9 @@ class _OlvideContrasenaScreenState extends State<OlvideContrasenaScreen> {
                   Navigator.pop(context);
                   Navigator.pop(context);
                 },
-                child: const Text(
+                child: Text(
                   'Entendido',
-                  style: TextStyle(color: Color(0xFF2171E5)),
+                  style: TextStyle(color: context.paleta.primario),
                 ),
               ),
             ],
@@ -115,7 +119,7 @@ class _OlvideContrasenaScreenState extends State<OlvideContrasenaScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0F),
+      backgroundColor: context.paleta.fondo,
       resizeToAvoidBottomInset:
           true, // ✅ Evita overflow cuando aparece el teclado
       body: SafeArea(
@@ -128,9 +132,9 @@ class _OlvideContrasenaScreenState extends State<OlvideContrasenaScreen> {
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 // Botón volver (alineado a la izquierda)
-                Align(
+                const Align(
                   alignment: Alignment.centerLeft,
-                  child: const BotonVolver(texto: 'Volver al login'),
+                  child: BotonVolver(texto: 'Volver al login'),
                 ),
 
                 const SizedBox(height: 20),
@@ -140,16 +144,16 @@ class _OlvideContrasenaScreenState extends State<OlvideContrasenaScreen> {
                   width: 55,
                   height: 55,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF2171E5).withOpacity(0.15),
+                    color: context.paleta.primario.withOpacity(0.15),
                     border: Border.all(
-                      color: const Color(0xFF2171E5).withOpacity(0.4),
+                      color: context.paleta.primario.withOpacity(0.4),
                       width: 1.5,
                     ),
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.lock_outline,
-                    color: Color(0xFF5B9BD5),
+                    color: context.paleta.primarioClaro,
                     size: 28,
                   ),
                 ),
@@ -157,19 +161,22 @@ class _OlvideContrasenaScreenState extends State<OlvideContrasenaScreen> {
                 const SizedBox(height: 16),
 
                 // Título
-                const Text(
+                Text(
                   '¿Olvidaste tu contraseña?',
                   style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w900,
-                    color: Colors.white,
+                    color: context.paleta.texto,
                     letterSpacing: -0.3,
                   ),
                 ),
                 const SizedBox(height: 6),
-                const Text(
+                Text(
                   'Te enviaremos un enlace a tu correo UTS',
-                  style: TextStyle(fontSize: 12, color: Color(0xFF3D6E9E)),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: context.paleta.textoTenue,
+                  ),
                 ),
 
                 const SizedBox(height: 28),
@@ -178,25 +185,25 @@ class _OlvideContrasenaScreenState extends State<OlvideContrasenaScreen> {
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF2171E5).withOpacity(0.08),
+                    color: context.paleta.primario.withOpacity(0.08),
                     border: Border.all(
-                      color: const Color(0xFF2171E5).withOpacity(0.15),
+                      color: context.paleta.primario.withOpacity(0.15),
                     ),
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.info_outline,
-                        color: Color(0xFF5B9BD5),
+                        color: context.paleta.primarioClaro,
                         size: 18,
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: const Text(
+                        child: Text(
                           'Recibirás un enlace de recuperación en tu correo institucional de la UTS en minutos.',
                           style: TextStyle(
-                            color: Color(0xFF9AB8D4),
+                            color: context.paleta.textoSecundario,
                             fontSize: 11,
                           ),
                         ),
@@ -223,7 +230,7 @@ class _OlvideContrasenaScreenState extends State<OlvideContrasenaScreen> {
                   child: ElevatedButton(
                     onPressed: isLoading ? null : _enviarRecuperacion,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2171E5),
+                      backgroundColor: context.paleta.primario,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
@@ -231,25 +238,29 @@ class _OlvideContrasenaScreenState extends State<OlvideContrasenaScreen> {
                       elevation: 0,
                     ),
                     child: isLoading
-                        ? const SizedBox(
+                        ? SizedBox(
                             height: 20,
                             width: 20,
                             child: CircularProgressIndicator(
-                              color: Colors.white,
+                              color: context.paleta.sobrePrimario,
                               strokeWidth: 2,
                             ),
                           )
-                        : const Row(
+                        : Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.send, color: Colors.white, size: 18),
-                              SizedBox(width: 8),
+                              Icon(
+                                Icons.send,
+                                color: context.paleta.sobrePrimario,
+                                size: 18,
+                              ),
+                              const SizedBox(width: 8),
                               Text(
                                 'Enviar enlace de recuperación',
                                 style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w700,
-                                  color: Colors.white,
+                                  color: context.paleta.sobrePrimario,
                                 ),
                               ),
                             ],
@@ -263,17 +274,20 @@ class _OlvideContrasenaScreenState extends State<OlvideContrasenaScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Text(
+                    Text(
                       '¿Recordaste tu contraseña?',
-                      style: TextStyle(color: Color(0xFF3D6E9E), fontSize: 12),
+                      style: TextStyle(
+                        color: context.paleta.textoTenue,
+                        fontSize: 12,
+                      ),
                     ),
                     const SizedBox(width: 6),
                     GestureDetector(
                       onTap: () => Navigator.pop(context),
-                      child: const Text(
+                      child: Text(
                         'Inicia sesión',
                         style: TextStyle(
-                          color: Color(0xFF2171E5),
+                          color: context.paleta.primario,
                           fontWeight: FontWeight.w700,
                           fontSize: 12,
                         ),
@@ -302,10 +316,10 @@ class _OlvideContrasenaScreenState extends State<OlvideContrasenaScreen> {
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 10,
             fontWeight: FontWeight.w700,
-            color: Color(0xFF3D6E9E),
+            color: context.paleta.textoTenue,
             letterSpacing: 0.8,
           ),
         ),
@@ -313,21 +327,23 @@ class _OlvideContrasenaScreenState extends State<OlvideContrasenaScreen> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            color: const Color(0xFF13131F),
-            border: Border.all(color: Colors.white.withOpacity(0.06)),
+            color: context.paleta.superficieAlta,
+            border: Border.all(color: context.paleta.texto.withOpacity(0.06)),
             borderRadius: BorderRadius.circular(14),
           ),
           child: Row(
             children: [
-              Icon(icon, color: const Color(0xFF2171E5), size: 18),
+              Icon(icon, color: context.paleta.primario, size: 18),
               const SizedBox(width: 12),
               Expanded(
                 child: TextField(
                   controller: controller,
-                  style: const TextStyle(color: Colors.white, fontSize: 13),
+                  style: TextStyle(color: context.paleta.texto, fontSize: 13),
                   decoration: InputDecoration(
                     hintText: hint,
-                    hintStyle: TextStyle(color: Colors.white.withOpacity(0.25)),
+                    hintStyle: TextStyle(
+                      color: context.paleta.texto.withOpacity(0.25),
+                    ),
                     border: InputBorder.none,
                     isDense: true,
                     contentPadding: EdgeInsets.zero,

@@ -77,7 +77,7 @@ class MyApp extends StatelessWidget {
                 final esAdmin = adminSnapshot.data ?? false;
 
                 if (esAdmin) {
-                  return AdminHomePage(onCerrarSesion: cerrarSesion);
+                  return const AdminHomePage(onCerrarSesion: cerrarSesion);
                 } else {
                   return MyHomePage(
                     userId: user.uid,

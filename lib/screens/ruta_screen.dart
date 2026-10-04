@@ -10,6 +10,7 @@ import '../models/reserva.dart';
 import '../services/llegada_service.dart';
 import '../services/reloj_servidor.dart';
 import '../services/reserva_service.dart';
+import '../theme/paleta.dart';
 
 /// Cómo va el usuario respecto al plazo de su reserva.
 enum _Ritmo { aTiempo, justo, noAlcanza, vencida }
@@ -40,11 +41,14 @@ class RutaScreen extends StatefulWidget {
 }
 
 class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
-  static const _azul = Color(0xFF2171E5);
-  static const _verde = Color(0xFF22C55E);
-  static const _amarillo = Color(0xFFFBBF24);
-  static const _rojo = Color(0xFFEF4444);
-  static const _textoSuave = Color(0xFF9AB8D4);
+  Color get _azul => context.paleta.primario;
+
+  /// Punto de "tu ubicación": azul en ambos temas, como en los mapas.
+  static const _azulUbicacion = Color(0xFF2171E5);
+  Color get _verde => context.paleta.exito;
+  Color get _amarillo => context.paleta.aviso;
+  Color get _rojo => context.paleta.error;
+  Color get _textoSuave => context.paleta.textoSecundario;
 
   /// Se considera "llegó" a menos de estos metros de la entrada.
   static const _radioLlegadaMapa = 60.0;
@@ -462,10 +466,10 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
     // Si se muestra otra cosa en lugar del mapa, al volver se dibuja de nuevo.
     if (_problema != null || _ruta == null) _mapaListo = false;
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0F),
+      backgroundColor: context.paleta.fondo,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0D1B3E),
-        foregroundColor: Colors.white,
+        backgroundColor: context.paleta.cabecera,
+        foregroundColor: context.paleta.texto,
         title: const Text(
           'Ruta al parqueadero',
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
@@ -503,18 +507,20 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          const Expanded(
+                          Expanded(
                             child: Text(
                               '© TomTom · © OpenStreetMap',
                               style: TextStyle(
-                                color: Colors.white54,
+                                color: context.paleta.texto.withOpacity(0.54),
                                 fontSize: 9,
                               ),
                             ),
                           ),
                           FloatingActionButton.small(
                             heroTag: 'recentrar',
-                            backgroundColor: _seguirme ? _azul : Colors.white,
+                            backgroundColor: _seguirme
+                                ? _azul
+                                : context.paleta.sobrePrimario,
                             onPressed: () {
                               setState(() => _seguirme = true);
                               final yo = _yo;
@@ -524,7 +530,9 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
                             },
                             child: Icon(
                               Icons.my_location,
-                              color: _seguirme ? Colors.white : _azul,
+                              color: _seguirme
+                                  ? context.paleta.sobrePrimario
+                                  : _azul,
                             ),
                           ),
                         ],
@@ -539,12 +547,12 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
     );
   }
 
-  Widget _cargandoRuta() => const Center(
+  Widget _cargandoRuta() => Center(
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         CircularProgressIndicator(color: _azul),
-        SizedBox(height: 14),
+        const SizedBox(height: 14),
         Text(
           'Buscando tu ubicación…',
           style: TextStyle(color: _textoSuave, fontSize: 13),
@@ -579,7 +587,7 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
           // Mapa de TomTom (misma clave, requiere el producto "API de
           // visualización de mapas"); si falla, OpenStreetMap.
           urlTemplate: conTomTom
-              ? 'https://api.tomtom.com/map/1/tile/basic/night/{z}/{x}/{y}.png?key=$tomtomApiKey'
+              ? 'https://api.tomtom.com/map/1/tile/basic/${context.paleta.esOscura ? 'night' : 'main'}/{z}/{x}/{y}.png?key=$tomtomApiKey'
               : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
           fallbackUrl: conTomTom
               ? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
@@ -606,8 +614,8 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
                 point: yo,
                 radius: _precision!,
                 useRadiusInMeter: true,
-                color: _azul.withOpacity(0.15),
-                borderColor: _azul.withOpacity(0.4),
+                color: _azulUbicacion.withOpacity(0.15),
+                borderColor: _azulUbicacion.withOpacity(0.4),
                 borderStrokeWidth: 1,
               ),
             ],
@@ -624,7 +632,7 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
                   shape: BoxShape.circle,
                   border: Border.all(color: Colors.white, width: 2),
                 ),
-                child: const Center(
+                child: Center(
                   child: Text(
                     'P',
                     style: TextStyle(
@@ -643,7 +651,7 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
                 height: 26,
                 child: Container(
                   decoration: BoxDecoration(
-                    color: _gpsDebil ? Colors.grey : _azul,
+                    color: _gpsDebil ? Colors.grey : _azulUbicacion,
                     shape: BoxShape.circle,
                     border: Border.all(color: Colors.white, width: 3),
                     boxShadow: const [
@@ -661,7 +669,7 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
   Widget _tarjeta({required Widget child, Color? borde}) => Container(
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
-      color: const Color(0xF21A1A2A),
+      color: context.paleta.superficie.withOpacity(0.95),
       borderRadius: BorderRadius.circular(16),
       border: Border.all(color: (borde ?? _azul).withOpacity(0.5)),
       boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 10)],
@@ -676,8 +684,8 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
       Expanded(
         child: Text(
           texto,
-          style: const TextStyle(
-            color: Colors.white,
+          style: TextStyle(
+            color: context.paleta.texto,
             fontSize: 14,
             fontWeight: FontWeight.w800,
           ),
@@ -696,13 +704,13 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Icon(Icons.alt_route, color: Colors.white, size: 16),
+        Icon(Icons.alt_route, color: context.paleta.sobrePrimario, size: 16),
         const SizedBox(width: 6),
         Flexible(
           child: Text(
             texto,
-            style: const TextStyle(
-              color: Colors.white,
+            style: TextStyle(
+              color: context.paleta.sobrePrimario,
               fontSize: 12,
               fontWeight: FontWeight.w700,
             ),
@@ -787,7 +795,7 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
     return _tarjeta(
       child: Row(
         children: [
-          const Icon(Icons.turn_right, color: Colors.white, size: 30),
+          Icon(Icons.turn_right, color: context.paleta.texto, size: 30),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -796,7 +804,7 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
                 if (distancia != null)
                   Text(
                     distancia,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: _textoSuave,
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
@@ -804,8 +812,8 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
                   ),
                 Text(
                   texto,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: context.paleta.texto,
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
                   ),
@@ -851,13 +859,13 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
           if (ritmo != _Ritmo.vencida && _estadoFinal == null)
             Row(
               children: [
-                const Icon(Icons.two_wheeler, color: _verde),
+                Icon(Icons.two_wheeler, color: _verde),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     restante,
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: context.paleta.texto,
                       fontSize: 16,
                       fontWeight: FontWeight.w900,
                     ),
@@ -881,7 +889,7 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
                 onPressed: () => Navigator.pop(context),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: _azul,
-                  foregroundColor: Colors.white,
+                  foregroundColor: context.paleta.sobrePrimario,
                 ),
                 child: const Text('Salir del mapa'),
               ),
@@ -891,7 +899,7 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
               const SizedBox(height: 6),
               Text(
                 'Fuente: ${ruta.fuente.descripcion}',
-                style: const TextStyle(color: _textoSuave, fontSize: 11),
+                style: TextStyle(color: _textoSuave, fontSize: 11),
               ),
             ],
             const SizedBox(height: 2),
@@ -907,7 +915,7 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
               style: TextStyle(
                 color: _gpsDebil || _sinActualizar != null
                     ? _amarillo
-                    : const Color(0xFF5B9BD5),
+                    : context.paleta.primarioClaro,
                 fontSize: 10,
               ),
             ),
@@ -932,10 +940,7 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
     );
     Widget detalle(String texto) => Padding(
       padding: const EdgeInsets.only(top: 3),
-      child: Text(
-        texto,
-        style: const TextStyle(color: _textoSuave, fontSize: 12),
-      ),
+      child: Text(texto, style: TextStyle(color: _textoSuave, fontSize: 12)),
     );
     final vence = _mmss(queda);
     final sobran = ((queda.inSeconds - eta) / 60).floor();
@@ -979,7 +984,7 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
                 label: const Text('Cancelar reserva y liberar el espacio'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: _rojo,
-                  side: const BorderSide(color: _rojo),
+                  side: BorderSide(color: _rojo),
                 ),
               ),
             ),
@@ -1023,17 +1028,17 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
+            Icon(
               Icons.location_off_outlined,
-              color: Color(0xFF5B9BD5),
+              color: context.paleta.primarioClaro,
               size: 48,
             ),
             const SizedBox(height: 14),
             Text(
               titulo,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: context.paleta.texto,
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
               ),
@@ -1042,7 +1047,7 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
             Text(
               texto,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: _textoSuave, fontSize: 13),
+              style: TextStyle(color: _textoSuave, fontSize: 13),
             ),
             const SizedBox(height: 18),
             ElevatedButton.icon(
@@ -1067,7 +1072,7 @@ class _RutaScreenState extends State<RutaScreen> with WidgetsBindingObserver {
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: _azul,
-                foregroundColor: Colors.white,
+                foregroundColor: context.paleta.sobrePrimario,
               ),
             ),
           ],

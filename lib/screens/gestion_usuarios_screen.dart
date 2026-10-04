@@ -8,6 +8,7 @@ import '../services/reloj_servidor.dart';
 import '../services/suspension_service.dart';
 import '../services/usuario_service.dart';
 import '../utils/correo_institucional.dart';
+import '../theme/paleta.dart';
 
 /// Gestión de cuentas, solo para `super_admin`: ver todas las cuentas,
 /// cambiar roles y crear cuentas de admin / super_admin.
@@ -19,10 +20,10 @@ class GestionUsuariosScreen extends StatefulWidget {
 }
 
 class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
-  static const _fondo = Color(0xFF0A0A0F);
-  static const _tarjeta = Color(0xFF132952);
-  static const _azul = Color(0xFF2171E5);
-  static const _textoSuave = Color(0xFF5B9BD5);
+  Color get _fondo => context.paleta.fondo;
+  Color get _tarjeta => context.paleta.destacada;
+  Color get _azul => context.paleta.primario;
+  Color get _textoSuave => context.paleta.primarioClaro;
 
   final _usuarioService = UsuarioService();
   final _cuentasService = CuentasService();
@@ -62,10 +63,10 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
   String _busqueda = '';
   RolUsuario? _filtroRol; // null = todos
 
-  static Color _colorRol(RolUsuario rol) => switch (rol) {
+  Color _colorRol(RolUsuario rol) => switch (rol) {
     RolUsuario.usuario => _azul,
-    RolUsuario.admin => const Color(0xFFF59E0B),
-    RolUsuario.superAdmin => const Color(0xFFA78BFA),
+    RolUsuario.admin => context.paleta.aviso,
+    RolUsuario.superAdmin => context.paleta.morado,
   };
 
   /// "Estudiante"/"Docente" para usuarios normales; el rol para el personal.
@@ -111,7 +112,7 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
     }
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF1A1A2A),
+      backgroundColor: context.paleta.superficie,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -124,8 +125,8 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
               child: Text(
                 'Rol de ${usuario.nombre.isEmpty ? usuario.email : usuario.nombre}',
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: context.paleta.texto,
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
                 ),
@@ -141,13 +142,13 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
                 ),
                 title: Text(
                   rol.etiqueta,
-                  style: const TextStyle(color: Colors.white),
+                  style: TextStyle(color: context.paleta.texto),
                 ),
                 subtitle: Text(
                   rol == RolUsuario.admin
                       ? 'Escanea QR y gestiona reservas'
                       : 'Además gestiona cuentas, espacios y override',
-                  style: const TextStyle(color: _textoSuave, fontSize: 11),
+                  style: TextStyle(color: _textoSuave, fontSize: 11),
                 ),
                 onTap: () {
                   Navigator.pop(context);
@@ -165,24 +166,27 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1A2A),
+        backgroundColor: context.paleta.superficie,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text(
+        title: Text(
           'Cambiar rol',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          style: TextStyle(
+            color: context.paleta.texto,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         content: Text(
           '¿Cambiar a ${usuario.email} de ${usuario.rol.etiqueta} a '
           '${nuevoRol.etiqueta}?'
           '${nuevoRol == RolUsuario.superAdmin ? '\n\nPodrá crear cuentas, cambiar roles y administrar espacios.' : ''}',
-          style: const TextStyle(color: Color(0xFF9AB8D4)),
+          style: TextStyle(color: context.paleta.textoSecundario),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text(
+            child: Text(
               'Cancelar',
-              style: TextStyle(color: Color(0xFF3D6E9E)),
+              style: TextStyle(color: context.paleta.textoTenue),
             ),
           ),
           ElevatedButton(
@@ -196,7 +200,10 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
                 _mensaje('No se pudo cambiar el rol: $e', error: true);
               }
             },
-            child: const Text('Cambiar', style: TextStyle(color: Colors.white)),
+            child: Text(
+              'Cambiar',
+              style: TextStyle(color: context.paleta.sobrePrimario),
+            ),
           ),
         ],
       ),
@@ -218,14 +225,14 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           scrollable: true,
-          backgroundColor: const Color(0xFF1A1A2A),
+          backgroundColor: context.paleta.superficie,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
           ),
           title: Text(
             titulo,
-            style: const TextStyle(
-              color: Colors.white,
+            style: TextStyle(
+              color: context.paleta.texto,
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -235,22 +242,25 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
             children: [
               Text(
                 descripcion,
-                style: const TextStyle(color: Color(0xFF9AB8D4), fontSize: 13),
+                style: TextStyle(
+                  color: context.paleta.textoSecundario,
+                  fontSize: 13,
+                ),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: controlador,
                 maxLines: 2,
-                style: const TextStyle(color: Colors.white, fontSize: 13),
+                style: TextStyle(color: context.paleta.texto, fontSize: 13),
                 decoration: InputDecoration(
                   hintText: 'Escribe el motivo (lo verá el usuario)',
-                  hintStyle: const TextStyle(
-                    color: Color(0xFF3D6E9E),
+                  hintStyle: TextStyle(
+                    color: context.paleta.textoTenue,
                     fontSize: 12,
                   ),
                   errorText: error,
                   filled: true,
-                  fillColor: const Color(0xFF0F0F17),
+                  fillColor: context.paleta.superficieAlta,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide.none,
@@ -262,9 +272,9 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text(
+              child: Text(
                 'Cancelar',
-                style: TextStyle(color: Color(0xFF3D6E9E)),
+                style: TextStyle(color: context.paleta.textoTenue),
               ),
             ),
             ElevatedButton(
@@ -279,7 +289,10 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
                 }
                 Navigator.pop(context, motivo);
               },
-              child: Text(boton, style: const TextStyle(color: Colors.white)),
+              child: Text(
+                boton,
+                style: TextStyle(color: context.paleta.sobrePrimario),
+              ),
             ),
           ],
         ),
@@ -292,7 +305,7 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
     final nombre = usuario.nombre.isEmpty ? usuario.email : usuario.nombre;
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF1A1A2A),
+      backgroundColor: context.paleta.superficie,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -305,8 +318,8 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
               child: Text(
                 nombre,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: context.paleta.texto,
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
                 ),
@@ -321,16 +334,16 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
                           'cancela; si su moto está adentro, puede salir.'
                     : 'Suspendida ${suspension.textoHasta}.\nMotivo: '
                           '${suspension.motivo}',
-                style: const TextStyle(color: _textoSuave, fontSize: 11),
+                style: TextStyle(color: _textoSuave, fontSize: 11),
               ),
             ),
             if (suspension == null)
               for (final duracion in DuracionSuspension.values)
                 ListTile(
-                  leading: const Icon(Icons.block, color: Color(0xFFF87171)),
+                  leading: Icon(Icons.block, color: context.paleta.errorTexto),
                   title: Text(
                     'Suspender · ${duracion.etiqueta}',
-                    style: const TextStyle(color: Colors.white),
+                    style: TextStyle(color: context.paleta.texto),
                   ),
                   onTap: () {
                     Navigator.pop(context);
@@ -339,12 +352,12 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
                 )
             else
               ListTile(
-                leading: const Icon(Icons.lock_open, color: Color(0xFF22C55E)),
-                title: const Text(
+                leading: Icon(Icons.lock_open, color: context.paleta.exito),
+                title: Text(
                   'Quitar suspensión',
-                  style: TextStyle(color: Colors.white),
+                  style: TextStyle(color: context.paleta.texto),
                 ),
-                subtitle: const Text(
+                subtitle: Text(
                   'Podrá volver a reservar de inmediato.',
                   style: TextStyle(color: _textoSuave, fontSize: 11),
                 ),
@@ -466,14 +479,14 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
           }
 
           return AlertDialog(
-            backgroundColor: const Color(0xFF1A1A2A),
+            backgroundColor: context.paleta.superficie,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
             ),
-            title: const Text(
+            title: Text(
               'Crear cuenta de personal',
               style: TextStyle(
-                color: Colors.white,
+                color: context.paleta.texto,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -497,9 +510,12 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
                     Icons.lock_outline,
                   ),
                   const SizedBox(height: 6),
-                  const Text(
+                  Text(
                     'Compártela con la persona; podrá cambiarla en Configuración.',
-                    style: TextStyle(color: Color(0xFF3D6E9E), fontSize: 10),
+                    style: TextStyle(
+                      color: context.paleta.textoTenue,
+                      fontSize: 10,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   Wrap(
@@ -516,9 +532,9 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
                               ? null
                               : (_) => setDialogState(() => rol = opcion),
                           selectedColor: _colorRol(opcion),
-                          backgroundColor: const Color(0xFF0F0F17),
-                          labelStyle: const TextStyle(
-                            color: Colors.white,
+                          backgroundColor: context.paleta.superficieAlta,
+                          labelStyle: TextStyle(
+                            color: context.paleta.texto,
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
                           ),
@@ -530,8 +546,8 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
                     const SizedBox(height: 10),
                     Text(
                       error!,
-                      style: const TextStyle(
-                        color: Color(0xFFF87171),
+                      style: TextStyle(
+                        color: context.paleta.errorTexto,
                         fontSize: 12,
                       ),
                     ),
@@ -542,26 +558,26 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
             actions: [
               TextButton(
                 onPressed: guardando ? null : () => Navigator.pop(context),
-                child: const Text(
+                child: Text(
                   'Cancelar',
-                  style: TextStyle(color: Color(0xFF3D6E9E)),
+                  style: TextStyle(color: context.paleta.textoTenue),
                 ),
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(backgroundColor: _azul),
                 onPressed: guardando ? null : guardar,
                 child: guardando
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 16,
                         height: 16,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: context.paleta.sobrePrimario,
                         ),
                       )
-                    : const Text(
+                    : Text(
                         'Crear',
-                        style: TextStyle(color: Colors.white),
+                        style: TextStyle(color: context.paleta.sobrePrimario),
                       ),
               ),
             ],
@@ -580,14 +596,14 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
     return TextField(
       controller: controlador,
       keyboardType: teclado,
-      style: const TextStyle(color: Colors.white, fontSize: 13),
+      style: TextStyle(color: context.paleta.texto, fontSize: 13),
       decoration: InputDecoration(
         isDense: true,
         labelText: etiqueta,
-        labelStyle: const TextStyle(color: _textoSuave, fontSize: 12),
+        labelStyle: TextStyle(color: _textoSuave, fontSize: 12),
         prefixIcon: Icon(icono, color: _textoSuave, size: 18),
         filled: true,
-        fillColor: const Color(0xFF0F0F17),
+        fillColor: context.paleta.superficieAlta,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide.none,
@@ -605,16 +621,19 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _crearCuenta,
         backgroundColor: _azul,
-        icon: const Icon(Icons.person_add_alt_1, color: Colors.white),
-        label: const Text(
+        icon: Icon(Icons.person_add_alt_1, color: context.paleta.sobrePrimario),
+        label: Text(
           'Crear cuenta',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+          style: TextStyle(
+            color: context.paleta.sobrePrimario,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
       body: StreamBuilder<List<Usuario>>(
         stream: _usuarios,
         builder: (context, snapshot) {
-          final todos = snapshot.data ?? const <Usuario>[];
+          final todos = snapshot.data ?? <Usuario>[];
           final visibles = _filtrar(todos);
           return Column(
             children: [
@@ -626,9 +645,7 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
                         'No se pudieron cargar las cuentas.\n${snapshot.error}',
                       )
                     : !snapshot.hasData
-                    ? const Center(
-                        child: CircularProgressIndicator(color: _azul),
-                      )
+                    ? Center(child: CircularProgressIndicator(color: _azul))
                     : visibles.isEmpty
                     ? _vacio(Icons.search_off, 'No hay cuentas que coincidan.')
                     : ListView.builder(
@@ -649,7 +666,7 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
         rol == null ? todos.length : todos.where((u) => u.rol == rol).length;
 
     return Container(
-      color: const Color(0xFF0D1B3E),
+      color: context.paleta.cabecera,
       child: SafeArea(
         bottom: false,
         child: Padding(
@@ -660,26 +677,22 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
               Text(
                 '${todos.length} cuentas · Toca un usuario para suspenderlo o '
                 'una cuenta de personal para cambiar su rol',
-                style: const TextStyle(color: _textoSuave, fontSize: 10),
+                style: TextStyle(color: _textoSuave, fontSize: 10),
               ),
               const SizedBox(height: 10),
               TextField(
                 onChanged: (v) => setState(() => _busqueda = v),
-                style: const TextStyle(color: Colors.white, fontSize: 13),
+                style: TextStyle(color: context.paleta.texto, fontSize: 13),
                 decoration: InputDecoration(
                   isDense: true,
                   hintText: 'Buscar por nombre o correo',
-                  hintStyle: const TextStyle(
-                    color: Color(0xFF3D6E9E),
+                  hintStyle: TextStyle(
+                    color: context.paleta.textoTenue,
                     fontSize: 12,
                   ),
-                  prefixIcon: const Icon(
-                    Icons.search,
-                    color: _textoSuave,
-                    size: 18,
-                  ),
+                  prefixIcon: Icon(Icons.search, color: _textoSuave, size: 18),
                   filled: true,
-                  fillColor: const Color(0xFF1A1A2A),
+                  fillColor: context.paleta.superficie,
                   contentPadding: const EdgeInsets.symmetric(vertical: 10),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -702,9 +715,9 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
                           selected: _filtroRol == rol,
                           onSelected: (_) => setState(() => _filtroRol = rol),
                           selectedColor: rol == null ? _azul : _colorRol(rol),
-                          backgroundColor: const Color(0xFF1A1A2A),
-                          labelStyle: const TextStyle(
-                            color: Colors.white,
+                          backgroundColor: context.paleta.superficie,
+                          labelStyle: TextStyle(
+                            color: context.paleta.texto,
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                           ),
@@ -754,21 +767,21 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
                 children: [
                   Text(
                     esYo ? '$nombre (tú)' : nombre,
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: context.paleta.texto,
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   Text(
                     usuario.email,
-                    style: const TextStyle(color: _textoSuave, fontSize: 10),
+                    style: TextStyle(color: _textoSuave, fontSize: 10),
                   ),
                   if (_suspensionVigente(usuario.id) case final s?)
                     Text(
                       '🚫 Suspendida ${s.textoHasta}',
-                      style: const TextStyle(
-                        color: Color(0xFFF87171),
+                      style: TextStyle(
+                        color: context.paleta.errorTexto,
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
                       ),
@@ -805,12 +818,12 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icono, color: const Color(0xFF3D6E9E), size: 36),
+            Icon(icono, color: context.paleta.textoTenue, size: 36),
             const SizedBox(height: 10),
             Text(
               texto,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: _textoSuave, fontSize: 12),
+              style: TextStyle(color: _textoSuave, fontSize: 12),
             ),
           ],
         ),

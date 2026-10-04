@@ -4,6 +4,7 @@ import '../models/reserva.dart';
 import '../services/reloj_servidor.dart';
 import '../services/reserva_service.dart';
 import '../utils/codigo_qr.dart';
+import '../theme/paleta.dart';
 
 class AdminQRScreen extends StatefulWidget {
   const AdminQRScreen({super.key});
@@ -191,7 +192,7 @@ class _AdminQRScreenState extends State<AdminQRScreen>
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1A2A),
+        backgroundColor: context.paleta.superficie,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Row(
           children: [
@@ -208,7 +209,7 @@ class _AdminQRScreenState extends State<AdminQRScreen>
         ),
         content: Text(
           mensaje,
-          style: const TextStyle(color: Color(0xFF9AB8D4)),
+          style: TextStyle(color: context.paleta.textoSecundario),
         ),
         actions: [
           TextButton(
@@ -217,10 +218,10 @@ class _AdminQRScreenState extends State<AdminQRScreen>
               setState(() => _escaneado = false);
               cameraController.start();
             },
-            child: const Text(
+            child: Text(
               'Escanear otro',
               style: TextStyle(
-                color: Color(0xFF2171E5),
+                color: context.paleta.primario,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -234,7 +235,7 @@ class _AdminQRScreenState extends State<AdminQRScreen>
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1A2A),
+        backgroundColor: context.paleta.superficie,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Row(
           children: [
@@ -254,7 +255,7 @@ class _AdminQRScreenState extends State<AdminQRScreen>
         ),
         content: Text(
           mensaje,
-          style: const TextStyle(color: Color(0xFF9AB8D4)),
+          style: TextStyle(color: context.paleta.textoSecundario),
         ),
         actions: [
           TextButton(
@@ -263,10 +264,10 @@ class _AdminQRScreenState extends State<AdminQRScreen>
               setState(() => _escaneado = false);
               cameraController.start();
             },
-            child: const Text(
+            child: Text(
               'Cerrar',
               style: TextStyle(
-                color: Color(0xFF2171E5),
+                color: context.paleta.primario,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -296,14 +297,14 @@ class _AdminQRScreenState extends State<AdminQRScreen>
             width: 18,
             height: 18,
             decoration: BoxDecoration(
-              color: const Color(0xFF2171E5),
+              color: context.paleta.primario,
               borderRadius: BorderRadius.circular(5),
             ),
             child: Center(
               child: Text(
                 number.toString(),
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: context.paleta.sobrePrimario,
                   fontSize: 9,
                   fontWeight: FontWeight.w800,
                 ),
@@ -314,8 +315,8 @@ class _AdminQRScreenState extends State<AdminQRScreen>
           Expanded(
             child: RichText(
               text: TextSpan(
-                style: const TextStyle(
-                  color: Color(0xFF4A7FA5),
+                style: TextStyle(
+                  color: context.paleta.textoAtenuado,
                   fontSize: 10,
                   height: 1.4,
                 ),
@@ -325,8 +326,8 @@ class _AdminQRScreenState extends State<AdminQRScreen>
                     const TextSpan(text: ' '),
                   TextSpan(
                     text: highlight,
-                    style: const TextStyle(
-                      color: Color(0xFFC8DFF5),
+                    style: TextStyle(
+                      color: context.paleta.textoClaro,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -344,7 +345,7 @@ class _AdminQRScreenState extends State<AdminQRScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0F),
+      backgroundColor: context.paleta.fondo,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -353,19 +354,22 @@ class _AdminQRScreenState extends State<AdminQRScreen>
             children: [
               const SizedBox(height: 8),
               // Header
-              const Text(
+              Text(
                 'Escanear QR',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: context.paleta.texto,
                   fontSize: 19,
                   fontWeight: FontWeight.w900,
                   letterSpacing: -0.3,
                 ),
               ),
               const SizedBox(height: 2),
-              const Text(
+              Text(
                 'Verifica el acceso al parqueadero',
-                style: TextStyle(color: Color(0xFF3D6E9E), fontSize: 11),
+                style: TextStyle(
+                  color: context.paleta.textoTenue,
+                  fontSize: 11,
+                ),
               ),
               const SizedBox(height: 16),
               // Scanner - ocupa espacio real
@@ -394,7 +398,7 @@ class _AdminQRScreenState extends State<AdminQRScreen>
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
-                            color: Colors.white.withOpacity(0.1),
+                            color: context.paleta.texto.withOpacity(0.1),
                           ),
                         ),
                         child: Stack(
@@ -417,20 +421,23 @@ class _AdminQRScreenState extends State<AdminQRScreen>
                                   child: Container(
                                     height: 2,
                                     decoration: BoxDecoration(
-                                      gradient: const LinearGradient(
+                                      gradient: LinearGradient(
                                         colors: [
-                                          Colors.transparent,
-                                          Color(0xFF2171E5),
-                                          Color(0xFF2171E5),
-                                          Colors.transparent,
+                                          context.paleta.primario.withOpacity(
+                                            0,
+                                          ),
+                                          context.paleta.primario,
+                                          context.paleta.primario,
+                                          context.paleta.primario.withOpacity(
+                                            0,
+                                          ),
                                         ],
-                                        stops: [0.0, 0.3, 0.7, 1.0],
+                                        stops: const [0.0, 0.3, 0.7, 1.0],
                                       ),
                                       boxShadow: [
                                         BoxShadow(
-                                          color: const Color(
-                                            0xFF2171E5,
-                                          ).withOpacity(0.5),
+                                          color: context.paleta.primario
+                                              .withOpacity(0.5),
                                           blurRadius: 8,
                                         ),
                                       ],
@@ -449,16 +456,20 @@ class _AdminQRScreenState extends State<AdminQRScreen>
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(
+                                  Icon(
                                     Icons.qr_code_scanner,
-                                    color: Colors.white54,
+                                    color: context.paleta.texto.withOpacity(
+                                      0.54,
+                                    ),
                                     size: 40,
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
                                     'Apunta la cámara al QR',
                                     style: TextStyle(
-                                      color: Colors.white.withOpacity(0.5),
+                                      color: context.paleta.texto.withOpacity(
+                                        0.5,
+                                      ),
                                       fontSize: 11,
                                       fontWeight: FontWeight.w500,
                                     ),
@@ -497,9 +508,9 @@ class _AdminQRScreenState extends State<AdminQRScreen>
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF132952),
+                  color: context.paleta.destacada,
                   border: Border.all(
-                    color: const Color(0xFF2171E5).withOpacity(0.2),
+                    color: context.paleta.primario.withOpacity(0.2),
                   ),
                   borderRadius: BorderRadius.circular(16),
                 ),
@@ -508,16 +519,16 @@ class _AdminQRScreenState extends State<AdminQRScreen>
                   children: [
                     Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.info_outline,
-                          color: Color(0xFF5B9BD5),
+                          color: context.paleta.primarioClaro,
                           size: 14,
                         ),
                         const SizedBox(width: 6),
-                        const Text(
+                        Text(
                           'Cómo funciona',
                           style: TextStyle(
-                            color: Colors.white,
+                            color: context.paleta.texto,
                             fontSize: 11,
                             fontWeight: FontWeight.w800,
                           ),
@@ -567,23 +578,29 @@ class _AdminQRScreenState extends State<AdminQRScreen>
         margin: EdgeInsets.all(offset),
         decoration: BoxDecoration(
           border: alignment == Alignment.topLeft
-              ? const Border(
-                  top: BorderSide(color: Color(0xFF2171E5), width: 2.5),
-                  left: BorderSide(color: Color(0xFF2171E5), width: 2.5),
+              ? Border(
+                  top: BorderSide(color: context.paleta.primario, width: 2.5),
+                  left: BorderSide(color: context.paleta.primario, width: 2.5),
                 )
               : alignment == Alignment.topRight
-              ? const Border(
-                  top: BorderSide(color: Color(0xFF2171E5), width: 2.5),
-                  right: BorderSide(color: Color(0xFF2171E5), width: 2.5),
+              ? Border(
+                  top: BorderSide(color: context.paleta.primario, width: 2.5),
+                  right: BorderSide(color: context.paleta.primario, width: 2.5),
                 )
               : alignment == Alignment.bottomLeft
-              ? const Border(
-                  bottom: BorderSide(color: Color(0xFF2171E5), width: 2.5),
-                  left: BorderSide(color: Color(0xFF2171E5), width: 2.5),
+              ? Border(
+                  bottom: BorderSide(
+                    color: context.paleta.primario,
+                    width: 2.5,
+                  ),
+                  left: BorderSide(color: context.paleta.primario, width: 2.5),
                 )
-              : const Border(
-                  bottom: BorderSide(color: Color(0xFF2171E5), width: 2.5),
-                  right: BorderSide(color: Color(0xFF2171E5), width: 2.5),
+              : Border(
+                  bottom: BorderSide(
+                    color: context.paleta.primario,
+                    width: 2.5,
+                  ),
+                  right: BorderSide(color: context.paleta.primario, width: 2.5),
                 ),
           borderRadius: alignment == Alignment.topLeft
               ? const BorderRadius.only(topLeft: Radius.circular(3))
@@ -609,18 +626,20 @@ class _AdminQRScreenState extends State<AdminQRScreen>
         height: 42,
         decoration: BoxDecoration(
           color: isActive
-              ? const Color(0xFF2171E5).withOpacity(0.2)
-              : const Color(0xFF1A1A2A),
+              ? context.paleta.primario.withOpacity(0.2)
+              : context.paleta.superficie,
           border: Border.all(
             color: isActive
-                ? const Color(0xFF2171E5).withOpacity(0.4)
-                : Colors.white.withOpacity(0.08),
+                ? context.paleta.primario.withOpacity(0.4)
+                : context.paleta.texto.withOpacity(0.08),
           ),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Icon(
           icon,
-          color: isActive ? const Color(0xFF2171E5) : const Color(0xFF5B9BD5),
+          color: isActive
+              ? context.paleta.primario
+              : context.paleta.primarioClaro,
           size: 20,
         ),
       ),

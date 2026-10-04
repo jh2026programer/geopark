@@ -1,27 +1,74 @@
 // Vista previa de pantallas sin iniciar sesión (datos de ejemplo), para
-// revisarlas en el emulador:
+// revisarlas en el emulador con ambos temas:
 //   flutter run -t tool/prueba_pantallas_main.dart -d emulator-5554
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:geopark/config/documentos.dart';
+import 'package:geopark/screens/admin_home_screen.dart';
 import 'package:geopark/screens/ayuda_soporte_screen.dart';
 import 'package:geopark/screens/configuracion_screen.dart';
 import 'package:geopark/screens/documento_screen.dart';
 import 'package:geopark/screens/editar_perfil_screen.dart';
+import 'package:geopark/screens/inicio_screen.dart';
+import 'package:geopark/screens/login_screen.dart';
+import 'package:geopark/screens/notificaciones_screen.dart';
+import 'package:geopark/screens/olvide_contrasena_screen.dart';
 import 'package:geopark/screens/perfil_screen.dart';
+import 'package:geopark/screens/qr_screen.dart';
 import 'package:geopark/screens/register_screen.dart';
+import 'package:geopark/screens/ruta_screen.dart';
+import 'package:geopark/services/reloj_servidor.dart';
+import 'package:geopark/theme/tema.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
+  RelojServidor.iniciar();
+  await TemaApp.cargar();
   runApp(
-    MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData.dark(),
-      home: const _Menu(),
+    ValueListenableBuilder<ThemeMode>(
+      valueListenable: TemaApp.modo,
+      builder: (context, modo, _) => MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: TemaApp.claro(),
+        darkTheme: TemaApp.oscuro(),
+        themeMode: modo,
+        home: const _Menu(),
+      ),
     ),
   );
 }
+
+final _notificaciones = <Map<String, dynamic>>[
+  {
+    'tipo': 'confirmada',
+    'titulo': 'Reserva confirmada',
+    'mensaje': 'Tu espacio S1-007 ha sido reservado correctamente.',
+    'tiempo': 'Hace 2 min',
+    'leida': false,
+  },
+  {
+    'tipo': 'cancelada',
+    'titulo': 'Reserva vencida',
+    'mensaje': 'No validaste el QR a tiempo; el espacio se liberó.',
+    'tiempo': 'Ayer',
+    'leida': true,
+  },
+];
+
+Map<String, String> _reserva() => {
+  'numeroReserva': 'RES-PRUEBA',
+  'espacio': 'S1-007',
+  'codigo': 'S1-007',
+  'sotano': '1',
+  'estado': 'activa',
+  'fecha': '3/10/2026',
+  'horaInicio': '07:30',
+  'fechaExpiracion': DateTime.now()
+      .toUtc()
+      .add(const Duration(minutes: 8))
+      .toIso8601String(),
+};
 
 class _Menu extends StatelessWidget {
   const _Menu();
@@ -29,12 +76,36 @@ class _Menu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pantallas = <String, WidgetBuilder>{
+      'Login': (_) => const AuthScreen(),
       'Registro': (_) => const RegisterScreen(),
+      'Olvidé mi contraseña': (_) => const OlvideContrasenaScreen(),
+      'Inicio': (_) => InicioScreen(
+        onNavegar: (_) {},
+        notificaciones: _notificaciones,
+        sinLeer: 1,
+        onMarcarLeidas: () {},
+        nombre: 'Jhon Blanco',
+        cuposDisponibles: 143,
+        totalCupos: 198,
+        reservasActivas: 1,
+        historialReservas: [_reserva()],
+      ),
+      'QR': (_) => Scaffold(
+        body: QRScreen(
+          reservas: [_reserva()],
+          onCancelarReserva: () {},
+          onReservaFinalizada: (_) {},
+        ),
+      ),
+      'Ruta al parqueadero': (_) => RutaScreen(
+        fechaExpiracion: DateTime.now().toUtc().add(const Duration(minutes: 6)),
+        codigoEspacio: 'S1-007',
+      ),
       'Perfil': (_) => PerfilScreen(
         nombre: 'Jhon Emerson Blanco Pineda',
         correo: 'jemersonblanco@uts.edu.co',
         placa: 'GHT12G',
-        notificaciones: const [],
+        notificaciones: _notificaciones,
         onCerrarSesion: () {},
         onActualizar: (a, b, c) {},
       ),
@@ -47,13 +118,40 @@ class _Menu extends StatelessWidget {
       'Configuración': (_) => const ConfiguracionScreen(),
       'Ayuda y soporte': (_) => const AyudaSoporteScreen(),
       'Guía de uso': (_) => DocumentoScreen(documento: Documentos.guia(10)),
+      'Notificaciones': (_) =>
+          NotificacionesScreen(notificaciones: _notificaciones),
+      'Admin: inicio': (_) => Scaffold(
+        body: AdminInicioScreen(
+          onCerrarSesion: () {},
+          espaciosLibres: 143,
+          espaciosOcupados: 41,
+          reservasHoy: 27,
+          totalEspacios: 198,
+          isLoading: false,
+          onNavegar: (_) {},
+        ),
+      ),
     };
     return Scaffold(
-      appBar: AppBar(title: const Text('Vista previa')),
+      appBar: AppBar(
+        title: const Text('Vista previa'),
+        actions: [
+          IconButton(
+            tooltip: 'Cambiar tema',
+            icon: const Icon(Icons.contrast),
+            onPressed: () => TemaApp.cambiar(
+              Theme.of(context).brightness == Brightness.dark
+                  ? ThemeMode.light
+                  : ThemeMode.dark,
+            ),
+          ),
+        ],
+      ),
       body: ListView(
         children: [
           for (final e in pantallas.entries)
             ListTile(
+              dense: true,
               title: Text(e.key),
               onTap: () =>
                   Navigator.push(context, MaterialPageRoute(builder: e.value)),

@@ -4,12 +4,11 @@ import '../models/registro_auditoria.dart';
 import '../models/usuario.dart';
 import '../services/auditoria_service.dart';
 import '../services/usuario_service.dart';
+import '../theme/paleta.dart';
 
 /// Historial de auditoría (solo `super_admin`): quién, cuándo, qué y por qué.
 class HistorialAuditoriaScreen extends StatelessWidget {
   const HistorialAuditoriaScreen({super.key});
-
-  static const _textoSuave = Color(0xFF5B9BD5);
 
   static String _estado(int? valor) => switch (valor) {
     null => '—',
@@ -24,42 +23,48 @@ class HistorialAuditoriaScreen extends StatelessWidget {
       '${f.day}/${f.month}/${f.year} '
       '${f.hour.toString().padLeft(2, '0')}:${f.minute.toString().padLeft(2, '0')}';
 
-  static (IconData, Color) _icono(AccionAuditoria accion) => switch (accion) {
-    AccionAuditoria.forzarEstado => (Icons.swap_horiz, Color(0xFFF59E0B)),
+  static (IconData, Color) _icono(
+    BuildContext context,
+    AccionAuditoria accion,
+  ) => switch (accion) {
+    AccionAuditoria.forzarEstado => (Icons.swap_horiz, context.paleta.aviso),
     AccionAuditoria.crearEspacio => (
       Icons.add_circle_outline,
-      Color(0xFF22C55E),
+      context.paleta.exito,
     ),
     AccionAuditoria.eliminarEspacio => (
       Icons.delete_outline,
-      Color(0xFFEF4444),
+      context.paleta.error,
     ),
     AccionAuditoria.inhabilitarEspacio => (
       Icons.do_not_disturb_on_outlined,
-      Color(0xFFF87171),
+      context.paleta.errorTexto,
     ),
     AccionAuditoria.habilitarEspacio => (
       Icons.check_circle_outline,
-      Color(0xFF22C55E),
+      context.paleta.exito,
     ),
-    AccionAuditoria.suspenderCuenta => (Icons.block, Color(0xFFF87171)),
-    AccionAuditoria.revocarSuspension => (Icons.lock_open, Color(0xFF22C55E)),
+    AccionAuditoria.suspenderCuenta => (Icons.block, context.paleta.errorTexto),
+    AccionAuditoria.revocarSuspension => (
+      Icons.lock_open,
+      context.paleta.exito,
+    ),
     AccionAuditoria.cambiarDuracion => (
       Icons.timer_outlined,
-      Color(0xFFA78BFA),
+      context.paleta.morado,
     ),
   };
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0F),
+      backgroundColor: context.paleta.fondo,
       body: StreamBuilder<List<Usuario>>(
         // Para mostrar el nombre de quien hizo cada acción.
         stream: UsuarioService().escucharUsuarios(),
         builder: (context, usuariosSnap) {
           final nombres = {
-            for (final u in usuariosSnap.data ?? const <Usuario>[])
+            for (final u in usuariosSnap.data ?? <Usuario>[])
               u.id: u.nombre.isEmpty ? u.email : u.nombre,
           };
           return StreamBuilder<List<RegistroAuditoria>>(
@@ -70,21 +75,23 @@ class HistorialAuditoriaScreen extends StatelessWidget {
                   child: Text(
                     'No se pudo cargar el historial.\n${snapshot.error}',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: _textoSuave),
+                    style: TextStyle(color: context.paleta.primarioClaro),
                   ),
                 );
               }
               if (!snapshot.hasData) {
-                return const Center(
-                  child: CircularProgressIndicator(color: Color(0xFF2171E5)),
+                return Center(
+                  child: CircularProgressIndicator(
+                    color: context.paleta.primario,
+                  ),
                 );
               }
               final registros = snapshot.data!;
               if (registros.isEmpty) {
-                return const Center(
+                return Center(
                   child: Text(
                     'Todavía no hay acciones registradas.',
-                    style: TextStyle(color: _textoSuave),
+                    style: TextStyle(color: context.paleta.primarioClaro),
                   ),
                 );
               }
@@ -93,7 +100,7 @@ class HistorialAuditoriaScreen extends StatelessWidget {
                 itemCount: registros.length,
                 itemBuilder: (context, i) {
                   final r = registros[i];
-                  final (icono, color) = _icono(r.accion);
+                  final (icono, color) = _icono(context, r.accion);
                   // Sobre qué fue: un espacio, una cuenta o la configuración.
                   final objetivo = r.espacioId.isNotEmpty
                       ? ' · ${r.espacioId}'
@@ -107,7 +114,7 @@ class HistorialAuditoriaScreen extends StatelessWidget {
                     margin: const EdgeInsets.only(bottom: 8),
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF132952),
+                      color: context.paleta.destacada,
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(color: color.withOpacity(0.3)),
                     ),
@@ -122,8 +129,8 @@ class HistorialAuditoriaScreen extends StatelessWidget {
                             children: [
                               Text(
                                 '${r.accion.etiqueta}$objetivo$cambio',
-                                style: const TextStyle(
-                                  color: Colors.white,
+                                style: TextStyle(
+                                  color: context.paleta.texto,
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -131,8 +138,8 @@ class HistorialAuditoriaScreen extends StatelessWidget {
                               const SizedBox(height: 3),
                               Text(
                                 '"${r.motivo}"',
-                                style: const TextStyle(
-                                  color: Color(0xFF9AB8D4),
+                                style: TextStyle(
+                                  color: context.paleta.textoSecundario,
                                   fontSize: 12,
                                 ),
                               ),
@@ -141,8 +148,8 @@ class HistorialAuditoriaScreen extends StatelessWidget {
                                 '${nombres[r.superAdminId] ?? r.superAdminId} · '
                                 '${_fecha(r.fecha)}'
                                 '${r.reservaId != null ? ' · Reserva ${r.reservaId}' : ''}',
-                                style: const TextStyle(
-                                  color: _textoSuave,
+                                style: TextStyle(
+                                  color: context.paleta.primarioClaro,
                                   fontSize: 10,
                                 ),
                               ),

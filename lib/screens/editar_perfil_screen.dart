@@ -6,6 +6,7 @@ import '../utils/placa.dart';
 import '../services/auth_service.dart';
 import '../services/usuario_service.dart';
 import '../widgets/boton_volver.dart';
+import '../theme/paleta.dart';
 
 class EditarPerfilScreen extends StatefulWidget {
   /// Nombre completo (para la cabecera y para precargar el formulario de
@@ -126,8 +127,8 @@ class _EditarPerfilScreenState extends State<EditarPerfilScreen> {
       children: [
         Text(
           etiqueta,
-          style: const TextStyle(
-            color: Color(0xFF3D6E9E),
+          style: TextStyle(
+            color: context.paleta.textoTenue,
             fontSize: 9,
             fontWeight: FontWeight.w700,
             letterSpacing: 0.8,
@@ -137,23 +138,23 @@ class _EditarPerfilScreenState extends State<EditarPerfilScreen> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
           decoration: BoxDecoration(
-            color: const Color(0xFF13131F),
-            border: Border.all(color: Colors.white.withOpacity(0.08)),
+            color: context.paleta.superficieAlta,
+            border: Border.all(color: context.paleta.texto.withOpacity(0.08)),
             borderRadius: BorderRadius.circular(13),
           ),
           child: Row(
             children: [
-              Icon(icono, color: const Color(0xFF2171E5), size: 16),
+              Icon(icono, color: context.paleta.primario, size: 16),
               const SizedBox(width: 9),
               Expanded(
                 child: TextField(
                   controller: controller,
                   textCapitalization: capitalizacion,
                   inputFormatters: formateadores,
-                  style: const TextStyle(color: Colors.white, fontSize: 13),
+                  style: TextStyle(color: context.paleta.texto, fontSize: 13),
                   decoration: InputDecoration(
                     hintText: hint,
-                    hintStyle: const TextStyle(color: Color(0xFF2A3A50)),
+                    hintStyle: TextStyle(color: context.paleta.deshabilitado),
                     border: InputBorder.none,
                     isDense: true,
                     contentPadding: EdgeInsets.zero,
@@ -180,13 +181,13 @@ class _EditarPerfilScreenState extends State<EditarPerfilScreen> {
         : 'U';
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0F),
+      backgroundColor: context.paleta.fondo,
       body: Column(
         children: [
           // Topbar
           Container(
             width: double.infinity,
-            decoration: const BoxDecoration(color: Color(0xFF0D1B3E)),
+            decoration: BoxDecoration(color: context.paleta.cabecera),
             child: SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
@@ -194,21 +195,24 @@ class _EditarPerfilScreenState extends State<EditarPerfilScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // Botón volver
-                    const BotonVolver(color: Color(0xFF4A7FA5)),
+                    BotonVolver(color: context.paleta.textoAtenuado),
                     const SizedBox(height: 8),
-                    const Text(
+                    Text(
                       'Editar perfil',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: context.paleta.texto,
                         fontSize: 19,
                         fontWeight: FontWeight.w900,
                         letterSpacing: -0.3,
                       ),
                     ),
                     const SizedBox(height: 2),
-                    const Text(
+                    Text(
                       'Actualiza tu información',
-                      style: TextStyle(color: Color(0xFF3D6E9E), fontSize: 11),
+                      style: TextStyle(
+                        color: context.paleta.textoTenue,
+                        fontSize: 11,
+                      ),
                     ),
                   ],
                 ),
@@ -232,21 +236,24 @@ class _EditarPerfilScreenState extends State<EditarPerfilScreen> {
                           height: 80,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            gradient: const LinearGradient(
+                            gradient: LinearGradient(
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
-                              colors: [Color(0xFF1A5CB0), Color(0xFF0D2D6E)],
+                              colors: [
+                                context.paleta.degradadoA,
+                                context.paleta.degradadoB,
+                              ],
                             ),
                             border: Border.all(
-                              color: const Color(0xFF2171E5).withOpacity(0.5),
+                              color: context.paleta.primario.withOpacity(0.5),
                               width: 2,
                             ),
                           ),
                           child: Center(
                             child: Text(
                               inicial,
-                              style: const TextStyle(
-                                color: Colors.white,
+                              style: TextStyle(
+                                color: context.paleta.sobrePrimario,
                                 fontSize: 32,
                                 fontWeight: FontWeight.w900,
                               ),
@@ -256,8 +263,8 @@ class _EditarPerfilScreenState extends State<EditarPerfilScreen> {
                         const SizedBox(height: 12),
                         Text(
                           widget.nombre,
-                          style: const TextStyle(
-                            color: Colors.white,
+                          style: TextStyle(
+                            color: context.paleta.texto,
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
                           ),
@@ -265,8 +272,8 @@ class _EditarPerfilScreenState extends State<EditarPerfilScreen> {
                         const SizedBox(height: 2),
                         Text(
                           '${CorreoInstitucional.tipo(widget.correo)?.etiqueta ?? 'Usuario'} UTS · ${widget.correo}',
-                          style: const TextStyle(
-                            color: Color(0xFF3D6E9E),
+                          style: TextStyle(
+                            color: context.paleta.textoTenue,
                             fontSize: 11,
                           ),
                         ),
@@ -296,10 +303,10 @@ class _EditarPerfilScreenState extends State<EditarPerfilScreen> {
                         ),
                         const SizedBox(height: 12),
                         // Campo Correo institucional (bloqueado)
-                        const Text(
+                        Text(
                           'CORREO INSTITUCIONAL',
                           style: TextStyle(
-                            color: Color(0xFF3D6E9E),
+                            color: context.paleta.textoTenue,
                             fontSize: 9,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.8,
@@ -312,42 +319,42 @@ class _EditarPerfilScreenState extends State<EditarPerfilScreen> {
                             vertical: 11,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF13131F),
+                            color: context.paleta.superficieAlta,
                             border: Border.all(
-                              color: Colors.white.withOpacity(0.08),
+                              color: context.paleta.texto.withOpacity(0.08),
                             ),
                             borderRadius: BorderRadius.circular(13),
                           ),
                           child: Row(
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.email_outlined,
-                                color: Color(0xFF2A3A50),
+                                color: context.paleta.deshabilitado,
                                 size: 16,
                               ),
                               const SizedBox(width: 9),
                               Expanded(
                                 child: Text(
                                   widget.correo,
-                                  style: const TextStyle(
-                                    color: Color(0xFF2A3A50),
+                                  style: TextStyle(
+                                    color: context.paleta.deshabilitado,
                                     fontSize: 13,
                                   ),
                                 ),
                               ),
-                              const Icon(
+                              Icon(
                                 Icons.lock,
-                                color: Color(0xFF2A3A50),
+                                color: context.paleta.deshabilitado,
                                 size: 13,
                               ),
                             ],
                           ),
                         ),
                         const SizedBox(height: 4),
-                        const Text(
+                        Text(
                           'El correo institucional no se puede modificar',
                           style: TextStyle(
-                            color: Color(0xFF2A3A50),
+                            color: context.paleta.deshabilitado,
                             fontSize: 9,
                           ),
                         ),
@@ -361,10 +368,10 @@ class _EditarPerfilScreenState extends State<EditarPerfilScreen> {
                           capitalizacion: TextCapitalization.characters,
                         ),
                         const SizedBox(height: 4),
-                        const Text(
+                        Text(
                           'Escríbela tal como aparece en tu moto',
                           style: TextStyle(
-                            color: Color(0xFF3D6E9E),
+                            color: context.paleta.textoTenue,
                             fontSize: 10,
                           ),
                         ),
@@ -375,7 +382,7 @@ class _EditarPerfilScreenState extends State<EditarPerfilScreen> {
                           child: ElevatedButton(
                             onPressed: _isLoading ? null : _guardar,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF2171E5),
+                              backgroundColor: context.paleta.primario,
                               padding: const EdgeInsets.symmetric(vertical: 14),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(15),
@@ -383,27 +390,27 @@ class _EditarPerfilScreenState extends State<EditarPerfilScreen> {
                               elevation: 0,
                             ),
                             child: _isLoading
-                                ? const SizedBox(
+                                ? SizedBox(
                                     height: 20,
                                     width: 20,
                                     child: CircularProgressIndicator(
-                                      color: Colors.white,
+                                      color: context.paleta.sobrePrimario,
                                       strokeWidth: 2,
                                     ),
                                   )
-                                : const Row(
+                                : Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
                                       Icon(
                                         Icons.save,
-                                        color: Colors.white,
+                                        color: context.paleta.sobrePrimario,
                                         size: 17,
                                       ),
-                                      SizedBox(width: 8),
+                                      const SizedBox(width: 8),
                                       Text(
                                         'Guardar cambios',
                                         style: TextStyle(
-                                          color: Colors.white,
+                                          color: context.paleta.sobrePrimario,
                                           fontSize: 14,
                                           fontWeight: FontWeight.w800,
                                         ),

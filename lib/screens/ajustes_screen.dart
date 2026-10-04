@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
 import '../services/configuracion_service.dart';
+import '../theme/paleta.dart';
 
 /// Ajustes del parqueadero (solo `super_admin`): hoy, la duración de la
 /// reserva, igual para todos y sin recompilar la app.
@@ -12,8 +13,8 @@ class AjustesScreen extends StatefulWidget {
 }
 
 class _AjustesScreenState extends State<AjustesScreen> {
-  static const _azul = Color(0xFF2171E5);
-  static const _textoSuave = Color(0xFF5B9BD5);
+  Color get _azul => context.paleta.primario;
+  Color get _textoSuave => context.paleta.primarioClaro;
 
   final _configuracion = ConfiguracionService();
   final _authService = AuthService();
@@ -55,7 +56,7 @@ class _AjustesScreenState extends State<AjustesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0F),
+      backgroundColor: context.paleta.fondo,
       body: StreamBuilder<int>(
         stream: _duracion,
         builder: (context, snapshot) {
@@ -64,12 +65,12 @@ class _AjustesScreenState extends State<AjustesScreen> {
               child: Text(
                 'No se pudo leer la configuración.\n${snapshot.error}',
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: _textoSuave),
+                style: TextStyle(color: _textoSuave),
               ),
             );
           }
           if (!snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator(color: _azul));
+            return Center(child: CircularProgressIndicator(color: _azul));
           }
           final actual = snapshot.data!;
           final valor = _editando ?? actual;
@@ -81,21 +82,21 @@ class _AjustesScreenState extends State<AjustesScreen> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF132952),
+                  color: context.paleta.destacada,
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(color: _azul.withOpacity(0.25)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Row(
+                    Row(
                       children: [
                         Icon(Icons.timer_outlined, color: _azul),
-                        SizedBox(width: 8),
+                        const SizedBox(width: 8),
                         Text(
                           'Duración de la reserva',
                           style: TextStyle(
-                            color: Colors.white,
+                            color: context.paleta.texto,
                             fontSize: 15,
                             fontWeight: FontWeight.w800,
                           ),
@@ -103,7 +104,7 @@ class _AjustesScreenState extends State<AjustesScreen> {
                       ],
                     ),
                     const SizedBox(height: 6),
-                    const Text(
+                    Text(
                       'Tiempo que tiene cada usuario para llegar y validar su '
                       'QR en la entrada. Es igual para todos. El cambio aplica '
                       'a las reservas nuevas; las que ya existen conservan su '
@@ -126,8 +127,8 @@ class _AjustesScreenState extends State<AjustesScreen> {
                         const SizedBox(width: 18),
                         Text(
                           '$valor min',
-                          style: const TextStyle(
-                            color: Colors.white,
+                          style: TextStyle(
+                            color: context.paleta.texto,
                             fontSize: 34,
                             fontWeight: FontWeight.w900,
                           ),
@@ -149,7 +150,7 @@ class _AjustesScreenState extends State<AjustesScreen> {
                       spacing: 8,
                       alignment: WrapAlignment.center,
                       children: [
-                        for (final opcion in const [5, 10, 15, 20, 30])
+                        for (final opcion in [5, 10, 15, 20, 30])
                           ChoiceChip(
                             label: Text('$opcion min'),
                             selected: valor == opcion,
@@ -157,9 +158,9 @@ class _AjustesScreenState extends State<AjustesScreen> {
                                 ? null
                                 : (_) => setState(() => _editando = opcion),
                             selectedColor: _azul,
-                            backgroundColor: const Color(0xFF1A1A2A),
-                            labelStyle: const TextStyle(
-                              color: Colors.white,
+                            backgroundColor: context.paleta.superficie,
+                            labelStyle: TextStyle(
+                              color: context.paleta.texto,
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                             ),
@@ -176,7 +177,7 @@ class _AjustesScreenState extends State<AjustesScreen> {
                             : () => _guardar(actual, valor),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: _azul,
-                          foregroundColor: Colors.white,
+                          foregroundColor: context.paleta.sobrePrimario,
                           padding: const EdgeInsets.symmetric(vertical: 13),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),

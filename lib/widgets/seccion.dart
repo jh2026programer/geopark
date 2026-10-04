@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/paleta.dart';
 
 /// Tarjeta con título e ícono que agrupa opciones (Configuración, Ayuda).
 class TarjetaSeccion extends StatelessWidget {
@@ -20,9 +21,9 @@ class TarjetaSeccion extends StatelessWidget {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: const Color(0xFF1A1A2A),
+        color: context.paleta.superficie,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.white.withOpacity(0.05)),
+        border: Border.all(color: context.paleta.texto.withOpacity(0.05)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -43,8 +44,8 @@ class TarjetaSeccion extends StatelessWidget {
                 const SizedBox(width: 10),
                 Text(
                   titulo,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: context.paleta.texto,
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
                   ),
@@ -68,7 +69,7 @@ class ItemSeccion extends StatelessWidget {
     required this.icono,
     required this.titulo,
     this.subtitulo,
-    this.color = const Color(0xFF5B9BD5),
+    this.color,
     this.alPulsar,
     this.extremo,
   });
@@ -76,12 +77,15 @@ class ItemSeccion extends StatelessWidget {
   final IconData icono;
   final String titulo;
   final String? subtitulo;
-  final Color color;
+
+  /// Por defecto, el color de acento del tema.
+  final Color? color;
   final VoidCallback? alPulsar;
   final Widget? extremo;
 
   @override
   Widget build(BuildContext context) {
+    final color = this.color ?? context.paleta.primarioClaro;
     return InkWell(
       onTap: alPulsar,
       child: Padding(
@@ -104,8 +108,8 @@ class ItemSeccion extends StatelessWidget {
                 children: [
                   Text(
                     titulo,
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: context.paleta.texto,
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
                     ),
@@ -114,8 +118,8 @@ class ItemSeccion extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       subtitulo!,
-                      style: const TextStyle(
-                        color: Color(0xFF6B8FB5),
+                      style: TextStyle(
+                        color: context.paleta.textoAtenuado,
                         fontSize: 11,
                       ),
                     ),
@@ -126,9 +130,9 @@ class ItemSeccion extends StatelessWidget {
             if (extremo != null)
               extremo!
             else if (alPulsar != null)
-              const Icon(
+              Icon(
                 Icons.chevron_right,
-                color: Color(0xFF3A3A50),
+                color: context.paleta.deshabilitado,
                 size: 18,
               ),
           ],
@@ -159,13 +163,13 @@ class PreguntaFrecuente extends StatelessWidget {
         visualDensity: VisualDensity.compact,
         tilePadding: const EdgeInsets.symmetric(horizontal: 14),
         childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
-        iconColor: const Color(0xFF5B9BD5),
-        collapsedIconColor: const Color(0xFF5B9BD5),
+        iconColor: context.paleta.primarioClaro,
+        collapsedIconColor: context.paleta.primarioClaro,
         expandedAlignment: Alignment.centerLeft,
         title: Text(
           pregunta,
-          style: const TextStyle(
-            color: Colors.white,
+          style: TextStyle(
+            color: context.paleta.texto,
             fontSize: 12.5,
             fontWeight: FontWeight.w700,
           ),
@@ -173,8 +177,8 @@ class PreguntaFrecuente extends StatelessWidget {
         children: [
           Text(
             respuesta,
-            style: const TextStyle(
-              color: Color(0xFF9AB8D4),
+            style: TextStyle(
+              color: context.paleta.textoSecundario,
               fontSize: 12,
               height: 1.45,
             ),

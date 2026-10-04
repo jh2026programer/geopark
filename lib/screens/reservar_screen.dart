@@ -11,6 +11,7 @@ import '../services/reserva_service.dart';
 import '../services/suspension_service.dart';
 import 'ruta_screen.dart';
 import '../widgets/boton_volver.dart';
+import '../theme/paleta.dart';
 
 class ReservarScreen extends StatefulWidget {
   final Function(Map<String, String>) onReservaConfirmada;
@@ -33,10 +34,10 @@ class ReservarScreen extends StatefulWidget {
 class _ReservarScreenState extends State<ReservarScreen>
     with WidgetsBindingObserver {
   // Colores por estado (los mismos de la grilla anterior).
-  static const _azul = Color(0xFF2171E5);
-  static const _amarillo = Color(0xFFF59E0B);
-  static const _verde = Color(0xFF22C55E);
-  static const _gris = Color(0xFF2A2A3D);
+  Color get _azul => context.paleta.primario;
+  Color get _amarillo => context.paleta.aviso;
+  Color get _verde => context.paleta.exito;
+  Color get _gris => context.paleta.divisor;
 
   final _espacioService = EspacioService();
   final _reservaService = ReservaService();
@@ -337,22 +338,25 @@ class _ReservarScreenState extends State<ReservarScreen>
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1A2A),
-        title: const Text(
+        backgroundColor: context.paleta.superficie,
+        title: Text(
           'Confirmar reserva',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          style: TextStyle(
+            color: context.paleta.texto,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         content: Text(
           '¿Reservar el espacio ${espacio.codigo} (Sótano ${espacio.sotano})?',
-          style: const TextStyle(color: Color(0xFF9AB8D4)),
+          style: TextStyle(color: context.paleta.textoSecundario),
         ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text(
+            child: Text(
               'Cancelar',
-              style: TextStyle(color: Color(0xFF3D6E9E)),
+              style: TextStyle(color: context.paleta.textoTenue),
             ),
           ),
           ElevatedButton(
@@ -366,9 +370,9 @@ class _ReservarScreenState extends State<ReservarScreen>
                 borderRadius: BorderRadius.circular(12),
               ),
             ),
-            child: const Text(
+            child: Text(
               'Confirmar',
-              style: TextStyle(color: Colors.white),
+              style: TextStyle(color: context.paleta.sobrePrimario),
             ),
           ),
         ],
@@ -380,23 +384,23 @@ class _ReservarScreenState extends State<ReservarScreen>
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1A2A),
+        backgroundColor: context.paleta.superficie,
         title: Text(
           titulo,
-          style: const TextStyle(
-            color: Colors.white,
+          style: TextStyle(
+            color: context.paleta.texto,
             fontWeight: FontWeight.bold,
           ),
         ),
         content: Text(
           mensaje,
-          style: const TextStyle(color: Color(0xFF9AB8D4)),
+          style: TextStyle(color: context.paleta.textoSecundario),
         ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cerrar', style: TextStyle(color: _azul)),
+            child: Text('Cerrar', style: TextStyle(color: _azul)),
           ),
         ],
       ),
@@ -409,9 +413,9 @@ class _ReservarScreenState extends State<ReservarScreen>
     final seleccionado = _seleccionado;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0F),
+      backgroundColor: context.paleta.fondo,
       body: isLoading
-          ? const Center(child: CircularProgressIndicator(color: _azul))
+          ? Center(child: CircularProgressIndicator(color: _azul))
           : Column(
               children: [
                 _buildTopbar(disponibles),
@@ -462,14 +466,16 @@ class _ReservarScreenState extends State<ReservarScreen>
                       vertical: 10,
                       horizontal: 16,
                     ),
-                    decoration: const BoxDecoration(color: Color(0xFF0F0F17)),
+                    decoration: BoxDecoration(
+                      color: context.paleta.superficieAlta,
+                    ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         _legendItem(_azul, 'Disponible'),
                         const SizedBox(width: 14),
                         _legendItem(
-                          const Color(0xFF1A1A2A),
+                          context.paleta.superficie,
                           'Ocupado',
                           hasBorder: true,
                         ),
@@ -490,7 +496,7 @@ class _ReservarScreenState extends State<ReservarScreen>
 
   Widget _buildTopbar(int disponibles) {
     return Container(
-      decoration: const BoxDecoration(color: Color(0xFF0D1B3E)),
+      decoration: BoxDecoration(color: context.paleta.cabecera),
       child: SafeArea(
         bottom: false,
         child: Padding(
@@ -503,10 +509,10 @@ class _ReservarScreenState extends State<ReservarScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Reservar espacio',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: context.paleta.texto,
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.2,
@@ -514,8 +520,8 @@ class _ReservarScreenState extends State<ReservarScreen>
                     ),
                     Text(
                       '$disponibles disponibles de ${_espacios.where((e) => !e.fueraDeServicio).length} · Selecciona uno',
-                      style: const TextStyle(
-                        color: Color(0xFF5B9BD5),
+                      style: TextStyle(
+                        color: context.paleta.primarioClaro,
                         fontSize: 10,
                         fontWeight: FontWeight.w500,
                       ),
@@ -543,7 +549,7 @@ class _ReservarScreenState extends State<ReservarScreen>
       ),
       child: Row(
         children: [
-          const Icon(Icons.two_wheeler, color: _verde, size: 22),
+          Icon(Icons.two_wheeler, color: _verde, size: 22),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -551,8 +557,8 @@ class _ReservarScreenState extends State<ReservarScreen>
               children: [
                 Text(
                   'Llegas en ~${e.minutos} min (${e.distanciaTexto})',
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: context.paleta.texto,
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
                   ),
@@ -563,8 +569,8 @@ class _ReservarScreenState extends State<ReservarScreen>
                       ? 'Estás a ${EstimacionLlegada.formatearDistancia(e.distanciaLineaRectaMetros)} de la entrada: '
                             'tienes ${_duracion.inMinutes} min para validar tu QR'
                       : 'Tienes ${_duracion.inMinutes} min para validar tu QR',
-                  style: const TextStyle(
-                    color: Color(0xFF86EFAC),
+                  style: TextStyle(
+                    color: context.paleta.exitoTexto,
                     fontSize: 11,
                   ),
                 ),
@@ -574,8 +580,8 @@ class _ReservarScreenState extends State<ReservarScreen>
                   'Fuente: ${e.fuente.descripcion}'
                   '${e.fuente == FuenteEstimacion.tomtom ? ' · en línea recta ${EstimacionLlegada.formatearDistancia(e.distanciaLineaRectaMetros)}' : ''}'
                   '${e.precisionMetros == null ? '' : ' · GPS ±${e.precisionMetros!.round()} m'}',
-                  style: const TextStyle(
-                    color: Color(0xFF5B9BD5),
+                  style: TextStyle(
+                    color: context.paleta.primarioClaro,
                     fontSize: 10,
                   ),
                 ),
@@ -588,12 +594,12 @@ class _ReservarScreenState extends State<ReservarScreen>
               context,
               MaterialPageRoute(builder: (_) => const RutaScreen()),
             ),
-            icon: const Icon(Icons.map_outlined, color: Color(0xFF86EFAC)),
+            icon: Icon(Icons.map_outlined, color: context.paleta.exitoTexto),
           ),
           IconButton(
             tooltip: 'Volver a calcular',
             onPressed: _calcularLlegada,
-            icon: const Icon(Icons.refresh, color: Color(0xFF86EFAC)),
+            icon: Icon(Icons.refresh, color: context.paleta.exitoTexto),
           ),
         ],
       ),
@@ -665,19 +671,19 @@ class _ReservarScreenState extends State<ReservarScreen>
           mainAxisSize: MainAxisSize.min,
           children: [
             if (icono == null)
-              const SizedBox(
+              SizedBox(
                 width: 36,
                 height: 36,
                 child: CircularProgressIndicator(color: _azul),
               )
             else
-              Icon(icono, color: const Color(0xFF5B9BD5), size: 44),
+              Icon(icono, color: context.paleta.primarioClaro, size: 44),
             const SizedBox(height: 14),
             Text(
               titulo,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: context.paleta.texto,
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
               ),
@@ -686,7 +692,10 @@ class _ReservarScreenState extends State<ReservarScreen>
             Text(
               texto,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Color(0xFF9AB8D4), fontSize: 13),
+              style: TextStyle(
+                color: context.paleta.textoSecundario,
+                fontSize: 13,
+              ),
             ),
             if (boton != null && alPulsar != null) ...[
               const SizedBox(height: 18),
@@ -696,7 +705,7 @@ class _ReservarScreenState extends State<ReservarScreen>
                 label: Text(boton),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: _azul,
-                  foregroundColor: Colors.white,
+                  foregroundColor: context.paleta.sobrePrimario,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 20,
                     vertical: 12,
@@ -718,16 +727,16 @@ class _ReservarScreenState extends State<ReservarScreen>
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(12),
-      color: const Color(0xFF3B1219),
+      color: context.paleta.errorFondo,
       child: Row(
         children: [
-          const Icon(Icons.block, color: Color(0xFFF87171), size: 20),
+          Icon(Icons.block, color: context.paleta.errorTexto, size: 20),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               'Tu cuenta está suspendida ${suspension.textoHasta}. No puedes '
               'reservar.\nMotivo: ${suspension.motivo}',
-              style: const TextStyle(color: Color(0xFFFCA5A5), fontSize: 12),
+              style: TextStyle(color: context.paleta.errorClaro, fontSize: 12),
             ),
           ),
         ],
@@ -738,28 +747,28 @@ class _ReservarScreenState extends State<ReservarScreen>
   Widget _buildFiltros() {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
-      color: const Color(0xFF0F0F17),
+      color: context.paleta.superficieAlta,
       child: Column(
         children: [
           // Búsqueda por número
           TextField(
             keyboardType: TextInputType.number,
-            style: const TextStyle(color: Colors.white, fontSize: 13),
+            style: TextStyle(color: context.paleta.texto, fontSize: 13),
             onChanged: (valor) => setState(() => _busqueda = valor),
             decoration: InputDecoration(
               isDense: true,
               hintText: 'Buscar por número (ej. 27)',
-              hintStyle: const TextStyle(
-                color: Color(0xFF3D6E9E),
+              hintStyle: TextStyle(
+                color: context.paleta.textoTenue,
                 fontSize: 12,
               ),
-              prefixIcon: const Icon(
+              prefixIcon: Icon(
                 Icons.search,
-                color: Color(0xFF5B9BD5),
+                color: context.paleta.primarioClaro,
                 size: 18,
               ),
               filled: true,
-              fillColor: const Color(0xFF1A1A2A),
+              fillColor: context.paleta.superficie,
               contentPadding: const EdgeInsets.symmetric(vertical: 10),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -782,13 +791,13 @@ class _ReservarScreenState extends State<ReservarScreen>
                   onSelected: (valor) =>
                       setState(() => _soloDisponibles = valor),
                   labelStyle: TextStyle(
-                    color: _soloDisponibles ? Colors.white : _azul,
+                    color: _soloDisponibles ? context.paleta.texto : _azul,
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                   ),
                   selectedColor: _azul.withOpacity(0.35),
-                  checkmarkColor: Colors.white,
-                  backgroundColor: const Color(0xFF1A1A2A),
+                  checkmarkColor: context.paleta.texto,
+                  backgroundColor: context.paleta.superficie,
                   side: BorderSide(color: _azul.withOpacity(0.35)),
                 ),
               ],
@@ -808,12 +817,14 @@ class _ReservarScreenState extends State<ReservarScreen>
         selected: seleccionado,
         onSelected: (_) => setState(() => _sotanoFiltro = sotano),
         labelStyle: TextStyle(
-          color: seleccionado ? Colors.white : const Color(0xFF5B9BD5),
+          color: seleccionado
+              ? context.paleta.texto
+              : context.paleta.primarioClaro,
           fontSize: 11,
           fontWeight: FontWeight.w700,
         ),
         selectedColor: _azul,
-        backgroundColor: const Color(0xFF1A1A2A),
+        backgroundColor: context.paleta.superficie,
         side: BorderSide(color: _azul.withOpacity(0.35)),
         showCheckmark: false,
       ),
@@ -822,7 +833,7 @@ class _ReservarScreenState extends State<ReservarScreen>
 
   Widget _buildLista() {
     if (_cargandoEspacios) {
-      return const Center(child: CircularProgressIndicator(color: _azul));
+      return Center(child: CircularProgressIndicator(color: _azul));
     }
     if (_espacios.isEmpty) {
       return _mensajeVacio(
@@ -853,12 +864,15 @@ class _ReservarScreenState extends State<ReservarScreen>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icono, color: const Color(0xFF3D6E9E), size: 36),
+            Icon(icono, color: context.paleta.textoTenue, size: 36),
             const SizedBox(height: 10),
             Text(
               texto,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Color(0xFF5B9BD5), fontSize: 12),
+              style: TextStyle(
+                color: context.paleta.primarioClaro,
+                fontSize: 12,
+              ),
             ),
           ],
         ),
@@ -875,7 +889,7 @@ class _ReservarScreenState extends State<ReservarScreen>
       color = _verde;
       textoEstado = 'Seleccionado';
     } else if (espacio.fueraDeServicio) {
-      color = const Color(0xFFF87171);
+      color = context.paleta.errorTexto;
       textoEstado = 'Fuera de servicio';
     } else {
       switch (espacio.estado) {
@@ -893,8 +907,8 @@ class _ReservarScreenState extends State<ReservarScreen>
     final esTocable = espacio.reservable;
     final colorTexto =
         espacio.estado == EstadoEspacio.ocupado && !esSeleccionado
-        ? const Color(0xFF4A5568)
-        : Colors.white;
+        ? context.paleta.deshabilitado
+        : context.paleta.texto;
 
     return GestureDetector(
       onTap: esTocable ? () => _seleccionarEspacio(espacio) : null,
@@ -905,8 +919,8 @@ class _ReservarScreenState extends State<ReservarScreen>
           color: esSeleccionado
               ? _verde.withOpacity(0.15)
               : espacio.estado == EstadoEspacio.ocupado
-              ? const Color(0xFF141420)
-              : const Color(0xFF132952),
+              ? context.paleta.superficieAlta
+              : context.paleta.destacada,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: esSeleccionado
@@ -941,8 +955,8 @@ class _ReservarScreenState extends State<ReservarScreen>
                   const SizedBox(height: 1),
                   Text(
                     'Sótano ${espacio.sotano} · N.º ${espacio.numero}',
-                    style: const TextStyle(
-                      color: Color(0xFF4A7FA5),
+                    style: TextStyle(
+                      color: context.paleta.textoAtenuado,
                       fontSize: 10,
                     ),
                   ),
@@ -959,7 +973,7 @@ class _ReservarScreenState extends State<ReservarScreen>
               child: Text(
                 textoEstado,
                 style: TextStyle(
-                  color: color == _gris ? const Color(0xFF6B7280) : color,
+                  color: color == _gris ? context.paleta.gris : color,
                   fontSize: 9,
                   fontWeight: FontWeight.w700,
                 ),
@@ -974,14 +988,14 @@ class _ReservarScreenState extends State<ReservarScreen>
   Widget _buildConfirmacion(Espacio? seleccionado) {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-      decoration: const BoxDecoration(color: Color(0xFF0F0F17)),
+      decoration: BoxDecoration(color: context.paleta.superficieAlta),
       child: Column(
         children: [
           if (seleccionado != null) ...[
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFF132952),
+                color: context.paleta.destacada,
                 border: Border.all(color: _azul.withOpacity(0.25)),
                 borderRadius: BorderRadius.circular(16),
               ),
@@ -994,7 +1008,7 @@ class _ReservarScreenState extends State<ReservarScreen>
                       color: _verde.withOpacity(0.15),
                       borderRadius: BorderRadius.circular(11),
                     ),
-                    child: const Icon(Icons.check, color: _verde, size: 18),
+                    child: Icon(Icons.check, color: _verde, size: 18),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -1003,8 +1017,8 @@ class _ReservarScreenState extends State<ReservarScreen>
                       children: [
                         Text(
                           'Espacio ${seleccionado.codigo} seleccionado',
-                          style: const TextStyle(
-                            color: Colors.white,
+                          style: TextStyle(
+                            color: context.paleta.texto,
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
                           ),
@@ -1012,8 +1026,8 @@ class _ReservarScreenState extends State<ReservarScreen>
                         const SizedBox(height: 1),
                         Text(
                           'Sótano ${seleccionado.sotano} · Disponible ahora',
-                          style: const TextStyle(
-                            color: Color(0xFF4A7FA5),
+                          style: TextStyle(
+                            color: context.paleta.textoAtenuado,
                             fontSize: 10,
                           ),
                         ),
@@ -1030,7 +1044,7 @@ class _ReservarScreenState extends State<ReservarScreen>
                       border: Border.all(color: _verde.withOpacity(0.3)),
                       borderRadius: BorderRadius.circular(99),
                     ),
-                    child: const Text(
+                    child: Text(
                       'Libre',
                       style: TextStyle(
                         color: _verde,
@@ -1056,15 +1070,19 @@ class _ReservarScreenState extends State<ReservarScreen>
                 ),
                 elevation: 0,
               ),
-              child: const Row(
+              child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.calendar_today, color: Colors.white, size: 18),
-                  SizedBox(width: 8),
+                  Icon(
+                    Icons.calendar_today,
+                    color: context.paleta.sobrePrimario,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 8),
                   Text(
                     'Confirmar reserva',
                     style: TextStyle(
-                      color: Colors.white,
+                      color: context.paleta.sobrePrimario,
                       fontSize: 14,
                       fontWeight: FontWeight.w800,
                     ),
@@ -1088,15 +1106,15 @@ class _ReservarScreenState extends State<ReservarScreen>
             color: color,
             borderRadius: BorderRadius.circular(3),
             border: hasBorder
-                ? Border.all(color: Colors.white.withOpacity(0.1))
+                ? Border.all(color: context.paleta.texto.withOpacity(0.1))
                 : null,
           ),
         ),
         const SizedBox(width: 5),
         Text(
           label,
-          style: const TextStyle(
-            color: Color(0xFF3D6E9E),
+          style: TextStyle(
+            color: context.paleta.textoTenue,
             fontSize: 9,
             fontWeight: FontWeight.w600,
             letterSpacing: 0.5,

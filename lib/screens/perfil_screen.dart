@@ -14,6 +14,7 @@ import 'configuracion_screen.dart';
 import 'editar_perfil_screen.dart';
 import 'notificaciones_screen.dart';
 import 'ayuda_soporte_screen.dart';
+import '../theme/paleta.dart';
 
 class PerfilScreen extends StatefulWidget {
   final String nombre;
@@ -42,9 +43,9 @@ class PerfilScreen extends StatefulWidget {
 }
 
 class _PerfilScreenState extends State<PerfilScreen> {
-  static const _verde = Color(0xFF22C55E);
-  static const _rojo = Color(0xFFF87171);
-  static const _textoSuave = Color(0xFF3D6E9E);
+  Color get _verde => context.paleta.exito;
+  Color get _rojo => context.paleta.errorTexto;
+  Color get _textoSuave => context.paleta.textoTenue;
 
   int _total = 0;
   int _completadas = 0;
@@ -201,14 +202,14 @@ class _PerfilScreenState extends State<PerfilScreen> {
     final tipo = CorreoInstitucional.tipo(widget.correo)?.etiqueta ?? 'Usuario';
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0F),
+      backgroundColor: context.paleta.fondo,
       body: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
         child: Column(
           children: [
             // Hero Section
             Container(
-              decoration: const BoxDecoration(color: Color(0xFF0D1B3E)),
+              decoration: BoxDecoration(color: context.paleta.cabecera),
               child: Stack(
                 children: [
                   Positioned(
@@ -218,7 +219,7 @@ class _PerfilScreenState extends State<PerfilScreen> {
                       width: 160,
                       height: 160,
                       decoration: BoxDecoration(
-                        color: const Color(0xFF2171E5).withOpacity(0.2),
+                        color: context.paleta.primario.withOpacity(0.2),
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -233,10 +234,10 @@ class _PerfilScreenState extends State<PerfilScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Text(
+                              Text(
                                 'Mi perfil',
                                 style: TextStyle(
-                                  color: Colors.white,
+                                  color: context.paleta.texto,
                                   fontSize: 17,
                                   fontWeight: FontWeight.w800,
                                 ),
@@ -255,8 +256,8 @@ class _PerfilScreenState extends State<PerfilScreen> {
                                   children: [
                                     Text(
                                       _nombre,
-                                      style: const TextStyle(
-                                        color: Colors.white,
+                                      style: TextStyle(
+                                        color: context.paleta.texto,
                                         fontSize: 18,
                                         fontWeight: FontWeight.w800,
                                         letterSpacing: -0.3,
@@ -265,8 +266,8 @@ class _PerfilScreenState extends State<PerfilScreen> {
                                     const SizedBox(height: 2),
                                     Text(
                                       widget.correo,
-                                      style: const TextStyle(
-                                        color: Color(0xFF4A7FA5),
+                                      style: TextStyle(
+                                        color: context.paleta.textoAtenuado,
                                         fontSize: 11,
                                       ),
                                     ),
@@ -317,27 +318,29 @@ class _PerfilScreenState extends State<PerfilScreen> {
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF1A1A2A),
+                      color: context.paleta.superficie,
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: Colors.white.withOpacity(0.05)),
+                      border: Border.all(
+                        color: context.paleta.texto.withOpacity(0.05),
+                      ),
                     ),
                     child: Column(
                       children: [
                         _infoRow(
                           icon: Icons.two_wheeler,
-                          iconColor: const Color(0xFF5B9BD5),
+                          iconColor: context.paleta.primarioClaro,
                           label: 'Placa registrada',
                           value: _placa.isEmpty ? 'Sin registrar' : _placa,
                         ),
-                        const Divider(height: 1, color: Color(0xFF2A2A3D)),
+                        Divider(height: 1, color: context.paleta.divisor),
                         _infoRow(
                           icon: Icons.badge,
-                          iconColor: const Color(0xFFF59E0B),
+                          iconColor: context.paleta.aviso,
                           label: 'Tipo de usuario',
                           value: '$tipo UTS',
                         ),
                         if (_miembroDesde != null) ...[
-                          const Divider(height: 1, color: Color(0xFF2A2A3D)),
+                          Divider(height: 1, color: context.paleta.divisor),
                           _infoRow(
                             icon: Icons.calendar_today,
                             iconColor: _verde,
@@ -346,10 +349,10 @@ class _PerfilScreenState extends State<PerfilScreen> {
                           ),
                         ],
                         if (_textoUltima != null) ...[
-                          const Divider(height: 1, color: Color(0xFF2A2A3D)),
+                          Divider(height: 1, color: context.paleta.divisor),
                           _infoRow(
                             icon: Icons.history,
-                            iconColor: const Color(0xFFA78BFA),
+                            iconColor: context.paleta.morado,
                             label: 'Última reserva',
                             value: _textoUltima!,
                           ),
@@ -362,9 +365,9 @@ class _PerfilScreenState extends State<PerfilScreen> {
                   const SizedBox(height: 10),
                   _menuItem(
                     icon: Icons.settings,
-                    iconColor: const Color(0xFF5B9BD5),
+                    iconColor: context.paleta.primarioClaro,
                     title: 'Configuración',
-                    subtitle: 'Contraseña, permisos e información de la app',
+                    subtitle: 'Tema, contraseña, permisos e información',
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -375,7 +378,7 @@ class _PerfilScreenState extends State<PerfilScreen> {
                   const SizedBox(height: 7),
                   _menuItem(
                     icon: Icons.notifications_none,
-                    iconColor: const Color(0xFFA78BFA),
+                    iconColor: context.paleta.morado,
                     title: 'Notificaciones',
                     subtitle: 'Avisos de tus reservas',
                     onTap: () => Navigator.push(
@@ -390,7 +393,7 @@ class _PerfilScreenState extends State<PerfilScreen> {
                   const SizedBox(height: 7),
                   _menuItem(
                     icon: Icons.help_outline,
-                    iconColor: const Color(0xFFFB923C),
+                    iconColor: context.paleta.naranja,
                     title: 'Ayuda y soporte',
                     subtitle: 'Guía de uso, preguntas frecuentes y contacto',
                     onTap: () => Navigator.push(
@@ -417,8 +420,8 @@ class _PerfilScreenState extends State<PerfilScreen> {
     alignment: Alignment.centerLeft,
     child: Text(
       texto,
-      style: const TextStyle(
-        color: Colors.white,
+      style: TextStyle(
+        color: context.paleta.texto,
         fontSize: 12,
         fontWeight: FontWeight.w800,
       ),
@@ -430,18 +433,22 @@ class _PerfilScreenState extends State<PerfilScreen> {
     child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
-        color: const Color(0xFF2171E5).withOpacity(0.2),
-        border: Border.all(color: const Color(0xFF2171E5).withOpacity(0.35)),
+        color: context.paleta.primario.withOpacity(0.2),
+        border: Border.all(color: context.paleta.primario.withOpacity(0.35)),
         borderRadius: BorderRadius.circular(10),
       ),
-      child: const Row(
+      child: Row(
         children: [
-          Icon(Icons.edit_outlined, color: Color(0xFF5B9BD5), size: 13),
-          SizedBox(width: 5),
+          Icon(
+            Icons.edit_outlined,
+            color: context.paleta.primarioClaro,
+            size: 13,
+          ),
+          const SizedBox(width: 5),
           Text(
             'Editar',
             style: TextStyle(
-              color: Color(0xFF5B9BD5),
+              color: context.paleta.primarioClaro,
               fontSize: 10,
               fontWeight: FontWeight.w700,
             ),
@@ -456,21 +463,21 @@ class _PerfilScreenState extends State<PerfilScreen> {
     height: 60,
     decoration: BoxDecoration(
       shape: BoxShape.circle,
-      gradient: const LinearGradient(
+      gradient: LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [Color(0xFF1A5CB0), Color(0xFF0D2D6E)],
+        colors: [context.paleta.degradadoA, context.paleta.degradadoB],
       ),
       border: Border.all(
-        color: const Color(0xFF2171E5).withOpacity(0.5),
+        color: context.paleta.primario.withOpacity(0.5),
         width: 2,
       ),
     ),
     child: Center(
       child: Text(
         inicial,
-        style: const TextStyle(
-          color: Colors.white,
+        style: TextStyle(
+          color: context.paleta.sobrePrimario,
           fontSize: 24,
           fontWeight: FontWeight.w900,
         ),
@@ -506,14 +513,14 @@ class _PerfilScreenState extends State<PerfilScreen> {
     width: double.infinity,
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
-      color: const Color(0xFFEF4444).withOpacity(0.1),
-      border: Border.all(color: const Color(0xFFEF4444).withOpacity(0.3)),
+      color: context.paleta.error.withOpacity(0.1),
+      border: Border.all(color: context.paleta.error.withOpacity(0.3)),
       borderRadius: BorderRadius.circular(16),
     ),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Icon(Icons.block, color: _rojo, size: 20),
+        Icon(Icons.block, color: _rojo, size: 20),
         const SizedBox(width: 10),
         Expanded(
           child: Column(
@@ -521,8 +528,8 @@ class _PerfilScreenState extends State<PerfilScreen> {
             children: [
               Text(
                 'Tu cuenta está suspendida ${s.textoHasta}',
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: context.paleta.texto,
                   fontSize: 12,
                   fontWeight: FontWeight.w800,
                 ),
@@ -531,7 +538,10 @@ class _PerfilScreenState extends State<PerfilScreen> {
               Text(
                 'Motivo: ${s.motivo}\nPuedes entrar a la app, pero no '
                 'reservar. Si crees que es un error, escribe a soporte.',
-                style: const TextStyle(color: Color(0xFFFCA5A5), fontSize: 11),
+                style: TextStyle(
+                  color: context.paleta.errorClaro,
+                  fontSize: 11,
+                ),
               ),
             ],
           ),
@@ -544,8 +554,8 @@ class _PerfilScreenState extends State<PerfilScreen> {
     return Container(
       padding: const EdgeInsets.fromLTRB(8, 14, 8, 12),
       decoration: BoxDecoration(
-        color: const Color(0xFF132952),
-        border: Border.all(color: const Color(0xFF2171E5).withOpacity(0.2)),
+        color: context.paleta.destacada,
+        border: Border.all(color: context.paleta.primario.withOpacity(0.2)),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
@@ -571,8 +581,8 @@ class _PerfilScreenState extends State<PerfilScreen> {
           ),
           if (_vencidas > 0) ...[
             const SizedBox(height: 10),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Text(
                 'Una reserva vence cuando no validas el QR a tiempo; el '
                 'espacio queda libre para otros. Si no vas a llegar, '
@@ -587,8 +597,11 @@ class _PerfilScreenState extends State<PerfilScreen> {
     );
   }
 
-  Widget _separador() =>
-      Container(width: 1, height: 40, color: Colors.white.withOpacity(0.07));
+  Widget _separador() => Container(
+    width: 1,
+    height: 40,
+    color: context.paleta.texto.withOpacity(0.07),
+  );
 
   Widget _statItem(
     IconData icon,
@@ -599,12 +612,12 @@ class _PerfilScreenState extends State<PerfilScreen> {
     return Expanded(
       child: Column(
         children: [
-          Icon(icon, color: iconColor ?? const Color(0xFF2171E5), size: 15),
+          Icon(icon, color: iconColor ?? context.paleta.primario, size: 15),
           const SizedBox(height: 3),
           Text(
             value,
-            style: const TextStyle(
-              color: Colors.white,
+            style: TextStyle(
+              color: context.paleta.texto,
               fontSize: 18,
               fontWeight: FontWeight.w900,
             ),
@@ -612,7 +625,7 @@ class _PerfilScreenState extends State<PerfilScreen> {
           Text(
             label,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: _textoSuave, fontSize: 10),
+            style: TextStyle(color: _textoSuave, fontSize: 10),
           ),
         ],
       ),
@@ -645,7 +658,7 @@ class _PerfilScreenState extends State<PerfilScreen> {
               children: [
                 Text(
                   label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: _textoSuave,
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
@@ -655,8 +668,8 @@ class _PerfilScreenState extends State<PerfilScreen> {
                 const SizedBox(height: 1),
                 Text(
                   value,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: context.paleta.texto,
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                   ),
@@ -681,9 +694,9 @@ class _PerfilScreenState extends State<PerfilScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: const Color(0xFF1A1A2A),
+          color: context.paleta.superficie,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.white.withOpacity(0.05)),
+          border: Border.all(color: context.paleta.texto.withOpacity(0.05)),
         ),
         child: Row(
           children: [
@@ -703,8 +716,8 @@ class _PerfilScreenState extends State<PerfilScreen> {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: context.paleta.texto,
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                     ),
@@ -712,12 +725,12 @@ class _PerfilScreenState extends State<PerfilScreen> {
                   const SizedBox(height: 1),
                   Text(
                     subtitle,
-                    style: const TextStyle(color: _textoSuave, fontSize: 10),
+                    style: TextStyle(color: _textoSuave, fontSize: 10),
                   ),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right, color: Color(0xFF2A2A3D), size: 16),
+            Icon(Icons.chevron_right, color: context.paleta.divisor, size: 16),
           ],
         ),
       ),
@@ -730,15 +743,15 @@ class _PerfilScreenState extends State<PerfilScreen> {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFFEF4444).withOpacity(0.1),
-        border: Border.all(color: const Color(0xFFEF4444).withOpacity(0.2)),
+        color: context.paleta.error.withOpacity(0.1),
+        border: Border.all(color: context.paleta.error.withOpacity(0.2)),
         borderRadius: BorderRadius.circular(14),
       ),
-      child: const Row(
+      child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(Icons.logout, color: _rojo, size: 16),
-          SizedBox(width: 8),
+          const SizedBox(width: 8),
           Text(
             'Cerrar sesión',
             style: TextStyle(

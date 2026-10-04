@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'notificaciones_screen.dart';
 import 'configuracion_screen.dart';
 import 'ayuda_soporte_screen.dart';
+import '../theme/paleta.dart';
 
 class InicioScreen extends StatefulWidget {
   final Function(int) onNavegar;
@@ -61,7 +62,7 @@ class _InicioScreenState extends State<InicioScreen> {
     final horaCierre = getHoraCierre();
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0F),
+      backgroundColor: context.paleta.fondo,
       body: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
         child: Column(
@@ -69,7 +70,7 @@ class _InicioScreenState extends State<InicioScreen> {
           children: [
             // Hero Section
             Container(
-              decoration: const BoxDecoration(color: Color(0xFF0D1B3E)),
+              decoration: BoxDecoration(color: context.paleta.cabecera),
               child: Stack(
                 children: [
                   // Glow effects
@@ -80,7 +81,7 @@ class _InicioScreenState extends State<InicioScreen> {
                       width: 200,
                       height: 200,
                       decoration: BoxDecoration(
-                        color: const Color(0xFF2171E5).withOpacity(0.18),
+                        color: context.paleta.primario.withOpacity(0.18),
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -92,7 +93,7 @@ class _InicioScreenState extends State<InicioScreen> {
                       width: 140,
                       height: 140,
                       decoration: BoxDecoration(
-                        color: const Color(0xFF0A3A8C).withOpacity(0.25),
+                        color: context.paleta.degradadoB.withOpacity(0.25),
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -104,7 +105,7 @@ class _InicioScreenState extends State<InicioScreen> {
                       width: 90,
                       height: 90,
                       decoration: BoxDecoration(
-                        color: const Color(0xFF1A5CB0).withOpacity(0.12),
+                        color: context.paleta.degradadoA.withOpacity(0.12),
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -124,27 +125,31 @@ class _InicioScreenState extends State<InicioScreen> {
                                     width: 36,
                                     height: 36,
                                     decoration: BoxDecoration(
-                                      color: Colors.white.withOpacity(0.1),
+                                      color: context.paleta.texto.withOpacity(
+                                        0.1,
+                                      ),
                                       borderRadius: BorderRadius.circular(11),
                                       border: Border.all(
-                                        color: Colors.white.withOpacity(0.15),
+                                        color: context.paleta.texto.withOpacity(
+                                          0.15,
+                                        ),
                                       ),
                                     ),
-                                    child: const Icon(
+                                    child: Icon(
                                       Icons.directions_car,
-                                      color: Colors.white,
+                                      color: context.paleta.texto,
                                       size: 20,
                                     ),
                                   ),
                                   const SizedBox(width: 9),
-                                  const Column(
+                                  Column(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         'GeoPark',
                                         style: TextStyle(
-                                          color: Colors.white,
+                                          color: context.paleta.texto,
                                           fontSize: 13,
                                           fontWeight: FontWeight.w700,
                                         ),
@@ -152,7 +157,7 @@ class _InicioScreenState extends State<InicioScreen> {
                                       Text(
                                         'UTS · PARQUEADERO',
                                         style: TextStyle(
-                                          color: Color(0xFF5B9BD5),
+                                          color: context.paleta.primarioClaro,
                                           fontSize: 8,
                                           letterSpacing: 1.5,
                                         ),
@@ -164,24 +169,24 @@ class _InicioScreenState extends State<InicioScreen> {
                               Row(
                                 children: [
                                   IconButton(
-                                    icon: const Icon(
+                                    icon: Icon(
                                       Icons.settings_outlined,
-                                      color: Colors.white,
+                                      color: context.paleta.texto,
                                     ),
                                     onPressed: () => Navigator.push(
                                       context,
                                       MaterialPageRoute(
                                         builder: (context) =>
-                                            ConfiguracionScreen(),
+                                            const ConfiguracionScreen(),
                                       ),
                                     ),
                                   ),
                                   Stack(
                                     children: [
                                       IconButton(
-                                        icon: const Icon(
+                                        icon: Icon(
                                           Icons.notifications_outlined,
-                                          color: Colors.white,
+                                          color: context.paleta.texto,
                                         ),
                                         onPressed: () {
                                           widget.onMarcarLeidas();
@@ -203,14 +208,16 @@ class _InicioScreenState extends State<InicioScreen> {
                                           top: 6,
                                           child: Container(
                                             padding: const EdgeInsets.all(4),
-                                            decoration: const BoxDecoration(
-                                              color: Color(0xFFFFC107),
+                                            decoration: BoxDecoration(
+                                              color: context.paleta.aviso,
                                               shape: BoxShape.circle,
                                             ),
                                             child: Text(
                                               '${widget.sinLeer}',
-                                              style: const TextStyle(
-                                                color: Color(0xFF212121),
+                                              style: TextStyle(
+                                                color: context
+                                                    .paleta
+                                                    .sobrePrimario,
                                                 fontSize: 9,
                                                 fontWeight: FontWeight.bold,
                                               ),
@@ -232,34 +239,34 @@ class _InicioScreenState extends State<InicioScreen> {
                                 children: [
                                   Text(
                                     '$saludo,',
-                                    style: const TextStyle(
-                                      color: Color(0xFF5B9BD5),
+                                    style: TextStyle(
+                                      color: context.paleta.primarioClaro,
                                       fontSize: 11,
                                       fontWeight: FontWeight.w500,
                                     ),
                                   ),
                                   Text(
                                     widget.nombre,
-                                    style: const TextStyle(
-                                      color: Colors.white,
+                                    style: TextStyle(
+                                      color: context.paleta.texto,
                                       fontSize: 26,
                                       fontWeight: FontWeight.w900,
                                       letterSpacing: -0.5,
                                     ),
                                   ),
                                   const SizedBox(height: 4),
-                                  const Row(
+                                  Row(
                                     children: [
                                       Icon(
                                         Icons.location_on,
-                                        color: Color(0xFF3D6E9E),
+                                        color: context.paleta.textoTenue,
                                         size: 12,
                                       ),
-                                      SizedBox(width: 4),
+                                      const SizedBox(width: 4),
                                       Text(
                                         'UTS · Bucaramanga',
                                         style: TextStyle(
-                                          color: Color(0xFF3D6E9E),
+                                          color: context.paleta.textoTenue,
                                           fontSize: 11,
                                         ),
                                       ),
@@ -302,9 +309,11 @@ class _InicioScreenState extends State<InicioScreen> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF1A1A2A),
+                      color: context.paleta.superficie,
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: Colors.white.withOpacity(0.05)),
+                      border: Border.all(
+                        color: context.paleta.texto.withOpacity(0.05),
+                      ),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -319,7 +328,7 @@ class _InicioScreenState extends State<InicioScreen> {
                               ),
                               decoration: BoxDecoration(
                                 color: hayCupos
-                                    ? const Color(0xFF2171E5).withOpacity(0.15)
+                                    ? context.paleta.primario.withOpacity(0.15)
                                     : Colors.red.withOpacity(0.15),
                                 borderRadius: BorderRadius.circular(99),
                               ),
@@ -328,7 +337,7 @@ class _InicioScreenState extends State<InicioScreen> {
                                   Icon(
                                     Icons.circle,
                                     color: hayCupos
-                                        ? const Color(0xFF2171E5)
+                                        ? context.paleta.primario
                                         : Colors.red,
                                     size: 8,
                                   ),
@@ -341,7 +350,7 @@ class _InicioScreenState extends State<InicioScreen> {
                                         : 'Lleno',
                                     style: TextStyle(
                                       color: hayCupos
-                                          ? const Color(0xFF2171E5)
+                                          ? context.paleta.primario
                                           : Colors.red,
                                       fontSize: 10,
                                       fontWeight: FontWeight.w600,
@@ -378,10 +387,10 @@ class _InicioScreenState extends State<InicioScreen> {
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
+                                Text(
                                   'DISPONIBILIDAD',
                                   style: TextStyle(
-                                    color: Color(0xFF3D6E9E),
+                                    color: context.paleta.textoTenue,
                                     fontSize: 10,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -391,17 +400,17 @@ class _InicioScreenState extends State<InicioScreen> {
                                     children: [
                                       TextSpan(
                                         text: '${widget.cuposDisponibles}',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 32,
                                           fontWeight: FontWeight.bold,
-                                          color: Colors.white,
+                                          color: context.paleta.texto,
                                         ),
                                       ),
                                       TextSpan(
                                         text: ' / ${widget.totalCupos} cupos',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 14,
-                                          color: Color(0xFF3D6E9E),
+                                          color: context.paleta.textoTenue,
                                         ),
                                       ),
                                     ],
@@ -412,12 +421,12 @@ class _InicioScreenState extends State<InicioScreen> {
                             Container(
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF2171E5).withOpacity(0.1),
+                                color: context.paleta.primario.withOpacity(0.1),
                                 borderRadius: BorderRadius.circular(12),
                               ),
-                              child: const Icon(
+                              child: Icon(
                                 Icons.local_parking,
-                                color: Color(0xFF2171E5),
+                                color: context.paleta.primario,
                                 size: 24,
                               ),
                             ),
@@ -429,9 +438,11 @@ class _InicioScreenState extends State<InicioScreen> {
                           child: LinearProgressIndicator(
                             value: porcentaje,
                             minHeight: 4,
-                            backgroundColor: Colors.white.withOpacity(0.08),
-                            valueColor: const AlwaysStoppedAnimation<Color>(
-                              Color(0xFF2171E5),
+                            backgroundColor: context.paleta.texto.withOpacity(
+                              0.08,
+                            ),
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              context.paleta.primario,
                             ),
                           ),
                         ),
@@ -441,9 +452,9 @@ class _InicioScreenState extends State<InicioScreen> {
                             Expanded(
                               child: ElevatedButton.icon(
                                 onPressed: () => widget.onNavegar(2),
-                                icon: const Icon(
+                                icon: Icon(
                                   Icons.local_parking,
-                                  color: Colors.white,
+                                  color: context.paleta.sobrePrimario,
                                   size: 16,
                                 ),
                                 label: const Text(
@@ -451,10 +462,10 @@ class _InicioScreenState extends State<InicioScreen> {
                                   style: TextStyle(fontSize: 12),
                                 ),
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF2171E5),
+                                  backgroundColor: context.paleta.primario,
                                   // Sin esto el texto toma el azul del tema y
                                   // no se ve sobre el fondo azul.
-                                  foregroundColor: Colors.white,
+                                  foregroundColor: context.paleta.sobrePrimario,
                                   padding: const EdgeInsets.symmetric(
                                     vertical: 10,
                                   ),
@@ -468,9 +479,9 @@ class _InicioScreenState extends State<InicioScreen> {
                             Expanded(
                               child: OutlinedButton.icon(
                                 onPressed: () => widget.onNavegar(3),
-                                icon: const Icon(
+                                icon: Icon(
                                   Icons.qr_code,
-                                  color: Color(0xFF2171E5),
+                                  color: context.paleta.primario,
                                   size: 16,
                                 ),
                                 label: const Text(
@@ -478,8 +489,8 @@ class _InicioScreenState extends State<InicioScreen> {
                                   style: TextStyle(fontSize: 12),
                                 ),
                                 style: OutlinedButton.styleFrom(
-                                  side: const BorderSide(
-                                    color: Color(0xFF2171E5),
+                                  side: BorderSide(
+                                    color: context.paleta.primario,
                                   ),
                                   padding: const EdgeInsets.symmetric(
                                     vertical: 10,
@@ -504,8 +515,8 @@ class _InicioScreenState extends State<InicioScreen> {
                         title: 'Horario',
                         value: '6:00 AM - 10:00 PM',
                         subtitle: 'Lunes a Viernes',
-                        iconColor: const Color(0xFF2171E5),
-                        iconBg: const Color(0xFF2171E5).withOpacity(0.15),
+                        iconColor: context.paleta.primario,
+                        iconBg: context.paleta.primario.withOpacity(0.15),
                       ),
                       const SizedBox(width: 10),
                       _infoCard(
@@ -513,19 +524,19 @@ class _InicioScreenState extends State<InicioScreen> {
                         title: 'Ubicación',
                         value: 'Parqueadero UTS',
                         subtitle: 'Edificio F - AkROS',
-                        iconColor: const Color(0xFF22C55E),
-                        iconBg: const Color(0xFF22C55E).withOpacity(0.15),
+                        iconColor: context.paleta.exito,
+                        iconBg: context.paleta.exito.withOpacity(0.15),
                       ),
                     ],
                   ),
                   const SizedBox(height: 20),
                   // ✅ ACCESO RÁPIDO (SOLO FUNCIONALES)
-                  const Text(
+                  Text(
                     'Acceso rápido',
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w800,
-                      color: Colors.white,
+                      color: context.paleta.texto,
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -535,8 +546,8 @@ class _InicioScreenState extends State<InicioScreen> {
                     title: 'Mis reservas',
                     subtitle: '${widget.reservasActivas} activas',
                     onTap: () => widget.onNavegar(1),
-                    iconColor: const Color(0xFF2171E5),
-                    iconBg: const Color(0xFF2171E5).withOpacity(0.15),
+                    iconColor: context.paleta.primario,
+                    iconBg: context.paleta.primario.withOpacity(0.15),
                   ),
                   const SizedBox(height: 10),
                   // Código QR (funcional)
@@ -545,8 +556,8 @@ class _InicioScreenState extends State<InicioScreen> {
                     title: 'Código QR',
                     subtitle: 'Acceso rápido',
                     onTap: () => widget.onNavegar(3),
-                    iconColor: const Color(0xFF22C55E),
-                    iconBg: const Color(0xFF22C55E).withOpacity(0.15),
+                    iconColor: context.paleta.exito,
+                    iconBg: context.paleta.exito.withOpacity(0.15),
                   ),
                   // Soporte (redirige a AyudaSoporteScreen)
                   const SizedBox(height: 10),
@@ -558,12 +569,12 @@ class _InicioScreenState extends State<InicioScreen> {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (context) => AyudaSoporteScreen(),
+                          builder: (context) => const AyudaSoporteScreen(),
                         ),
                       );
                     },
-                    iconColor: const Color(0xFFFB923C),
-                    iconBg: const Color(0xFFFB923C).withOpacity(0.15),
+                    iconColor: context.paleta.naranja,
+                    iconBg: context.paleta.naranja.withOpacity(0.15),
                   ),
                   // Actividad reciente (si hay)
                   if (widget.historialReservas.isNotEmpty) ...[
@@ -571,20 +582,20 @@ class _InicioScreenState extends State<InicioScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
+                        Text(
                           'Actividad reciente',
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w800,
-                            color: Colors.white,
+                            color: context.paleta.texto,
                           ),
                         ),
                         TextButton(
                           onPressed: () => widget.onNavegar(1),
-                          child: const Text(
+                          child: Text(
                             'Ver todo',
                             style: TextStyle(
-                              color: Color(0xFF2171E5),
+                              color: context.paleta.primario,
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
                             ),
@@ -611,12 +622,12 @@ class _InicioScreenState extends State<InicioScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: isLive
-            ? const Color(0xFF22C55E).withOpacity(0.15)
-            : Colors.white.withOpacity(0.1),
+            ? context.paleta.exito.withOpacity(0.15)
+            : context.paleta.texto.withOpacity(0.1),
         border: Border.all(
           color: isLive
-              ? const Color(0xFF22C55E).withOpacity(0.3)
-              : Colors.white.withOpacity(0.1),
+              ? context.paleta.exito.withOpacity(0.3)
+              : context.paleta.texto.withOpacity(0.1),
         ),
         borderRadius: BorderRadius.circular(99),
       ),
@@ -624,14 +635,16 @@ class _InicioScreenState extends State<InicioScreen> {
         children: [
           Icon(
             icon,
-            color: isLive ? const Color(0xFF22C55E) : const Color(0xFF5B9BD5),
+            color: isLive ? context.paleta.exito : context.paleta.primarioClaro,
             size: 11,
           ),
           const SizedBox(width: 4),
           Text(
             label,
             style: TextStyle(
-              color: isLive ? const Color(0xFF86EFAC) : const Color(0xFFC8DFF5),
+              color: isLive
+                  ? context.paleta.exitoTexto
+                  : context.paleta.textoClaro,
               fontSize: 10,
             ),
           ),
@@ -653,9 +666,9 @@ class _InicioScreenState extends State<InicioScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(
-          color: const Color(0xFF1A1A2A),
+          color: context.paleta.superficie,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.white.withOpacity(0.05)),
+          border: Border.all(color: context.paleta.texto.withOpacity(0.05)),
         ),
         child: Column(
           children: [
@@ -671,23 +684,23 @@ class _InicioScreenState extends State<InicioScreen> {
             const SizedBox(height: 6),
             Text(
               title,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFF3D6E9E),
+                color: context.paleta.textoTenue,
               ),
             ),
             Text(
               value,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.bold,
-                color: Colors.white,
+                color: context.paleta.texto,
               ),
             ),
             Text(
               subtitle,
-              style: const TextStyle(fontSize: 9, color: Color(0xFF3D6E9E)),
+              style: TextStyle(fontSize: 9, color: context.paleta.textoTenue),
             ),
           ],
         ),
@@ -708,9 +721,9 @@ class _InicioScreenState extends State<InicioScreen> {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: const Color(0xFF1A1A2A),
+          color: context.paleta.superficie,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.white.withOpacity(0.05)),
+          border: Border.all(color: context.paleta.texto.withOpacity(0.05)),
         ),
         child: Row(
           children: [
@@ -729,23 +742,23 @@ class _InicioScreenState extends State<InicioScreen> {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      color: Colors.white,
+                      color: context.paleta.texto,
                       fontSize: 12,
                     ),
                   ),
                   Text(
                     subtitle,
-                    style: const TextStyle(
-                      color: Color(0xFF3D6E9E),
+                    style: TextStyle(
+                      color: context.paleta.textoTenue,
                       fontSize: 10,
                     ),
                   ),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right, color: Color(0xFF2A2A3D), size: 16),
+            Icon(Icons.chevron_right, color: context.paleta.divisor, size: 16),
           ],
         ),
       ),
@@ -762,9 +775,9 @@ class _InicioScreenState extends State<InicioScreen> {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(0xFF1A1A2A),
+        color: context.paleta.superficie,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withOpacity(0.05)),
+        border: Border.all(color: context.paleta.texto.withOpacity(0.05)),
       ),
       child: Row(
         children: [
@@ -790,16 +803,16 @@ class _InicioScreenState extends State<InicioScreen> {
               children: [
                 Text(
                   'Reserva · Espacio $espacio',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w500,
-                    color: Colors.white,
+                    color: context.paleta.texto,
                     fontSize: 12,
                   ),
                 ),
                 Text(
                   fecha,
-                  style: const TextStyle(
-                    color: Color(0xFF3D6E9E),
+                  style: TextStyle(
+                    color: context.paleta.textoTenue,
                     fontSize: 10,
                   ),
                 ),

@@ -288,7 +288,7 @@ class LlegadaService {
           calculadaEn: DateTime.now(),
         );
       }
-      final metrosPorSegundo = velocidadRespaldoKmH * 1000 / 3600;
+      const metrosPorSegundo = velocidadRespaldoKmH * 1000 / 3600;
       return EstimacionLlegada(
         origen: origen,
         distanciaMetros: lineaRecta.round(),

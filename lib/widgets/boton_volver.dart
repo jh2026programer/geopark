@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/paleta.dart';
 
 /// Botón "← Volver" de la parte superior izquierda de las pantallas.
 ///
@@ -8,18 +9,21 @@ class BotonVolver extends StatelessWidget {
   const BotonVolver({
     super.key,
     this.texto = 'Volver',
-    this.color = const Color(0xFF5B9BD5),
+    this.color,
     this.alPulsar,
   });
 
   final String texto;
-  final Color color;
+
+  /// Por defecto, el color de acento del tema.
+  final Color? color;
 
   /// Por defecto cierra la pantalla actual.
   final VoidCallback? alPulsar;
 
   @override
   Widget build(BuildContext context) {
+    final color = this.color ?? context.paleta.primarioClaro;
     return Semantics(
       button: true,
       label: texto,
@@ -71,10 +75,10 @@ class BotonVolverCuadrado extends StatelessWidget {
           width: 40,
           height: 40,
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.1),
+            color: context.paleta.texto.withOpacity(0.1),
             borderRadius: BorderRadius.circular(11),
           ),
-          child: const Icon(Icons.arrow_back, color: Colors.white, size: 22),
+          child: Icon(Icons.arrow_back, color: context.paleta.texto, size: 22),
         ),
       ),
     );
