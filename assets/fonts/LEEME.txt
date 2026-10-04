@@ -1,0 +1,2 @@
+Roboto (Google) - Apache License 2.0.
+Tomada del SDK de Flutter (bin/cache/artifacts/material_fonts). Se usa para generar los reportes en PDF.

@@ -7,6 +7,7 @@ import '../services/usuario_service.dart';
 import '../theme/paleta.dart';
 import '../utils/reporte.dart';
 import '../widgets/graficos.dart';
+import 'reporte_pdf_screen.dart';
 
 /// Reportes del parqueadero a partir de las reservas.
 ///
@@ -78,6 +79,19 @@ class _ReportesScreenState extends State<ReportesScreen> {
     }
   }
 
+  void _abrirPdf(Reporte reporte) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ReportePdfScreen(
+          reporte: reporte,
+          completo: widget.completo,
+          nombres: _nombres,
+        ),
+      ),
+    );
+  }
+
   String _nombre(String uid) =>
       _nombres[uid] ?? 'Cuenta ${uid.substring(0, uid.length.clamp(0, 6))}';
 
@@ -136,6 +150,12 @@ class _ReportesScreenState extends State<ReportesScreen> {
         actions: [
           if (reporte != null)
             IconButton(
+              tooltip: 'Descargar PDF',
+              icon: const Icon(Icons.picture_as_pdf_outlined),
+              onPressed: () => _abrirPdf(reporte),
+            ),
+          if (reporte != null)
+            IconButton(
               tooltip: 'Copiar resumen',
               icon: const Icon(Icons.copy_all_outlined),
               onPressed: () {
@@ -175,7 +195,28 @@ class _ReportesScreenState extends State<ReportesScreen> {
                         style: TextStyle(color: p.textoTenue, fontSize: 10.5),
                       ),
                     ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () => _abrirPdf(reporte),
+                      icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                      label: Text(
+                        'Descargar reporte en PDF (${_periodo.etiqueta.toLowerCase()})',
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: p.primarioClaro,
+                        side: BorderSide(
+                          color: p.primarioClaro.withOpacity(0.5),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 11),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
                   ..._contenido(p, reporte),
                 ],
               ),
