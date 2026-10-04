@@ -15,6 +15,7 @@ import 'operacion_screen.dart';
 import 'reportes_screen.dart';
 import '../widgets/selector_tema.dart';
 import '../theme/paleta.dart';
+import '../widgets/logo_geopark.dart';
 
 class AdminHomePage extends StatefulWidget {
   final VoidCallback onCerrarSesion;
@@ -457,26 +458,7 @@ class AdminInicioScreen extends StatelessWidget {
                                   children: [
                                     Row(
                                       children: [
-                                        Container(
-                                          width: 36,
-                                          height: 36,
-                                          decoration: BoxDecoration(
-                                            color: context.paleta.texto
-                                                .withOpacity(0.1),
-                                            borderRadius: BorderRadius.circular(
-                                              11,
-                                            ),
-                                            border: Border.all(
-                                              color: context.paleta.texto
-                                                  .withOpacity(0.15),
-                                            ),
-                                          ),
-                                          child: Icon(
-                                            Icons.directions_car,
-                                            color: context.paleta.texto,
-                                            size: 20,
-                                          ),
-                                        ),
+                                        const LogoGeoPark(tamano: 36),
                                         const SizedBox(width: 9),
                                         Column(
                                           crossAxisAlignment:

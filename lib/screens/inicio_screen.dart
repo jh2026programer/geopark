@@ -3,6 +3,7 @@ import 'notificaciones_screen.dart';
 import 'configuracion_screen.dart';
 import 'ayuda_soporte_screen.dart';
 import '../theme/paleta.dart';
+import '../widgets/logo_geopark.dart';
 
 class InicioScreen extends StatefulWidget {
   final Function(int) onNavegar;
@@ -121,26 +122,7 @@ class _InicioScreenState extends State<InicioScreen> {
                             children: [
                               Row(
                                 children: [
-                                  Container(
-                                    width: 36,
-                                    height: 36,
-                                    decoration: BoxDecoration(
-                                      color: context.paleta.texto.withOpacity(
-                                        0.1,
-                                      ),
-                                      borderRadius: BorderRadius.circular(11),
-                                      border: Border.all(
-                                        color: context.paleta.texto.withOpacity(
-                                          0.15,
-                                        ),
-                                      ),
-                                    ),
-                                    child: Icon(
-                                      Icons.directions_car,
-                                      color: context.paleta.texto,
-                                      size: 20,
-                                    ),
-                                  ),
+                                  const LogoGeoPark(tamano: 36),
                                   const SizedBox(width: 9),
                                   Column(
                                     crossAxisAlignment:

@@ -5,6 +5,7 @@ import '../services/usuario_service.dart';
 import 'register_screen.dart';
 import 'olvide_contrasena_screen.dart';
 import '../theme/paleta.dart';
+import '../widgets/logo_geopark.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
@@ -203,25 +204,7 @@ class _AuthScreenState extends State<AuthScreen> {
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
                                     // Logo
-                                    Container(
-                                      width: 64,
-                                      height: 64,
-                                      decoration: BoxDecoration(
-                                        color: context.paleta.primario
-                                            .withOpacity(0.2),
-                                        border: Border.all(
-                                          color: context.paleta.primario
-                                              .withOpacity(0.4),
-                                          width: 1.5,
-                                        ),
-                                        borderRadius: BorderRadius.circular(20),
-                                      ),
-                                      child: Icon(
-                                        Icons.directions_car,
-                                        color: context.paleta.texto,
-                                        size: 36,
-                                      ),
-                                    ),
+                                    const LogoGeoPark(tamano: 64),
                                     const SizedBox(height: 10),
                                     Text(
                                       'GeoPark',
