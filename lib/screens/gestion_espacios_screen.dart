@@ -37,8 +37,9 @@ class _GestionEspaciosScreenState extends State<GestionEspaciosScreen> {
   static const _fueraColor = Color(0xFFF87171);
 
   /// Color y texto de un espacio: "Fuera de servicio" tiene prioridad.
-  static (Color, String) _estiloDe(Espacio e) =>
-      e.fueraDeServicio ? (_fueraColor, 'Fuera de servicio') : _estilo(e.estado);
+  static (Color, String) _estiloDe(Espacio e) => e.fueraDeServicio
+      ? (_fueraColor, 'Fuera de servicio')
+      : _estilo(e.estado);
 
   static (Color, String) _estilo(EstadoEspacio estado) => switch (estado) {
     EstadoEspacio.disponible => (_azul, 'Disponible'),

@@ -155,7 +155,8 @@ class AuditoriaService {
     final estado = datos['estado'];
     if (estado == EstadoReserva.activa.valor ||
         estado == EstadoReserva.enCurso.valor) {
-      cambios['reservas/$reservaId/estado'] = EstadoReserva.canceladaAdmin.valor;
+      cambios['reservas/$reservaId/estado'] =
+          EstadoReserva.canceladaAdmin.valor;
     }
     // Libera la reserva vigente de la cuenta solo si apunta a esta.
     final uid = datos['usuarioId']?.toString();

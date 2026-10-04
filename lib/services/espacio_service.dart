@@ -54,7 +54,6 @@ class EspacioService {
     return (creados: creados, existentes: existentes);
   }
 
-
   /// Distribución inicial del edificio: 2 sótanos × 100 espacios. Solo se usa
   /// para poblar `espacios/` cuando está vacío; después la capacidad es la
   /// cantidad de nodos en servicio (el `super_admin` crea o inhabilita espacios).

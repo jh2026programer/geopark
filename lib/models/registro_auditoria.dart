@@ -3,6 +3,7 @@ enum AccionAuditoria {
   /// Forzó el estado de un espacio (p. ej. liberar uno bloqueado por error).
   forzarEstado('forzar_estado', 'Estado forzado'),
   crearEspacio('crear_espacio', 'Espacio creado'),
+
   /// Ya no se usa (los espacios se inhabilitan); se conserva para leer
   /// registros viejos.
   eliminarEspacio('eliminar_espacio', 'Espacio eliminado'),
