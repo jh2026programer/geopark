@@ -1,3 +1,5 @@
+import '../utils/nombres.dart';
+
 /// Rol de un usuario dentro de la app.
 ///
 /// El valor [valor] es el string que se guarda en `usuarios/{uid}/rol`.
@@ -39,6 +41,8 @@ class Usuario {
     required this.nombre,
     required this.email,
     required this.placa,
+    this.nombres = '',
+    this.apellidos = '',
     this.rol = RolUsuario.usuario,
     this.fechaRegistro,
     this.ultimoAcceso,
@@ -46,12 +50,25 @@ class Usuario {
 
   /// UID de Firebase Auth; es la clave del nodo, no un campo dentro de él.
   final String id;
+
+  /// Nombre completo ("nombres apellidos"); lo usan las pantallas del
+  /// personal y las búsquedas.
   final String nombre;
+
+  /// Por separado desde que el registro los pide así (vacíos en cuentas
+  /// anteriores y en el personal).
+  final String nombres;
+  final String apellidos;
   final String email;
   final String placa;
   final RolUsuario rol;
   final DateTime? fechaRegistro;
   final DateTime? ultimoAcceso;
+
+  /// Primer nombre + primer apellido, para el saludo ("Jhon Blanco").
+  String get nombreCorto => nombres.isNotEmpty
+      ? NombrePersona.corto(nombres, apellidos)
+      : NombrePersona.cortoDesdeCompleto(nombre);
 
   bool get esAdmin => rol.accedePanelAdmin;
   bool get esSuperAdmin => rol == RolUsuario.superAdmin;
@@ -62,6 +79,8 @@ class Usuario {
       nombre: map['nombre']?.toString() ?? '',
       email: map['email']?.toString() ?? '',
       placa: map['placa']?.toString() ?? '',
+      nombres: map['nombres']?.toString() ?? '',
+      apellidos: map['apellidos']?.toString() ?? '',
       rol: RolUsuario.fromValor(map['rol']),
       fechaRegistro: _parseFecha(map['fechaRegistro']),
       ultimoAcceso: _parseFecha(map['ultimoAcceso']),
@@ -73,6 +92,8 @@ class Usuario {
       'nombre': nombre,
       'email': email,
       'placa': placa,
+      if (nombres.isNotEmpty) 'nombres': nombres,
+      if (apellidos.isNotEmpty) 'apellidos': apellidos,
       'rol': rol.valor,
       'fechaRegistro': fechaRegistro?.toIso8601String(),
       'ultimoAcceso': ultimoAcceso?.toIso8601String(),

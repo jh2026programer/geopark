@@ -35,6 +35,9 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
   bool _isLoading = true;
   bool _isLoadingCancel = false;
   String _nombre = '';
+
+  /// Primer nombre + primer apellido, para el saludo de Inicio.
+  String _nombreCorto = '';
   String _placa = '';
 
   // Variables para cupos
@@ -256,11 +259,15 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
           _nombre = usuario.nombre.isNotEmpty
               ? usuario.nombre
               : widget.email.split('@').first;
+          _nombreCorto = usuario.nombreCorto.isNotEmpty
+              ? usuario.nombreCorto
+              : widget.email.split('@').first;
           _placa = usuario.placa;
         });
       } else {
         setState(() {
           _nombre = widget.email.split('@').first;
+          _nombreCorto = _nombre;
           _placa = '';
         });
       }
@@ -268,6 +275,7 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
       print("Error cargando datos: $e");
       setState(() {
         _nombre = widget.email.split('@').first;
+        _nombreCorto = _nombre;
         _placa = '';
       });
     }
@@ -344,9 +352,14 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
     setState(() => _selectedIndex = 3);
   }
 
-  void _actualizarPerfil(String nuevoNombre, String nuevaPlaca) {
+  void _actualizarPerfil(
+    String nuevoNombre,
+    String nuevoNombreCorto,
+    String nuevaPlaca,
+  ) {
     setState(() {
       _nombre = nuevoNombre;
+      _nombreCorto = nuevoNombreCorto;
       _placa = nuevaPlaca;
     });
   }
@@ -478,7 +491,7 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
         notificaciones: notificaciones,
         sinLeer: sinLeer,
         onMarcarLeidas: _marcarLeidas,
-        nombre: _nombre,
+        nombre: _nombreCorto,
         cuposDisponibles: _espaciosLibres,
         totalCupos: _totalEspacios,
         reservasActivas: reservasActivas,

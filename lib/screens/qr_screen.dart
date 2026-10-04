@@ -8,6 +8,7 @@ import '../services/reloj_servidor.dart';
 import '../services/reserva_service.dart';
 import '../utils/codigo_qr.dart';
 import 'ruta_screen.dart';
+import '../widgets/boton_volver.dart';
 
 class QRScreen extends StatefulWidget {
   final List<Map<String, String>> reservas;
@@ -246,22 +247,7 @@ class _QRScreenState extends State<QRScreen> {
                             padding: const EdgeInsets.symmetric(horizontal: 18),
                             child: Row(
                               children: [
-                                GestureDetector(
-                                  onTap: () => Navigator.pop(context),
-                                  child: Container(
-                                    width: 34,
-                                    height: 34,
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withOpacity(0.1),
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    child: const Icon(
-                                      Icons.arrow_back,
-                                      color: Colors.white,
-                                      size: 18,
-                                    ),
-                                  ),
-                                ),
+                                const BotonVolverCuadrado(),
                                 const Spacer(),
                               ],
                             ),
@@ -592,22 +578,7 @@ class _QRScreenState extends State<QRScreen> {
                             padding: const EdgeInsets.symmetric(horizontal: 18),
                             child: Row(
                               children: [
-                                GestureDetector(
-                                  onTap: () => Navigator.pop(context),
-                                  child: Container(
-                                    width: 34,
-                                    height: 34,
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withOpacity(0.1),
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    child: const Icon(
-                                      Icons.arrow_back,
-                                      color: Colors.white,
-                                      size: 18,
-                                    ),
-                                  ),
-                                ),
+                                const BotonVolverCuadrado(),
                                 const Spacer(),
                               ],
                             ),

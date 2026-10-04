@@ -1,8 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../utils/correo_institucional.dart';
 import '../models/reserva.dart';
+import '../models/suspension.dart';
+import '../models/usuario.dart';
 import '../services/auth_service.dart';
+import '../services/reloj_servidor.dart';
 import '../services/reserva_service.dart';
+import '../services/suspension_service.dart';
 import '../services/usuario_service.dart';
 import 'configuracion_screen.dart';
 import 'editar_perfil_screen.dart';
@@ -15,7 +21,11 @@ class PerfilScreen extends StatefulWidget {
   final String placa;
   final List<Map<String, dynamic>> notificaciones;
   final VoidCallback onCerrarSesion;
-  final Function(String nombre, String placa) onActualizar;
+
+  /// Recibe el nombre completo, el nombre corto (saludo de Inicio) y la
+  /// placa después de editar el perfil.
+  final void Function(String nombre, String nombreCorto, String placa)
+  onActualizar;
 
   const PerfilScreen({
     super.key,
@@ -32,16 +42,24 @@ class PerfilScreen extends StatefulWidget {
 }
 
 class _PerfilScreenState extends State<PerfilScreen> {
-  int _totalReservas = 0;
-  int _reservasCompletadas = 0; // ✅ Nueva variable para completadas
-  int _reservasEsteMes = 0;
-  double _calificacion = 0.0; // ✅ Calificación dinámica
-  bool _isLoading = true;
+  static const _verde = Color(0xFF22C55E);
+  static const _rojo = Color(0xFFF87171);
+  static const _textoSuave = Color(0xFF3D6E9E);
+
+  int _total = 0;
+  int _completadas = 0;
+  int _vencidas = 0;
+  Reserva? _ultima;
+  Usuario? _usuario;
+  Suspension? _suspension;
   String _nombre = '';
   String _placa = '';
+
   final _authService = AuthService();
   final _usuarioService = UsuarioService();
   final _reservaService = ReservaService();
+  final _suspensionService = SuspensionService();
+  StreamSubscription<Suspension?>? _suscripcionSuspension;
 
   @override
   void initState() {
@@ -50,6 +68,20 @@ class _PerfilScreenState extends State<PerfilScreen> {
     _placa = widget.placa;
     _cargarEstadisticas();
     _cargarDatosActualizados();
+    final uid = _authService.usuarioActual?.uid;
+    if (uid != null) {
+      _suscripcionSuspension = _suspensionService
+          .escucharSuspensionDe(uid)
+          .listen((s) {
+            if (mounted) setState(() => _suspension = s);
+          }, onError: (_) {});
+    }
+  }
+
+  @override
+  void dispose() {
+    _suscripcionSuspension?.cancel();
+    super.dispose();
   }
 
   Future<void> _cargarDatosActualizados() async {
@@ -58,14 +90,15 @@ class _PerfilScreenState extends State<PerfilScreen> {
 
     try {
       final usuario = await _usuarioService.obtenerUsuario(userId);
-      if (usuario != null) {
+      if (usuario != null && mounted) {
         setState(() {
+          _usuario = usuario;
           _nombre = usuario.nombre.isNotEmpty ? usuario.nombre : widget.nombre;
           _placa = usuario.placa.isNotEmpty ? usuario.placa : widget.placa;
         });
       }
     } catch (e) {
-      print("Error cargando datos actualizados: $e");
+      debugPrint("Error cargando datos actualizados: $e");
     }
   }
 
@@ -73,89 +106,99 @@ class _PerfilScreenState extends State<PerfilScreen> {
     final userId = _authService.usuarioActual?.uid;
     if (userId == null) return;
 
-    setState(() => _isLoading = true);
-
     try {
       final reservas = await _reservaService.obtenerReservasDeUsuario(userId);
-
-      if (reservas.isNotEmpty) {
-        final ahora = DateTime.now();
-        final mesActual = ahora.month;
-        final yearActual = ahora.year;
-
-        int total = 0;
-        int completadas = 0; // ✅ Contar completadas
-        int esteMes = 0;
-
-        for (final reserva in reservas) {
-          total++;
-
-          // ✅ Contar reservas completadas
-          if (reserva.estado == EstadoReserva.completada) {
-            completadas++;
-          }
-
-          final fecha = reserva.fechaReserva;
-          if (fecha.month == mesActual && fecha.year == yearActual) {
-            esteMes++;
-          }
-        }
-
-        // ✅ Calcular calificación (tasa de éxito * 5)
-        double calificacion = total > 0 ? (completadas / total) * 5 : 0.0;
-        calificacion = double.parse(
-          calificacion.toStringAsFixed(1),
-        ); // 1 decimal
-
-        setState(() {
-          _totalReservas = total;
-          _reservasCompletadas = completadas; // ✅ Guardar completadas
-          _reservasEsteMes = esteMes;
-          _calificacion = calificacion;
-        });
-      }
+      reservas.sort((a, b) => a.fechaReserva.compareTo(b.fechaReserva));
+      if (!mounted) return;
+      setState(() {
+        _total = reservas.length;
+        _completadas = reservas
+            .where((r) => r.estado == EstadoReserva.completada)
+            .length;
+        _vencidas = reservas
+            .where((r) => r.estado == EstadoReserva.expirada)
+            .length;
+        _ultima = reservas.isEmpty ? null : reservas.last;
+      });
     } catch (e) {
-      print("Error cargando estadísticas: $e");
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
+      debugPrint("Error cargando estadísticas: $e");
     }
   }
 
-  String getMesMiembro() {
-    final fechaRegistro = _authService.usuarioActual?.metadata.creationTime;
-    if (fechaRegistro != null) {
-      const meses = [
-        'Enero',
-        'Febrero',
-        'Marzo',
-        'Abril',
-        'Mayo',
-        'Junio',
-        'Julio',
-        'Agosto',
-        'Septiembre',
-        'Octubre',
-        'Noviembre',
-        'Diciembre',
-      ];
-      return '${meses[fechaRegistro.month - 1]} ${fechaRegistro.year}';
-    }
-    return 'Enero 2026';
+  static const _meses = [
+    'enero',
+    'febrero',
+    'marzo',
+    'abril',
+    'mayo',
+    'junio',
+    'julio',
+    'agosto',
+    'septiembre',
+    'octubre',
+    'noviembre',
+    'diciembre',
+  ];
+
+  String? get _miembroDesde {
+    final fecha =
+        _usuario?.fechaRegistro ??
+        _authService.usuarioActual?.metadata.creationTime;
+    if (fecha == null) return null;
+    final mes = _meses[fecha.month - 1];
+    return '${mes[0].toUpperCase()}${mes.substring(1)} de ${fecha.year}';
   }
 
-  void _actualizarPerfil(String nuevoNombre, String nuevaPlaca) {
+  static String _textoEstado(EstadoReserva estado) => switch (estado) {
+    EstadoReserva.activa => 'Activa',
+    EstadoReserva.enCurso => 'En curso',
+    EstadoReserva.completada => 'Completada',
+    EstadoReserva.cancelada => 'Cancelada',
+    EstadoReserva.canceladaAdmin => 'Cancelada por administración',
+    EstadoReserva.expirada => 'Vencida',
+  };
+
+  String? get _textoUltima {
+    final r = _ultima;
+    if (r == null) return null;
+    final f = r.fechaReserva.toLocal();
+    return '${f.day} de ${_meses[f.month - 1]} · ${r.codigoEspacio} · '
+        '${_textoEstado(r.estado)}';
+  }
+
+  bool get _suspendida =>
+      _suspension?.vigenteEn(RelojServidor.ahora()) ?? false;
+
+  void _actualizarPerfil(String nombre, String nombreCorto, String placa) {
     setState(() {
-      _nombre = nuevoNombre;
-      _placa = nuevaPlaca;
+      _nombre = nombre;
+      _placa = placa;
     });
     // Para que Inicio (saludo) también muestre el nombre nuevo.
-    widget.onActualizar(nuevoNombre, nuevaPlaca);
+    widget.onActualizar(nombre, nombreCorto, placa);
+    _cargarDatosActualizados();
+  }
+
+  void _abrirEditar() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => EditarPerfilScreen(
+          nombre: _nombre,
+          nombres: _usuario?.nombres ?? '',
+          apellidos: _usuario?.apellidos ?? '',
+          correo: widget.correo,
+          placa: _placa,
+          onGuardar: _actualizarPerfil,
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final inicial = _nombre.isNotEmpty ? _nombre[0].toUpperCase() : 'U';
-    final mesMiembro = getMesMiembro();
+    final tipo = CorreoInstitucional.tipo(widget.correo)?.etiqueta ?? 'Usuario';
 
     return Scaffold(
       backgroundColor: const Color(0xFF0A0A0F),
@@ -165,11 +208,9 @@ class _PerfilScreenState extends State<PerfilScreen> {
           children: [
             // Hero Section
             Container(
-              height: 240,
               decoration: const BoxDecoration(color: Color(0xFF0D1B3E)),
               child: Stack(
                 children: [
-                  // Glow effects
                   Positioned(
                     top: -50,
                     right: -50,
@@ -182,26 +223,13 @@ class _PerfilScreenState extends State<PerfilScreen> {
                       ),
                     ),
                   ),
-                  Positioned(
-                    bottom: -30,
-                    left: -30,
-                    child: Container(
-                      width: 100,
-                      height: 100,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0A3A8C).withOpacity(0.3),
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ),
-                  // Content
                   SafeArea(
+                    bottom: false,
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(18, 12, 18, 0),
+                      padding: const EdgeInsets.fromLTRB(18, 12, 18, 22),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Header
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
@@ -213,86 +241,13 @@ class _PerfilScreenState extends State<PerfilScreen> {
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
-                              GestureDetector(
-                                onTap: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) => EditarPerfilScreen(
-                                        nombre: _nombre,
-                                        correo: widget.correo,
-                                        placa: _placa,
-                                        onGuardar: _actualizarPerfil,
-                                      ),
-                                    ),
-                                  );
-                                },
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 7,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(
-                                      0xFF2171E5,
-                                    ).withOpacity(0.2),
-                                    border: Border.all(
-                                      color: const Color(
-                                        0xFF2171E5,
-                                      ).withOpacity(0.35),
-                                    ),
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: const Row(
-                                    children: [
-                                      Icon(
-                                        Icons.edit_outlined,
-                                        color: Color(0xFF5B9BD5),
-                                        size: 13,
-                                      ),
-                                      SizedBox(width: 5),
-                                      Text(
-                                        'Editar',
-                                        style: TextStyle(
-                                          color: Color(0xFF5B9BD5),
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
+                              _botonEditar(),
                             ],
                           ),
                           const SizedBox(height: 20),
-                          // Avatar and info
                           Row(
                             children: [
-                              Container(
-                                width: 60,
-                                height: 60,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  gradient: const LinearGradient(
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                    colors: [
-                                      Color(0xFF1A5CB0),
-                                      Color(0xFF0D2D6E),
-                                    ],
-                                  ),
-                                  border: Border.all(
-                                    color: const Color(
-                                      0xFF2171E5,
-                                    ).withOpacity(0.5),
-                                    width: 2,
-                                  ),
-                                ),
-                                child: ClipOval(
-                                  child: _avatarPlaceholder(inicial),
-                                ),
-                              ),
+                              _avatar(inicial),
                               const SizedBox(width: 14),
                               Expanded(
                                 child: Column(
@@ -315,42 +270,24 @@ class _PerfilScreenState extends State<PerfilScreen> {
                                         fontSize: 11,
                                       ),
                                     ),
-                                    const SizedBox(height: 6),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 4,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: const Color(
-                                          0xFF22C55E,
-                                        ).withOpacity(0.15),
-                                        border: Border.all(
-                                          color: const Color(
-                                            0xFF22C55E,
-                                          ).withOpacity(0.3),
-                                        ),
-                                        borderRadius: BorderRadius.circular(99),
-                                      ),
-                                      child: const Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            Icons.school,
-                                            color: Color(0xFF22C55E),
-                                            size: 10,
-                                          ),
-                                          SizedBox(width: 4),
-                                          Text(
-                                            'Estudiante activo',
-                                            style: TextStyle(
-                                              color: Color(0xFF22C55E),
-                                              fontSize: 9,
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
+                                    const SizedBox(height: 8),
+                                    Wrap(
+                                      spacing: 6,
+                                      runSpacing: 6,
+                                      children: [
+                                        _chip(Icons.school, tipo, _verde),
+                                        _suspendida
+                                            ? _chip(
+                                                Icons.block,
+                                                'Cuenta suspendida',
+                                                _rojo,
+                                              )
+                                            : _chip(
+                                                Icons.verified_user,
+                                                'Cuenta activa',
+                                                _verde,
+                                              ),
+                                      ],
                                     ),
                                   ],
                                 ),
@@ -364,72 +301,21 @@ class _PerfilScreenState extends State<PerfilScreen> {
                 ],
               ),
             ),
-            // Body - Contenido principal
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 16, 14, 20),
               child: Column(
                 children: [
-                  // Stats Card (con calificación dinámica)
-                  Container(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF132952),
-                      border: Border.all(
-                        color: const Color(0xFF2171E5).withOpacity(0.2),
-                      ),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Row(
-                      children: [
-                        _statItem(
-                          Icons.local_parking,
-                          '$_totalReservas',
-                          'Reservas totales',
-                        ),
-                        Container(
-                          width: 1,
-                          height: 40,
-                          color: Colors.white.withOpacity(0.07),
-                        ),
-                        _statItem(
-                          Icons.calendar_today,
-                          '$_reservasEsteMes',
-                          'Este mes',
-                        ),
-                        Container(
-                          width: 1,
-                          height: 40,
-                          color: Colors.white.withOpacity(0.07),
-                        ),
-                        // ✅ Calificación dinámica
-                        _statItem(
-                          Icons.star,
-                          _calificacion > 0 ? _calificacion.toString() : 'N/A',
-                          'Calificación',
-                          iconColor: _calificacion >= 4
-                              ? const Color(0xFFF59E0B)
-                              : const Color(0xFF3D6E9E),
-                        ),
-                      ],
-                    ),
-                  ),
+                  if (_suspendida) ...[
+                    _avisoSuspension(_suspension!),
+                    const SizedBox(height: 14),
+                  ],
+                  _tarjetaEstadisticas(),
                   const SizedBox(height: 16),
-                  // Información del vehículo
-                  const Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      'Información del vehículo',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
+                  _titulo('Mi cuenta'),
                   const SizedBox(height: 10),
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.all(14),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
                     decoration: BoxDecoration(
                       color: const Color(0xFF1A1A2A),
                       borderRadius: BorderRadius.circular(18),
@@ -439,67 +325,59 @@ class _PerfilScreenState extends State<PerfilScreen> {
                       children: [
                         _infoRow(
                           icon: Icons.two_wheeler,
-                          iconBg: Colors.blue.withOpacity(0.2),
                           iconColor: const Color(0xFF5B9BD5),
                           label: 'Placa registrada',
                           value: _placa.isEmpty ? 'Sin registrar' : _placa,
                         ),
                         const Divider(height: 1, color: Color(0xFF2A2A3D)),
                         _infoRow(
-                          icon: Icons.calendar_today,
-                          iconBg: const Color(0xFF22C55E).withOpacity(0.15),
-                          iconColor: const Color(0xFF22C55E),
-                          label: 'Miembro desde',
-                          value: mesMiembro,
-                        ),
-                        const Divider(height: 1, color: Color(0xFF2A2A3D)),
-                        _infoRow(
                           icon: Icons.badge,
-                          iconBg: const Color(0xFFF59E0B).withOpacity(0.1),
                           iconColor: const Color(0xFFF59E0B),
                           label: 'Tipo de usuario',
-                          value:
-                              '${CorreoInstitucional.tipo(widget.correo)?.etiqueta ?? 'Usuario'} UTS',
+                          value: '$tipo UTS',
                         ),
+                        if (_miembroDesde != null) ...[
+                          const Divider(height: 1, color: Color(0xFF2A2A3D)),
+                          _infoRow(
+                            icon: Icons.calendar_today,
+                            iconColor: _verde,
+                            label: 'Miembro desde',
+                            value: _miembroDesde!,
+                          ),
+                        ],
+                        if (_textoUltima != null) ...[
+                          const Divider(height: 1, color: Color(0xFF2A2A3D)),
+                          _infoRow(
+                            icon: Icons.history,
+                            iconColor: const Color(0xFFA78BFA),
+                            label: 'Última reserva',
+                            value: _textoUltima!,
+                          ),
+                        ],
                       ],
                     ),
                   ),
                   const SizedBox(height: 16),
-                  // Configuración
-                  const Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      'Configuración',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
+                  _titulo('Opciones'),
                   const SizedBox(height: 10),
-                  // Ajustes de cuenta
                   _menuItem(
                     icon: Icons.settings,
-                    iconBg: Colors.blue.withOpacity(0.15),
                     iconColor: const Color(0xFF5B9BD5),
-                    title: 'Ajustes de cuenta',
-                    subtitle: 'Contraseña, datos personales',
+                    title: 'Configuración',
+                    subtitle: 'Contraseña, permisos e información de la app',
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (context) => ConfiguracionScreen(),
+                        builder: (context) => const ConfiguracionScreen(),
                       ),
                     ),
                   ),
                   const SizedBox(height: 7),
-                  // Notificaciones
                   _menuItem(
                     icon: Icons.notifications_none,
-                    iconBg: const Color(0xFF8B5CF6).withOpacity(0.15),
                     iconColor: const Color(0xFFA78BFA),
                     title: 'Notificaciones',
-                    subtitle: 'Alertas y recordatorios',
+                    subtitle: 'Avisos de tus reservas',
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -510,55 +388,20 @@ class _PerfilScreenState extends State<PerfilScreen> {
                     ),
                   ),
                   const SizedBox(height: 7),
-                  // Ayuda y soporte
                   _menuItem(
-                    icon: Icons.headset_mic,
-                    iconBg: const Color(0xFFFB923C).withOpacity(0.1),
+                    icon: Icons.help_outline,
                     iconColor: const Color(0xFFFB923C),
                     title: 'Ayuda y soporte',
-                    subtitle: 'Chat, preguntas frecuentes',
+                    subtitle: 'Guía de uso, preguntas frecuentes y contacto',
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (context) => AyudaSoporteScreen(),
+                        builder: (context) => const AyudaSoporteScreen(),
                       ),
                     ),
                   ),
                   const SizedBox(height: 16),
-                  // Cerrar sesión
-                  GestureDetector(
-                    onTap: () => widget.onCerrarSesion(),
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEF4444).withOpacity(0.1),
-                        border: Border.all(
-                          color: const Color(0xFFEF4444).withOpacity(0.2),
-                        ),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.logout,
-                            color: Color(0xFFF87171),
-                            size: 16,
-                          ),
-                          SizedBox(width: 8),
-                          Text(
-                            'Cerrar sesión',
-                            style: TextStyle(
-                              color: Color(0xFFF87171),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                  _botonCerrarSesion(),
                 ],
               ),
             ),
@@ -568,31 +411,185 @@ class _PerfilScreenState extends State<PerfilScreen> {
     );
   }
 
-  Widget _avatarPlaceholder(String inicial) {
-    return Container(
-      width: 60,
-      height: 60,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF1A5CB0), Color(0xFF0D2D6E)],
+  // ---- Piezas ------------------------------------------------------------
+
+  Widget _titulo(String texto) => Align(
+    alignment: Alignment.centerLeft,
+    child: Text(
+      texto,
+      style: const TextStyle(
+        color: Colors.white,
+        fontSize: 12,
+        fontWeight: FontWeight.w800,
+      ),
+    ),
+  );
+
+  Widget _botonEditar() => GestureDetector(
+    onTap: _abrirEditar,
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: const Color(0xFF2171E5).withOpacity(0.2),
+        border: Border.all(color: const Color(0xFF2171E5).withOpacity(0.35)),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: const Row(
+        children: [
+          Icon(Icons.edit_outlined, color: Color(0xFF5B9BD5), size: 13),
+          SizedBox(width: 5),
+          Text(
+            'Editar',
+            style: TextStyle(
+              color: Color(0xFF5B9BD5),
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _avatar(String inicial) => Container(
+    width: 60,
+    height: 60,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      gradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFF1A5CB0), Color(0xFF0D2D6E)],
+      ),
+      border: Border.all(
+        color: const Color(0xFF2171E5).withOpacity(0.5),
+        width: 2,
+      ),
+    ),
+    child: Center(
+      child: Text(
+        inicial,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 24,
+          fontWeight: FontWeight.w900,
         ),
       ),
-      child: Center(
-        child: Text(
-          inicial,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 24,
-            fontWeight: FontWeight.w900,
+    ),
+  );
+
+  Widget _chip(IconData icono, String texto, Color color) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    decoration: BoxDecoration(
+      color: color.withOpacity(0.15),
+      border: Border.all(color: color.withOpacity(0.3)),
+      borderRadius: BorderRadius.circular(99),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icono, color: color, size: 11),
+        const SizedBox(width: 4),
+        Text(
+          texto,
+          style: TextStyle(
+            color: color,
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
           ),
         ),
+      ],
+    ),
+  );
+
+  Widget _avisoSuspension(Suspension s) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: const Color(0xFFEF4444).withOpacity(0.1),
+      border: Border.all(color: const Color(0xFFEF4444).withOpacity(0.3)),
+      borderRadius: BorderRadius.circular(16),
+    ),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Icon(Icons.block, color: _rojo, size: 20),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Tu cuenta está suspendida ${s.textoHasta}',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                'Motivo: ${s.motivo}\nPuedes entrar a la app, pero no '
+                'reservar. Si crees que es un error, escribe a soporte.',
+                style: const TextStyle(color: Color(0xFFFCA5A5), fontSize: 11),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _tarjetaEstadisticas() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(8, 14, 8, 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFF132952),
+        border: Border.all(color: const Color(0xFF2171E5).withOpacity(0.2)),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              _statItem(Icons.local_parking, '$_total', 'Reservas'),
+              _separador(),
+              _statItem(
+                Icons.check_circle_outline,
+                '$_completadas',
+                'Completadas',
+                iconColor: _verde,
+              ),
+              _separador(),
+              _statItem(
+                Icons.timer_off_outlined,
+                '$_vencidas',
+                'Vencidas',
+                iconColor: _vencidas > 0 ? _rojo : null,
+              ),
+            ],
+          ),
+          if (_vencidas > 0) ...[
+            const SizedBox(height: 10),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 8),
+              child: Text(
+                'Una reserva vence cuando no validas el QR a tiempo; el '
+                'espacio queda libre para otros. Si no vas a llegar, '
+                'cancélala.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: _textoSuave, fontSize: 10),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
 
-  // ✅ statItem con color opcional
+  Widget _separador() =>
+      Container(width: 1, height: 40, color: Colors.white.withOpacity(0.07));
+
   Widget _statItem(
     IconData icon,
     String value,
@@ -602,7 +599,7 @@ class _PerfilScreenState extends State<PerfilScreen> {
     return Expanded(
       child: Column(
         children: [
-          Icon(icon, color: iconColor ?? const Color(0xFF2171E5), size: 14),
+          Icon(icon, color: iconColor ?? const Color(0xFF2171E5), size: 15),
           const SizedBox(height: 3),
           Text(
             value,
@@ -615,7 +612,7 @@ class _PerfilScreenState extends State<PerfilScreen> {
           Text(
             label,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Color(0xFF3D6E9E), fontSize: 9),
+            style: const TextStyle(color: _textoSuave, fontSize: 10),
           ),
         ],
       ),
@@ -624,20 +621,19 @@ class _PerfilScreenState extends State<PerfilScreen> {
 
   Widget _infoRow({
     required IconData icon,
-    required Color iconBg,
     required Color iconColor,
     required String label,
     required String value,
   }) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 9),
+      padding: const EdgeInsets.symmetric(vertical: 11),
       child: Row(
         children: [
           Container(
             width: 34,
             height: 34,
             decoration: BoxDecoration(
-              color: iconBg,
+              color: iconColor.withOpacity(0.15),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Icon(icon, color: iconColor, size: 16),
@@ -650,12 +646,13 @@ class _PerfilScreenState extends State<PerfilScreen> {
                 Text(
                   label,
                   style: const TextStyle(
-                    color: Color(0xFF3D6E9E),
-                    fontSize: 9,
+                    color: _textoSuave,
+                    fontSize: 10,
                     fontWeight: FontWeight.w600,
-                    letterSpacing: 0.5,
+                    letterSpacing: 0.3,
                   ),
                 ),
+                const SizedBox(height: 1),
                 Text(
                   value,
                   style: const TextStyle(
@@ -674,7 +671,6 @@ class _PerfilScreenState extends State<PerfilScreen> {
 
   Widget _menuItem({
     required IconData icon,
-    required Color iconBg,
     required Color iconColor,
     required String title,
     required String subtitle,
@@ -695,7 +691,7 @@ class _PerfilScreenState extends State<PerfilScreen> {
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                color: iconBg,
+                color: iconColor.withOpacity(0.15),
                 borderRadius: BorderRadius.circular(11),
               ),
               child: Icon(icon, color: iconColor, size: 17),
@@ -716,10 +712,7 @@ class _PerfilScreenState extends State<PerfilScreen> {
                   const SizedBox(height: 1),
                   Text(
                     subtitle,
-                    style: const TextStyle(
-                      color: Color(0xFF3D6E9E),
-                      fontSize: 10,
-                    ),
+                    style: const TextStyle(color: _textoSuave, fontSize: 10),
                   ),
                 ],
               ),
@@ -730,4 +723,32 @@ class _PerfilScreenState extends State<PerfilScreen> {
       ),
     );
   }
+
+  Widget _botonCerrarSesion() => GestureDetector(
+    onTap: () => widget.onCerrarSesion(),
+    child: Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEF4444).withOpacity(0.1),
+        border: Border.all(color: const Color(0xFFEF4444).withOpacity(0.2)),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: const Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.logout, color: _rojo, size: 16),
+          SizedBox(width: 8),
+          Text(
+            'Cerrar sesión',
+            style: TextStyle(
+              color: _rojo,
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }

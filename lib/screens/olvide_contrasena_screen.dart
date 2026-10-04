@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../utils/correo_institucional.dart';
 import '../services/auth_service.dart';
+import '../widgets/boton_volver.dart';
 
 class OlvideContrasenaScreen extends StatefulWidget {
   const OlvideContrasenaScreen({super.key});
@@ -129,28 +130,7 @@ class _OlvideContrasenaScreenState extends State<OlvideContrasenaScreen> {
                 // Botón volver (alineado a la izquierda)
                 Align(
                   alignment: Alignment.centerLeft,
-                  child: GestureDetector(
-                    onTap: () => Navigator.pop(context),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.arrow_back,
-                          color: Color(0xFF5B9BD5),
-                          size: 18,
-                        ),
-                        SizedBox(width: 6),
-                        Text(
-                          'Volver al login',
-                          style: TextStyle(
-                            color: Color(0xFF5B9BD5),
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  child: const BotonVolver(texto: 'Volver al login'),
                 ),
 
                 const SizedBox(height: 20),

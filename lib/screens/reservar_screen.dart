@@ -10,6 +10,7 @@ import '../services/reloj_servidor.dart';
 import '../services/reserva_service.dart';
 import '../services/suspension_service.dart';
 import 'ruta_screen.dart';
+import '../widgets/boton_volver.dart';
 
 class ReservarScreen extends StatefulWidget {
   final Function(Map<String, String>) onReservaConfirmada;
@@ -496,22 +497,7 @@ class _ReservarScreenState extends State<ReservarScreen>
           padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
           child: Row(
             children: [
-              GestureDetector(
-                onTap: () => widget.onNavegar(0),
-                child: Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    Icons.arrow_back,
-                    color: Colors.white,
-                    size: 18,
-                  ),
-                ),
-              ),
+              BotonVolverCuadrado(alPulsar: () => widget.onNavegar(0)),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

@@ -1,17 +1,30 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../utils/correo_institucional.dart';
+import '../utils/nombres.dart';
+import '../utils/placa.dart';
 import '../services/auth_service.dart';
 import '../services/usuario_service.dart';
+import '../widgets/boton_volver.dart';
 
 class EditarPerfilScreen extends StatefulWidget {
+  /// Nombre completo (para la cabecera y para precargar el formulario de
+  /// las cuentas que todavía no tienen nombres y apellidos por separado).
   final String nombre;
+  final String nombres;
+  final String apellidos;
   final String correo;
   final String placa;
-  final Function(String nombre, String placa) onGuardar;
+
+  /// Recibe el nombre completo, el nombre corto (saludo) y la placa.
+  final void Function(String nombre, String nombreCorto, String placa)
+  onGuardar;
 
   const EditarPerfilScreen({
     super.key,
     required this.nombre,
+    this.nombres = '',
+    this.apellidos = '',
     required this.correo,
     required this.placa,
     required this.onGuardar,
@@ -22,7 +35,8 @@ class EditarPerfilScreen extends StatefulWidget {
 }
 
 class _EditarPerfilScreenState extends State<EditarPerfilScreen> {
-  late TextEditingController nombreController;
+  late TextEditingController nombresController;
+  late TextEditingController apellidosController;
   late TextEditingController placaController;
   bool _isLoading = false;
   final _authService = AuthService();
@@ -31,25 +45,34 @@ class _EditarPerfilScreenState extends State<EditarPerfilScreen> {
   @override
   void initState() {
     super.initState();
-    nombreController = TextEditingController(text: widget.nombre);
+    final (nombres, apellidos) = widget.nombres.isNotEmpty
+        ? (widget.nombres, widget.apellidos)
+        : NombrePersona.separar(widget.nombre);
+    nombresController = TextEditingController(text: nombres);
+    apellidosController = TextEditingController(text: apellidos);
     placaController = TextEditingController(text: widget.placa);
   }
 
   @override
   void dispose() {
-    nombreController.dispose();
+    nombresController.dispose();
+    apellidosController.dispose();
     placaController.dispose();
     super.dispose();
   }
 
   Future<void> _guardar() async {
-    final nuevoNombre = nombreController.text.trim();
-    final nuevaPlaca = placaController.text.trim().toUpperCase();
-
-    if (nuevoNombre.isEmpty || nuevaPlaca.isEmpty) {
-      _mostrarError('Por favor completa todos los campos');
+    final error =
+        NombrePersona.validar(nombresController.text, 'nombres') ??
+        NombrePersona.validar(apellidosController.text, 'apellidos') ??
+        PlacaMoto.validar(placaController.text);
+    if (error != null) {
+      _mostrarError(error);
       return;
     }
+    final nombres = NombrePersona.normalizar(nombresController.text);
+    final apellidos = NombrePersona.normalizar(apellidosController.text);
+    final nuevaPlaca = PlacaMoto.normalizar(placaController.text);
 
     setState(() => _isLoading = true);
 
@@ -62,12 +85,17 @@ class _EditarPerfilScreenState extends State<EditarPerfilScreen> {
 
       await _usuarioService.actualizarPerfil(
         userId,
-        nombre: nuevoNombre,
+        nombres: nombres,
+        apellidos: apellidos,
         placa: nuevaPlaca,
       );
 
-      // Notificar a la pantalla principal
-      widget.onGuardar(nuevoNombre, nuevaPlaca);
+      // Notificar a Perfil e Inicio (saludo).
+      widget.onGuardar(
+        '$nombres $apellidos',
+        NombrePersona.corto(nombres, apellidos),
+        nuevaPlaca,
+      );
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -83,6 +111,60 @@ class _EditarPerfilScreenState extends State<EditarPerfilScreen> {
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  Widget _campo({
+    required String etiqueta,
+    required IconData icono,
+    required TextEditingController controller,
+    required String hint,
+    TextCapitalization capitalizacion = TextCapitalization.none,
+    List<TextInputFormatter>? formateadores,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          etiqueta,
+          style: const TextStyle(
+            color: Color(0xFF3D6E9E),
+            fontSize: 9,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.8,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+          decoration: BoxDecoration(
+            color: const Color(0xFF13131F),
+            border: Border.all(color: Colors.white.withOpacity(0.08)),
+            borderRadius: BorderRadius.circular(13),
+          ),
+          child: Row(
+            children: [
+              Icon(icono, color: const Color(0xFF2171E5), size: 16),
+              const SizedBox(width: 9),
+              Expanded(
+                child: TextField(
+                  controller: controller,
+                  textCapitalization: capitalizacion,
+                  inputFormatters: formateadores,
+                  style: const TextStyle(color: Colors.white, fontSize: 13),
+                  decoration: InputDecoration(
+                    hintText: hint,
+                    hintStyle: const TextStyle(color: Color(0xFF2A3A50)),
+                    border: InputBorder.none,
+                    isDense: true,
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 
   void _mostrarError(String mensaje) {
@@ -103,6 +185,7 @@ class _EditarPerfilScreenState extends State<EditarPerfilScreen> {
         children: [
           // Topbar
           Container(
+            width: double.infinity,
             decoration: const BoxDecoration(color: Color(0xFF0D1B3E)),
             child: SafeArea(
               child: Padding(
@@ -111,27 +194,7 @@ class _EditarPerfilScreenState extends State<EditarPerfilScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // Botón volver
-                    GestureDetector(
-                      onTap: () => Navigator.pop(context),
-                      child: const Row(
-                        children: [
-                          Icon(
-                            Icons.arrow_back,
-                            color: Color(0xFF4A7FA5),
-                            size: 14,
-                          ),
-                          SizedBox(width: 7),
-                          Text(
-                            'Volver',
-                            style: TextStyle(
-                              color: Color(0xFF4A7FA5),
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                    const BotonVolver(color: Color(0xFF4A7FA5)),
                     const SizedBox(height: 8),
                     const Text(
                       'Editar perfil',
@@ -216,57 +279,20 @@ class _EditarPerfilScreenState extends State<EditarPerfilScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Campo Nombre completo
-                        const Text(
-                          'NOMBRE COMPLETO',
-                          style: TextStyle(
-                            color: Color(0xFF3D6E9E),
-                            fontSize: 9,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.8,
-                          ),
+                        _campo(
+                          etiqueta: 'NOMBRES',
+                          icono: Icons.person_outline,
+                          controller: nombresController,
+                          hint: 'Ej. Juan Carlos',
+                          capitalizacion: TextCapitalization.words,
                         ),
-                        const SizedBox(height: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 13,
-                            vertical: 11,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF13131F),
-                            border: Border.all(
-                              color: Colors.white.withOpacity(0.08),
-                            ),
-                            borderRadius: BorderRadius.circular(13),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.person_outline,
-                                color: Color(0xFF2171E5),
-                                size: 16,
-                              ),
-                              const SizedBox(width: 9),
-                              Expanded(
-                                child: TextField(
-                                  controller: nombreController,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 13,
-                                  ),
-                                  decoration: const InputDecoration(
-                                    hintText: 'Tu nombre',
-                                    hintStyle: TextStyle(
-                                      color: Color(0xFF2A3A50),
-                                    ),
-                                    border: InputBorder.none,
-                                    isDense: true,
-                                    contentPadding: EdgeInsets.zero,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
+                        const SizedBox(height: 12),
+                        _campo(
+                          etiqueta: 'APELLIDOS',
+                          icono: Icons.badge_outlined,
+                          controller: apellidosController,
+                          hint: 'Ej. Pérez Gómez',
+                          capitalizacion: TextCapitalization.words,
                         ),
                         const SizedBox(height: 12),
                         // Campo Correo institucional (bloqueado)
@@ -326,56 +352,20 @@ class _EditarPerfilScreenState extends State<EditarPerfilScreen> {
                           ),
                         ),
                         const SizedBox(height: 12),
-                        // Campo Placa
+                        _campo(
+                          etiqueta: 'PLACA DE MOTOCICLETA',
+                          icono: Icons.two_wheeler,
+                          controller: placaController,
+                          hint: 'Ej. JHD65W',
+                          formateadores: PlacaMoto.formateadores,
+                          capitalizacion: TextCapitalization.characters,
+                        ),
+                        const SizedBox(height: 4),
                         const Text(
-                          'PLACA DE MOTOCICLETA',
+                          '3 letras, 2 números y 1 letra (JHD65W o JHD-65W)',
                           style: TextStyle(
                             color: Color(0xFF3D6E9E),
-                            fontSize: 9,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.8,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 13,
-                            vertical: 11,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF13131F),
-                            border: Border.all(
-                              color: Colors.white.withOpacity(0.08),
-                            ),
-                            borderRadius: BorderRadius.circular(13),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.two_wheeler,
-                                color: Color(0xFF2171E5),
-                                size: 16,
-                              ),
-                              const SizedBox(width: 9),
-                              Expanded(
-                                child: TextField(
-                                  controller: placaController,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 13,
-                                  ),
-                                  decoration: const InputDecoration(
-                                    hintText: 'ABC-123',
-                                    hintStyle: TextStyle(
-                                      color: Color(0xFF2A3A50),
-                                    ),
-                                    border: InputBorder.none,
-                                    isDense: true,
-                                    contentPadding: EdgeInsets.zero,
-                                  ),
-                                ),
-                              ),
-                            ],
+                            fontSize: 10,
                           ),
                         ),
                         const SizedBox(height: 24),

@@ -110,11 +110,19 @@ async function main() {
   await caso('estudiante edita su nombre', true, () => actualizar('usuarios/est1', { nombre: 'Nuevo' }, 'est1'));
   await caso('estudiante se pone rol admin', false, () => actualizar('usuarios/est1', { rol: 'admin' }, 'est1'));
   await caso('registro nuevo como estudiante', true, () =>
-    escribir('usuarios/nuevo1', { nombre: 'N', email: 'n@uts.edu.co', placa: 'X', rol: 'usuario' }, 'nuevo1'));
+    escribir('usuarios/nuevo1', { nombre: 'N', email: 'n@uts.edu.co', placa: 'XYZ12A', rol: 'usuario' }, 'nuevo1'));
   await caso('registro nuevo con el rol viejo "estudiante"', false, () =>
-    escribir('usuarios/nuevo3', { nombre: 'N', email: 'n3@uts.edu.co', placa: 'X', rol: 'estudiante' }, 'nuevo3'));
+    escribir('usuarios/nuevo3', { nombre: 'N', email: 'n3@uts.edu.co', placa: 'XYZ12A', rol: 'estudiante' }, 'nuevo3'));
   await caso('registro nuevo con rol admin', false, () =>
-    escribir('usuarios/nuevo2', { nombre: 'N', email: 'n@admin.uts.edu.co', placa: 'X', rol: 'admin' }, 'nuevo2'));
+    escribir('usuarios/nuevo2', { nombre: 'N', email: 'n@admin.uts.edu.co', placa: 'XYZ12A', rol: 'admin' }, 'nuevo2'));
+  const registro = (extra) => ({ nombre: 'Ana Ruiz', nombres: 'Ana', apellidos: 'Ruiz', email: 'ana@uts.edu.co', placa: 'JHD65W', rol: 'usuario', ...extra });
+  await caso('registro con nombres, apellidos y placa válida', true, () => escribir('usuarios/nuevo4', registro(), 'nuevo4'));
+  await caso('registro con placa de formato inválido', false, () => escribir('usuarios/nuevo5', registro({ placa: 'ABC123' }), 'nuevo5'));
+  await caso('registro con placa en minúsculas', false, () => escribir('usuarios/nuevo5', registro({ placa: 'jhd65w' }), 'nuevo5'));
+  await caso('registro con placa con guion (la app la guarda sin guion)', false, () => escribir('usuarios/nuevo5', registro({ placa: 'JHD-65W' }), 'nuevo5'));
+  await caso('registro con apellidos de 1 letra', false, () => escribir('usuarios/nuevo5', registro({ apellidos: 'R' }), 'nuevo5'));
+  await caso('estudiante cambia su placa a una válida', true, () => actualizar('usuarios/est1', { placa: 'AAA11B' }, 'est1'));
+  await caso('estudiante cambia su placa a una inválida', false, () => actualizar('usuarios/est1', { placa: 'cualquiera' }, 'est1'));
   await caso('admin promueve a un usuario', false, () => actualizar('usuarios/est4', { rol: 'admin' }, 'adm'));
   await caso('super_admin promueve a un usuario', true, () => actualizar('usuarios/est4', { rol: 'admin' }, 'sup'));
   const personal = (rol) => ({ nombre: 'Nuevo', email: 'n@correo.uts.edu.co', placa: '', rol });

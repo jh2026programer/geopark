@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import '../config/app_info.dart';
+import '../config/documentos.dart';
 import '../services/auth_service.dart';
+import '../widgets/boton_volver.dart';
+import '../widgets/seccion.dart';
+import 'documento_screen.dart';
 
 class ConfiguracionScreen extends StatefulWidget {
   const ConfiguracionScreen({super.key});
@@ -9,9 +15,120 @@ class ConfiguracionScreen extends StatefulWidget {
   State<ConfiguracionScreen> createState() => _ConfiguracionScreenState();
 }
 
-class _ConfiguracionScreenState extends State<ConfiguracionScreen> {
-  String idiomaSeleccionado = 'Español';
+/// Estado del permiso de ubicación, para mostrarlo y saber a qué ajuste
+/// llevar al usuario.
+enum _EstadoUbicacion {
+  revisando('Revisando…', Color(0xFF6B8FB5)),
+  lista('Activa y precisa', Color(0xFF22C55E)),
+  aproximada('Solo aproximada', Color(0xFFFBBF24)),
+  gpsApagado('GPS apagado', Color(0xFFFBBF24)),
+  sinPermiso('Sin permiso', Color(0xFFF87171));
+
+  const _EstadoUbicacion(this.texto, this.color);
+
+  final String texto;
+  final Color color;
+}
+
+class _ConfiguracionScreenState extends State<ConfiguracionScreen>
+    with WidgetsBindingObserver {
+  static const _azul = Color(0xFF5B9BD5);
+  static const _verde = Color(0xFF22C55E);
+  static const _morado = Color(0xFFA78BFA);
+  static const _naranja = Color(0xFFFB923C);
+
   final _authService = AuthService();
+  _EstadoUbicacion _ubicacion = _EstadoUbicacion.revisando;
+  String? _version;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _revisarUbicacion();
+    PackageInfo.fromPlatform().then((info) {
+      if (mounted) {
+        setState(() => _version = '${info.version} (${info.buildNumber})');
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Al volver de los ajustes del celular se actualiza el estado.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _revisarUbicacion();
+  }
+
+  Future<void> _revisarUbicacion() async {
+    var estado = _EstadoUbicacion.lista;
+    try {
+      final permiso = await Geolocator.checkPermission();
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        estado = _EstadoUbicacion.gpsApagado;
+      } else if (permiso == LocationPermission.denied ||
+          permiso == LocationPermission.deniedForever) {
+        estado = _EstadoUbicacion.sinPermiso;
+      } else if (await Geolocator.getLocationAccuracy() ==
+          LocationAccuracyStatus.reduced) {
+        estado = _EstadoUbicacion.aproximada;
+      }
+    } catch (_) {
+      estado = _EstadoUbicacion.sinPermiso;
+    }
+    if (mounted) setState(() => _ubicacion = estado);
+  }
+
+  Future<void> _corregirUbicacion() async {
+    switch (_ubicacion) {
+      case _EstadoUbicacion.gpsApagado:
+        await Geolocator.openLocationSettings();
+      case _EstadoUbicacion.sinPermiso:
+        final permiso = await Geolocator.requestPermission();
+        if (permiso == LocationPermission.deniedForever) {
+          await Geolocator.openAppSettings();
+        }
+        _revisarUbicacion();
+      case _EstadoUbicacion.aproximada:
+        await Geolocator.openAppSettings();
+      case _EstadoUbicacion.lista:
+      case _EstadoUbicacion.revisando:
+        break;
+    }
+  }
+
+  String get _ayudaUbicacion => switch (_ubicacion) {
+    _EstadoUbicacion.lista => 'Todo listo para calcular tu tiempo de llegada',
+    _EstadoUbicacion.aproximada =>
+      'Toca para activar "Usar ubicación precisa" (obligatoria para reservar)',
+    _EstadoUbicacion.gpsApagado => 'Toca para encender la ubicación',
+    _EstadoUbicacion.sinPermiso =>
+      'Toca para dar el permiso (obligatorio para reservar)',
+    _EstadoUbicacion.revisando => 'Revisando el permiso…',
+  };
+
+  void _abrirDocumento(Documento documento) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => DocumentoScreen(documento: documento)),
+    );
+  }
+
+  void _verLicencias() {
+    showLicensePage(
+      context: context,
+      applicationName: AppInfo.nombreApp,
+      applicationVersion: _version,
+      applicationLegalese:
+          '${AppInfo.institucion} (${AppInfo.siglas})\n'
+          'Mapas y rutas: © TomTom · © colaboradores de OpenStreetMap',
+    );
+  }
 
   // ✅ Función REAL para cambiar contraseña
   Future<void> _cambiarContrasena() async {
@@ -262,58 +379,27 @@ class _ConfiguracionScreenState extends State<ConfiguracionScreen> {
     );
   }
 
-  Future<void> _enviarCorreo() async {
-    final Uri emailUri = Uri(
-      scheme: 'mailto',
-      path: 'soporte@uts.edu.co',
-      query: 'subject=Consulta%20sobre%20GeoPark',
-    );
-    if (await canLaunchUrl(emailUri)) {
-      await launchUrl(emailUri);
-    } else {
-      _mostrarMensaje('No se puede abrir el correo', isError: true);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
+    final correo = _authService.usuarioActual?.email ?? '';
+
     return Scaffold(
       backgroundColor: const Color(0xFF0A0A0F),
       body: Column(
         children: [
-          // Topbar
           Container(
-            decoration: const BoxDecoration(color: Color(0xFF0D1B3E)),
-            child: SafeArea(
+            width: double.infinity,
+            color: const Color(0xFF0D1B3E),
+            child: const SafeArea(
+              bottom: false,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
+                padding: EdgeInsets.fromLTRB(18, 8, 18, 18),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Botón volver
-                    GestureDetector(
-                      onTap: () => Navigator.pop(context),
-                      child: const Row(
-                        children: [
-                          Icon(
-                            Icons.arrow_back,
-                            color: Color(0xFF4A7FA5),
-                            size: 14,
-                          ),
-                          SizedBox(width: 7),
-                          Text(
-                            'Volver',
-                            style: TextStyle(
-                              color: Color(0xFF4A7FA5),
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
+                    BotonVolver(color: Color(0xFF4A7FA5)),
+                    SizedBox(height: 6),
+                    Text(
                       'Configuración',
                       style: TextStyle(
                         color: Colors.white,
@@ -322,325 +408,141 @@ class _ConfiguracionScreenState extends State<ConfiguracionScreen> {
                         letterSpacing: -0.3,
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    const Text(
-                      'Personaliza tu experiencia',
-                      style: TextStyle(color: Color(0xFF3D6E9E), fontSize: 11),
+                    SizedBox(height: 2),
+                    Text(
+                      'Tu cuenta, permisos e información de la app',
+                      style: TextStyle(color: Color(0xFF6B8FB5), fontSize: 11),
                     ),
                   ],
                 ),
               ),
             ),
           ),
-          // Body
           Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(14, 16, 14, 20),
-              child: Column(
-                children: [
-                  // Sección Idioma (solo Español)
-                  _buildSection(
-                    icon: Icons.language,
-                    title: 'Idioma',
-                    iconBg: const Color(0xFFFB923C).withOpacity(0.1),
-                    iconColor: const Color(0xFFFB923C),
-                    children: [
-                      Container(
-                        margin: const EdgeInsets.symmetric(
-                          horizontal: 0,
-                          vertical: 4,
-                        ),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(14, 16, 14, 24),
+              children: [
+                TarjetaSeccion(
+                  icono: Icons.person_outline,
+                  titulo: 'Cuenta',
+                  color: _azul,
+                  children: [
+                    ItemSeccion(
+                      icono: Icons.mail_outline,
+                      titulo: 'Correo institucional',
+                      subtitulo: correo,
+                      color: _azul,
+                      extremo: const Icon(
+                        Icons.lock_outline,
+                        color: Color(0xFF3A3A50),
+                        size: 15,
+                      ),
+                    ),
+                    ItemSeccion(
+                      icono: Icons.lock_reset,
+                      titulo: 'Cambiar contraseña',
+                      subtitulo: 'Necesitas tu contraseña actual',
+                      color: _azul,
+                      alPulsar: _cambiarContrasena,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                TarjetaSeccion(
+                  icono: Icons.location_on_outlined,
+                  titulo: 'Ubicación',
+                  color: _verde,
+                  children: [
+                    ItemSeccion(
+                      icono: Icons.my_location,
+                      titulo: 'Permiso de ubicación',
+                      subtitulo: _ayudaUbicacion,
+                      color: _ubicacion.color,
+                      alPulsar: _ubicacion == _EstadoUbicacion.lista
+                          ? null
+                          : _corregirUbicacion,
+                      extremo: Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 8,
+                          horizontal: 8,
+                          vertical: 3,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF13131F),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: Colors.white.withOpacity(0.06),
+                          color: _ubicacion.color.withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Text(
+                          _ubicacion.texto,
+                          style: TextStyle(
+                            color: _ubicacion.color,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 30,
-                              height: 30,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFB923C).withOpacity(0.1),
-                                borderRadius: BorderRadius.circular(9),
-                              ),
-                              child: const Icon(
-                                Icons.translate,
-                                color: Color(0xFFFB923C),
-                                size: 14,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                'Español',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  // Sección Seguridad (cambiar contraseña funcional)
-                  _buildSection(
-                    icon: Icons.shield_outlined,
-                    title: 'Seguridad y privacidad',
-                    iconBg: const Color(0xFF22C55E).withOpacity(0.12),
-                    iconColor: const Color(0xFF22C55E),
-                    children: [
-                      _buildMenuItem(
-                        icon: Icons.lock_outline,
-                        title: 'Cambiar contraseña',
-                        subtitle: 'Actualiza tu acceso',
-                        onTap: _cambiarContrasena,
-                        iconBg: const Color(0xFF2171E5).withOpacity(0.2),
-                        iconColor: const Color(0xFF5B9BD5),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  // Sección Información (relleno)
-                  _buildSection(
-                    icon: Icons.info_outline,
-                    title: 'Información',
-                    iconBg: const Color(0xFF2171E5).withOpacity(0.2),
-                    iconColor: const Color(0xFF5B9BD5),
-                    children: [
-                      _buildContactItem(
-                        icon: Icons.email_outlined,
-                        title: 'Contacto',
-                        subtitle: 'soporte@uts.edu.co',
-                        onTap: _enviarCorreo,
-                        iconBg: const Color(0xFF2171E5).withOpacity(0.2),
-                        iconColor: const Color(0xFF5B9BD5),
-                      ),
-                      _buildInfoItem(
-                        icon: Icons.info_outline,
-                        title: 'Versión',
-                        subtitle: '1.0.0',
-                        iconBg: const Color(0xFF22C55E).withOpacity(0.12),
-                        iconColor: const Color(0xFF22C55E),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSection({
-    required IconData icon,
-    required String title,
-    required Color iconBg,
-    required Color iconColor,
-    required List<Widget> children,
-  }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF1A1A2A),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.white.withOpacity(0.05)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 13, 14, 10),
-            child: Row(
-              children: [
-                Container(
-                  width: 30,
-                  height: 30,
-                  decoration: BoxDecoration(
-                    color: iconBg,
-                    borderRadius: BorderRadius.circular(9),
-                  ),
-                  child: Icon(icon, color: iconColor, size: 15),
+                    ),
+                    ItemSeccion(
+                      icono: Icons.shield_outlined,
+                      titulo: 'Cómo usamos tu ubicación',
+                      subtitulo:
+                          'Solo para calcular tu llegada y guiarte; no '
+                          'guardamos tu recorrido',
+                      color: _verde,
+                      alPulsar: () => _abrirDocumento(Documentos.privacidad),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 10),
-                Text(
-                  title,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                  ),
+                const SizedBox(height: 12),
+                TarjetaSeccion(
+                  icono: Icons.info_outline,
+                  titulo: 'Acerca de ${AppInfo.nombreApp}',
+                  color: _morado,
+                  children: [
+                    ItemSeccion(
+                      icono: Icons.apps,
+                      titulo: 'Versión',
+                      subtitulo: _version ?? '…',
+                      color: _morado,
+                    ),
+                    const ItemSeccion(
+                      icono: Icons.school_outlined,
+                      titulo: AppInfo.institucion,
+                      subtitulo: '${AppInfo.sede} · Proyecto académico',
+                      color: _morado,
+                    ),
+                    const ItemSeccion(
+                      icono: Icons.map_outlined,
+                      titulo: 'Mapas y rutas',
+                      subtitulo: '© TomTom · © colaboradores de OpenStreetMap',
+                      color: _morado,
+                    ),
+                    ItemSeccion(
+                      icono: Icons.code,
+                      titulo: 'Licencias de software',
+                      subtitulo: 'Componentes de código abierto que usa la app',
+                      color: _morado,
+                      alPulsar: _verLicencias,
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-          // Children
-          ...children,
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMenuItem({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-    required Color iconBg,
-    required Color iconColor,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-        child: Row(
-          children: [
-            Container(
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(
-                color: iconBg,
-                borderRadius: BorderRadius.circular(9),
-              ),
-              child: Icon(icon, color: iconColor, size: 14),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
+                const SizedBox(height: 12),
+                TarjetaSeccion(
+                  icono: Icons.description_outlined,
+                  titulo: 'Legal',
+                  color: _naranja,
+                  children: [
+                    ItemSeccion(
+                      icono: Icons.gavel_outlined,
+                      titulo: 'Términos y condiciones',
+                      color: _naranja,
+                      alPulsar: () => _abrirDocumento(Documentos.terminos),
                     ),
-                  ),
-                  const SizedBox(height: 1),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                      color: Color(0xFF3D6E9E),
-                      fontSize: 10,
+                    ItemSeccion(
+                      icono: Icons.privacy_tip_outlined,
+                      titulo: 'Política de privacidad',
+                      color: _naranja,
+                      alPulsar: () => _abrirDocumento(Documentos.privacidad),
                     ),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_right, color: Color(0xFF2A2A3D), size: 16),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildContactItem({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-    required Color iconBg,
-    required Color iconColor,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-        child: Row(
-          children: [
-            Container(
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(
-                color: iconBg,
-                borderRadius: BorderRadius.circular(9),
-              ),
-              child: Icon(icon, color: iconColor, size: 14),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 1),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                      color: Color(0xFF3D6E9E),
-                      fontSize: 10,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_right, color: Color(0xFF2A2A3D), size: 16),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildInfoItem({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required Color iconBg,
-    required Color iconColor,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-      child: Row(
-        children: [
-          Container(
-            width: 30,
-            height: 30,
-            decoration: BoxDecoration(
-              color: iconBg,
-              borderRadius: BorderRadius.circular(9),
-            ),
-            child: Icon(icon, color: iconColor, size: 14),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 1),
-                Text(
-                  subtitle,
-                  style: const TextStyle(
-                    color: Color(0xFF3D6E9E),
-                    fontSize: 10,
-                  ),
+                  ],
                 ),
               ],
             ),

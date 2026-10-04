@@ -62,12 +62,20 @@ class UsuarioService {
   Future<void> crearUsuario(Usuario usuario) =>
       _usuarios.child(usuario.id).set(usuario.toMap());
 
+  /// Guarda nombres, apellidos (y el nombre completo que se arma con ellos)
+  /// y la placa, ya normalizados.
   Future<void> actualizarPerfil(
     String uid, {
-    required String nombre,
+    required String nombres,
+    required String apellidos,
     required String placa,
   }) {
-    return _usuarios.child(uid).update({'nombre': nombre, 'placa': placa});
+    return _usuarios.child(uid).update({
+      'nombres': nombres,
+      'apellidos': apellidos,
+      'nombre': '$nombres $apellidos',
+      'placa': placa,
+    });
   }
 
   Future<void> registrarAcceso(String uid) => _usuarios.child(uid).update({

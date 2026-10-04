@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../utils/correo_institucional.dart';
+import '../utils/nombres.dart';
+import '../utils/placa.dart';
+import '../widgets/boton_volver.dart';
 import '../models/usuario.dart';
 import '../services/auth_service.dart';
 import '../services/usuario_service.dart';
@@ -12,7 +16,8 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
-  final TextEditingController nameController = TextEditingController();
+  final TextEditingController nombresController = TextEditingController();
+  final TextEditingController apellidosController = TextEditingController();
   final TextEditingController emailController = TextEditingController();
   final TextEditingController placaController = TextEditingController();
   final TextEditingController passwordController = TextEditingController();
@@ -32,12 +37,27 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   void _registrarEnFirebase() async {
-    if (nameController.text.isEmpty ||
-        emailController.text.isEmpty ||
-        placaController.text.isEmpty ||
+    if (nombresController.text.trim().isEmpty ||
+        apellidosController.text.trim().isEmpty ||
+        emailController.text.trim().isEmpty ||
+        placaController.text.trim().isEmpty ||
         passwordController.text.isEmpty ||
         confirmPasswordController.text.isEmpty) {
       _mostrarError('Por favor completa todos los campos.');
+      return;
+    }
+
+    final errorNombre =
+        NombrePersona.validar(nombresController.text, 'nombres') ??
+        NombrePersona.validar(apellidosController.text, 'apellidos');
+    if (errorNombre != null) {
+      _mostrarError(errorNombre);
+      return;
+    }
+
+    final errorPlaca = PlacaMoto.validar(placaController.text);
+    if (errorPlaca != null) {
+      _mostrarError(errorPlaca);
       return;
     }
 
@@ -66,12 +86,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
         passwordController.text.trim(),
       );
 
+      final nombres = NombrePersona.normalizar(nombresController.text);
+      final apellidos = NombrePersona.normalizar(apellidosController.text);
       await _usuarioService.crearUsuario(
         Usuario(
           id: userId,
-          nombre: nameController.text.trim(),
+          nombre: '$nombres $apellidos',
+          nombres: nombres,
+          apellidos: apellidos,
           email: emailController.text.trim(),
-          placa: placaController.text.trim().toUpperCase(),
+          placa: PlacaMoto.normalizar(placaController.text),
           fechaRegistro: DateTime.now(),
           // Todo registro nuevo es estudiante; solo un super_admin puede
           // cambiar el rol desde la app.
@@ -136,33 +160,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
             const SizedBox(height: 40),
 
             // Header con botón volver
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  GestureDetector(
-                    onTap: () => Navigator.pop(context),
-                    child: const Row(
-                      children: [
-                        Icon(
-                          Icons.arrow_back,
-                          color: Color(0xFF5B9BD5),
-                          size: 18,
-                        ),
-                        SizedBox(width: 6),
-                        Text(
-                          'Volver',
-                          style: TextStyle(
-                            color: Color(0xFF5B9BD5),
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: Row(children: [BotonVolver()]),
             ),
 
             const SizedBox(height: 10),
@@ -209,36 +209,42 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
             const SizedBox(height: 16),
 
-            // Steps (pasos)
+            // Para quién es el registro (en lugar de los pasos 1-2-3).
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Row(
-                children: [
-                  _buildStep('1', true, true),
-                  Expanded(
-                    child: Container(
-                      height: 1,
-                      color: Colors.white.withOpacity(0.08),
-                    ),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF2171E5).withOpacity(0.08),
+                  border: Border.all(
+                    color: const Color(0xFF2171E5).withOpacity(0.25),
                   ),
-                  _buildStep('2', true, true),
-                  Expanded(
-                    child: Container(
-                      height: 1,
-                      color: Colors.white.withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(
+                      Icons.school_outlined,
+                      color: Color(0xFF5B9BD5),
+                      size: 18,
                     ),
-                  ),
-                  _buildStep('3', false, false),
-                  const SizedBox(width: 12),
-                  const Text(
-                    'Paso 2 de 3',
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: Color(0xFF3D6E9E),
-                      fontWeight: FontWeight.w600,
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Para estudiantes (@uts.edu.co) y docentes '
+                        '(@correo.uts.edu.co) de la UTS.',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Color(0xFF9AB8D4),
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
 
@@ -255,10 +261,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _buildField(
-                      label: 'NOMBRE COMPLETO',
+                      label: 'NOMBRES',
                       icon: Icons.person_outline,
-                      controller: nameController,
-                      hint: 'Juan Pérez',
+                      controller: nombresController,
+                      hint: 'Ej. Juan Carlos',
+                      capitalizacion: TextCapitalization.words,
+                    ),
+                    const SizedBox(height: 14),
+                    _buildField(
+                      label: 'APELLIDOS',
+                      icon: Icons.badge_outlined,
+                      controller: apellidosController,
+                      hint: 'Ej. Pérez Gómez',
+                      capitalizacion: TextCapitalization.words,
                     ),
                     const SizedBox(height: 14),
                     _buildField(
@@ -266,13 +281,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       icon: Icons.email_outlined,
                       controller: emailController,
                       hint: 'usuario@uts.edu.co',
+                      teclado: TextInputType.emailAddress,
                     ),
                     const SizedBox(height: 14),
                     _buildField(
                       label: 'PLACA DE MOTOCICLETA',
                       icon: Icons.two_wheeler,
                       controller: placaController,
-                      hint: 'ABC-123',
+                      hint: 'Ej. JHD65W',
+                      formateadores: PlacaMoto.formateadores,
+                      capitalizacion: TextCapitalization.characters,
+                      ayuda: '3 letras, 2 números y 1 letra (JHD65W o JHD-65W)',
                     ),
                     const SizedBox(height: 14),
                     _buildField(
@@ -391,60 +410,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
-  Widget _buildStep(String number, bool isDone, bool isCurrent) {
-    if (isDone) {
-      return Container(
-        width: 28,
-        height: 28,
-        decoration: BoxDecoration(
-          color: const Color(0xFF2171E5),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: const Icon(Icons.check, color: Colors.white, size: 14),
-      );
-    } else if (isCurrent) {
-      return Container(
-        width: 28,
-        height: 28,
-        decoration: BoxDecoration(
-          color: const Color(0xFF2171E5).withOpacity(0.15),
-          border: Border.all(color: const Color(0xFF2171E5), width: 1.5),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Center(
-          child: Text(
-            number,
-            style: const TextStyle(
-              color: Color(0xFF5B9BD5),
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-      );
-    } else {
-      return Container(
-        width: 28,
-        height: 28,
-        decoration: BoxDecoration(
-          color: const Color(0xFF13131F),
-          border: Border.all(color: Colors.white.withOpacity(0.08)),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Center(
-          child: Text(
-            number,
-            style: const TextStyle(
-              color: Color(0xFF2A2A3D),
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-      );
-    }
-  }
-
   Widget _buildField({
     required String label,
     required IconData icon,
@@ -454,6 +419,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
     bool showSuffix = false,
     VoidCallback? obscureToggle,
     bool isObscure = true,
+    TextCapitalization capitalizacion = TextCapitalization.none,
+    TextInputType? teclado,
+    List<TextInputFormatter>? formateadores,
+    String? ayuda,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -483,6 +452,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 child: TextField(
                   controller: controller,
                   obscureText: obscure && isObscure,
+                  textCapitalization: capitalizacion,
+                  keyboardType: teclado,
+                  inputFormatters: formateadores,
                   style: const TextStyle(color: Colors.white, fontSize: 13),
                   decoration: InputDecoration(
                     hintText: hint,
@@ -505,6 +477,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
             ],
           ),
         ),
+        if (ayuda != null) ...[
+          const SizedBox(height: 4),
+          Text(
+            ayuda,
+            style: const TextStyle(fontSize: 10, color: Color(0xFF3D6E9E)),
+          ),
+        ],
       ],
     );
   }
