@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../services/avisos_reserva.dart';
 import '../models/espacio.dart';
 import '../models/reserva.dart';
 import '../services/auth_service.dart';
@@ -117,8 +118,26 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
         });
   }
 
+  /// Aviso en el celular antes de que venza la reserva: se programa
+  /// mientras está `activa` y se quita en cualquier otro caso.
+  void _sincronizarAviso() {
+    final r = reservas.isEmpty ? null : reservas.last;
+    final vence = DateTime.tryParse(r?['fechaExpiracion'] ?? '');
+    if (r != null &&
+        r['estado'] == EstadoReserva.activa.valor &&
+        vence != null) {
+      AvisosReserva.programar(
+        codigoEspacio: r['codigo'] ?? r['espacio'] ?? '',
+        vence: vence,
+      );
+    } else {
+      AvisosReserva.cancelar();
+    }
+  }
+
   /// (Re)inicia el listener sobre la reserva vigente, o lo detiene si no hay.
   void _escucharReservaVigente() {
+    _sincronizarAviso();
     _reservaSubscription?.cancel();
     _reservaSubscription = null;
     if (reservas.isEmpty) return;
@@ -143,6 +162,8 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
               'estado': reserva.estado.valor,
             };
           });
+          // Ya entró (en curso): el aviso de vencimiento sobra.
+          _sincronizarAviso();
         }
       } else if (!(reserva.estado == EstadoReserva.cancelada &&
           _cancelandoReserva)) {

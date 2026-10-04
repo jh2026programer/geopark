@@ -22,6 +22,8 @@ import 'package:geopark/screens/register_screen.dart';
 import 'package:geopark/screens/ruta_screen.dart';
 import 'package:geopark/services/reloj_servidor.dart';
 import 'package:geopark/theme/tema.dart';
+import 'package:geopark/services/avisos_reserva.dart';
+import 'package:geopark/widgets/ajuste_horario.dart';
 
 import 'datos_ejemplo.dart';
 
@@ -32,6 +34,7 @@ void main() async {
   await Firebase.initializeApp();
   RelojServidor.iniciar();
   await TemaApp.cargar();
+  await AvisosReserva.iniciar();
   runApp(
     ValueListenableBuilder<ThemeMode>(
       valueListenable: TemaApp.modo,
@@ -83,6 +86,25 @@ class _Menu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pantallas = <String, WidgetBuilder>{
+      'Ajuste de horario': (_) => Scaffold(
+        appBar: AppBar(title: const Text('Ajustes')),
+        body: const SingleChildScrollView(
+          padding: EdgeInsets.all(16),
+          child: AjusteHorario(),
+        ),
+      ),
+      'Probar aviso (en 20 s)': (ctx) {
+        // Reserva simulada de 10 min que vence en 2 min 20 s.
+        final ahora = DateTime.now();
+        AvisosReserva.programar(
+          codigoEspacio: 'S1-007',
+          creada: ahora.subtract(const Duration(minutes: 7, seconds: 40)),
+          vence: ahora.add(const Duration(minutes: 2, seconds: 20)),
+        );
+        return const Scaffold(
+          body: Center(child: Text('Aviso programado para dentro de 20 s')),
+        );
+      },
       'Login': (_) => const AuthScreen(),
       'Registro': (_) => const RegisterScreen(),
       'Olvidé mi contraseña': (_) => const OlvideContrasenaScreen(),

@@ -255,6 +255,10 @@ class LlegadaService {
               notificationText:
                   'Siguiendo tu ubicación hasta la entrada del parqueadero.',
               notificationChannelName: 'Ruta al parqueadero',
+              notificationIcon: AndroidResource(
+                name: 'ic_notificacion',
+                defType: 'drawable',
+              ),
               enableWakeLock: true,
               setOngoing: true,
             )

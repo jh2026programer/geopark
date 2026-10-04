@@ -372,25 +372,34 @@ class _InicioScreenState extends State<InicioScreen> {
                                 ],
                               ),
                             ),
-                            if (hayCupos)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.green.withOpacity(0.12),
-                                  borderRadius: BorderRadius.circular(99),
-                                ),
-                                child: const Text(
-                                  'Abierto',
-                                  style: TextStyle(
-                                    color: Colors.green,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w600,
+                            // Según el horario configurado (no fijo).
+                            Builder(
+                              builder: (context) {
+                                final abierto = ConfiguracionService.horario
+                                    .abiertoEn(RelojServidor.ahora());
+                                final color = abierto
+                                    ? context.paleta.exito
+                                    : context.paleta.errorTexto;
+                                return Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
                                   ),
-                                ),
-                              ),
+                                  decoration: BoxDecoration(
+                                    color: color.withOpacity(0.12),
+                                    borderRadius: BorderRadius.circular(99),
+                                  ),
+                                  child: Text(
+                                    abierto ? 'Abierto' : 'Cerrado',
+                                    style: TextStyle(
+                                      color: color,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
                           ],
                         ),
                         const SizedBox(height: 10),

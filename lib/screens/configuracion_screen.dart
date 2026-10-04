@@ -4,6 +4,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../config/app_info.dart';
 import '../config/documentos.dart';
 import '../services/auth_service.dart';
+import '../services/avisos_reserva.dart';
 import '../widgets/boton_volver.dart';
 import '../widgets/seccion.dart';
 import '../widgets/selector_tema.dart';
@@ -49,11 +50,16 @@ class _ConfiguracionScreenState extends State<ConfiguracionScreen>
   _EstadoUbicacion _ubicacion = _EstadoUbicacion.revisando;
   String? _version;
 
+  /// Permisos de los avisos de la reserva (`null` = revisando).
+  bool? _avisos;
+  bool? _avisosExactos;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _revisarUbicacion();
+    _revisarAvisos();
     PackageInfo.fromPlatform().then((info) {
       if (mounted) {
         setState(() => _version = '${info.version} (${info.buildNumber})');
@@ -70,7 +76,53 @@ class _ConfiguracionScreenState extends State<ConfiguracionScreen>
   /// Al volver de los ajustes del celular se actualiza el estado.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _revisarUbicacion();
+    if (state == AppLifecycleState.resumed) {
+      _revisarUbicacion();
+      _revisarAvisos();
+    }
+  }
+
+  Future<void> _revisarAvisos() async {
+    final permitidos = await AvisosReserva.permitidas();
+    final exactos = await AvisosReserva.exactosPermitidos();
+    if (mounted) {
+      setState(() {
+        _avisos = permitidos;
+        _avisosExactos = exactos;
+      });
+    }
+  }
+
+  Future<void> _activarAvisos() async {
+    final permitido = await AvisosReserva.pedirPermiso();
+    // Si el usuario lo negó antes, Android ya no muestra el diálogo: se
+    // abren los ajustes de la app.
+    if (!permitido) await Geolocator.openAppSettings();
+    _revisarAvisos();
+  }
+
+  Widget _estado(bool? activo, String si, String no) {
+    final p = context.paleta;
+    final color = activo == null
+        ? p.textoAtenuado
+        : activo
+        ? p.exito
+        : p.aviso;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.12),
+        borderRadius: BorderRadius.circular(99),
+      ),
+      child: Text(
+        activo == null ? '…' : (activo ? si : no),
+        style: TextStyle(
+          color: color,
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
   }
 
   Future<void> _revisarUbicacion() async {
@@ -464,6 +516,42 @@ class _ConfiguracionScreenState extends State<ConfiguracionScreen>
                   titulo: 'Apariencia',
                   color: context.paleta.primarioClaro,
                   children: const [SelectorTema()],
+                ),
+                const SizedBox(height: 12),
+                TarjetaSeccion(
+                  icono: Icons.notifications_outlined,
+                  titulo: 'Avisos',
+                  color: context.paleta.naranja,
+                  children: [
+                    ItemSeccion(
+                      icono: Icons.alarm,
+                      titulo: 'Aviso antes de que venza tu reserva',
+                      subtitulo: _avisos == false
+                          ? 'Toca para permitir las notificaciones'
+                          : 'Te avisamos 2 minutos antes, aunque la app esté '
+                                'cerrada',
+                      color: context.paleta.naranja,
+                      alPulsar: _avisos == false ? _activarAvisos : null,
+                      extremo: _estado(_avisos, 'Activado', 'Desactivado'),
+                    ),
+                    if (_avisos == true)
+                      ItemSeccion(
+                        icono: Icons.schedule,
+                        titulo: 'Avisar a la hora exacta',
+                        subtitulo: _avisosExactos == false
+                            ? 'Sin esto, Android puede retrasar el aviso unos '
+                                  'minutos. Toca para permitirlo'
+                            : 'El aviso llega justo a tiempo',
+                        color: context.paleta.naranja,
+                        alPulsar: _avisosExactos == false
+                            ? () async {
+                                await AvisosReserva.pedirExactos();
+                                _revisarAvisos();
+                              }
+                            : null,
+                        extremo: _estado(_avisosExactos, 'Sí', 'No'),
+                      ),
+                  ],
                 ),
                 const SizedBox(height: 12),
                 TarjetaSeccion(

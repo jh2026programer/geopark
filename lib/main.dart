@@ -7,7 +7,8 @@ import 'screens/login_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/admin_home_screen.dart';
 import 'theme/paleta.dart';
-import 'theme/tema.dart'; // ← Importar el verdadero AdminHomePage
+import 'theme/tema.dart';
+import 'services/avisos_reserva.dart'; // ← Importar el verdadero AdminHomePage
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
@@ -28,6 +29,7 @@ void main() async {
   await Firebase.initializeApp();
   RelojServidor.iniciar();
   await TemaApp.cargar();
+  await AvisosReserva.iniciar();
   runApp(const MyApp());
 }
 
