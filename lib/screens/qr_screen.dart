@@ -34,7 +34,7 @@ class QRScreen extends StatefulWidget {
   State<QRScreen> createState() => _QRScreenState();
 }
 
-class _QRScreenState extends State<QRScreen> {
+class _QRScreenState extends State<QRScreen> with WidgetsBindingObserver {
   int _segundosRestantes = 0;
   Timer? _timer;
   bool _esModoSalida = false;
@@ -50,6 +50,7 @@ class _QRScreenState extends State<QRScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     if (widget.reservas.isNotEmpty) {
       _reservaId = widget.reservas.last['numeroReserva'];
       _fechaExpiracion = widget.reservas.last['fechaExpiracion'];
@@ -112,20 +113,43 @@ class _QRScreenState extends State<QRScreen> {
     }
   }
 
+  /// Segundos que faltan según la hora del servidor (no se descuenta de a
+  /// uno: con la app en segundo plano Android pausa el temporizador y la
+  /// cuenta quedaba atrasada al volver).
+  int _restanteSegunReloj() {
+    final expiracion = DateTime.tryParse(_fechaExpiracion ?? '');
+    if (expiracion == null) return _segundosRestantes;
+    return expiracion.difference(RelojServidor.ahora().toUtc()).inSeconds;
+  }
+
   void _iniciarTimer() {
     if (_esModoSalida || _segundosRestantes <= 0) return;
 
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (t) {
-      if (_segundosRestantes <= 1) {
-        _expiracionCancelar();
+      final restante = _restanteSegunReloj();
+      if (restante <= 0) {
         t.cancel();
-      } else {
-        setState(() {
-          _segundosRestantes--;
-        });
+        _expiracionCancelar();
+      } else if (mounted) {
+        setState(() => _segundosRestantes = restante);
       }
     });
+  }
+
+  /// Al volver a la app, la cuenta se pone al día de inmediato.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || _esModoSalida) return;
+    if (_fechaExpiracion == null || !mounted) return;
+    final restante = _restanteSegunReloj();
+    if (restante <= 0) {
+      _timer?.cancel();
+      _expiracionCancelar();
+    } else {
+      setState(() => _segundosRestantes = restante);
+      if (_timer == null || !_timer!.isActive) _iniciarTimer();
+    }
   }
 
   Future<void> _expiracionCancelar() async {
@@ -148,6 +172,7 @@ class _QRScreenState extends State<QRScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     _reservaSubscription?.cancel();
     super.dispose();

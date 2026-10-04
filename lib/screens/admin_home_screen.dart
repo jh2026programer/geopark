@@ -5,6 +5,7 @@ import '../models/usuario.dart';
 import '../services/auth_service.dart';
 import '../services/configuracion_service.dart';
 import '../services/espacio_service.dart';
+import '../services/reloj_servidor.dart';
 import '../services/reserva_service.dart';
 import '../services/usuario_service.dart';
 import 'admin_reservas_screen.dart';
@@ -42,6 +43,10 @@ class _AdminHomePageState extends State<AdminHomePage>
   final _reservaService = ReservaService();
   final _usuarioService = UsuarioService();
   Timer? _timerVencidas;
+
+  /// Revisión puntual justo cuando vence la próxima reserva (así el panel
+  /// la libera en 1–2 s en vez de esperar la revisión periódica).
+  Timer? _timerProximoVencimiento;
 
   /// Las secciones de gestión (cuentas, espacios) solo se muestran al
   /// super_admin; es el mismo panel de admin.
@@ -176,9 +181,28 @@ class _AdminHomePageState extends State<AdminHomePage>
     }
   }
 
+  void _programarProximoVencimiento(List<Espacio> espacios) {
+    _timerProximoVencimiento?.cancel();
+    final ahora = RelojServidor.ahora();
+    DateTime? proximo;
+    for (final e in espacios) {
+      final vence = e.expiraEn;
+      if (e.estado != EstadoEspacio.reservado || vence == null) continue;
+      if (proximo == null || vence.isBefore(proximo)) proximo = vence;
+    }
+    if (proximo == null) return;
+    // Un segundo de margen para que el servidor ya lo considere vencido.
+    var espera = proximo.difference(ahora) + const Duration(seconds: 1);
+    if (espera.isNegative) espera = Duration.zero;
+    _timerProximoVencimiento = Timer(espera, _revisarVencidas);
+  }
+
   void _iniciarListeners() {
     _listeners.add(
-      _espacioService.escucharEspacios().listen((_) => _actualizarStats()),
+      _espacioService.escucharEspacios().listen((espacios) {
+        _programarProximoVencimiento(espacios);
+        _actualizarStats();
+      }),
     );
     _listeners.add(
       _reservaService.escucharReservas().listen((_) => _actualizarStats()),
@@ -189,6 +213,7 @@ class _AdminHomePageState extends State<AdminHomePage>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _timerVencidas?.cancel();
+    _timerProximoVencimiento?.cancel();
     for (final listener in _listeners) {
       listener.cancel();
     }

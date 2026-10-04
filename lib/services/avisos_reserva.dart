@@ -5,6 +5,9 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tz_datos;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../models/horario.dart';
+import 'reloj_servidor.dart';
+
 /// Aviso en el celular antes de que venza la reserva ("Te quedan 2
 /// minutos…"). Es una notificación local: no necesita servidor y suena
 /// aunque la app esté cerrada.
@@ -92,21 +95,27 @@ class AvisosReserva {
     if (!_iniciado) return;
     try {
       if (!_permisoPedido && !await permitidas()) await pedirPermiso();
-      final ahora = DateTime.now().toUtc();
+      // Todo en hora del servidor (la misma del contador del QR)…
+      final ahora = RelojServidor.ahora().toUtc();
       final momento = momentoDelAviso(
         creada: creada?.toUtc() ?? ahora,
         vence: vence.toUtc(),
       );
       if (!momento.isAfter(ahora)) return;
-      final faltan = vence.toUtc().difference(momento).inMinutes;
+      // …pero la alarma la dispara el reloj del celular: si va adelantado o
+      // atrasado, se corrige (antes el aviso llegaba minutos antes o después).
+      final alarma = RelojServidor.enRelojDelCelular(momento);
+      final horaVence = HorarioParqueadero.hora(_minutoColombia(vence));
       await _plugin.zonedSchedule(
         id: _id,
-        title: 'Tu reserva vence pronto',
+        title: 'Tu reserva está por vencer',
+        // La hora exacta sigue siendo cierta aunque Android entregue el
+        // aviso con algo de retraso.
         body:
-            'Te ${faltan == 1 ? 'queda 1 minuto' : 'quedan $faltan minutos'} '
-            'para validar tu QR en la entrada (espacio $codigoEspacio). Si no '
-            'alcanzas a llegar, cancélala para liberar el espacio.',
-        scheduledDate: tz.TZDateTime.from(momento, tz.UTC),
+            'Valida tu QR en la entrada antes de las $horaVence (espacio '
+            '$codigoEspacio). Si no alcanzas a llegar, cancélala para '
+            'liberar el espacio.',
+        scheduledDate: tz.TZDateTime.from(alarma, tz.UTC),
         notificationDetails: const NotificationDetails(android: _canal),
         androidScheduleMode: await exactosPermitidos()
             ? AndroidScheduleMode.exactAllowWhileIdle
@@ -115,6 +124,11 @@ class AvisosReserva {
     } catch (e) {
       debugPrint('No se pudo programar el aviso: $e');
     }
+  }
+
+  static int _minutoColombia(DateTime instante) {
+    final c = HorarioParqueadero.enColombia(instante);
+    return c.hour * 60 + c.minute;
   }
 
   /// Quita el aviso (la reserva se validó, se canceló o venció).

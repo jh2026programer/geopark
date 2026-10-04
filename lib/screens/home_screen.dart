@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../services/avisos_reserva.dart';
 import '../models/espacio.dart';
 import '../models/reserva.dart';
@@ -92,7 +93,11 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
   /// los cupos, lo que además expira las reservas vencidas.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _cargarCupos();
+    if (state == AppLifecycleState.resumed) {
+      _cargarCupos();
+      // P. ej. al volver de permitir "Alarmas y recordatorios".
+      _sincronizarAviso();
+    }
   }
 
   void _escucharPunteroVigente() {
@@ -132,6 +137,52 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
       );
     } else {
       AvisosReserva.cancelar();
+    }
+  }
+
+  /// Una sola vez: si Android no permite alarmas exactas, el aviso de
+  /// vencimiento puede llegar tarde; se ofrece activarlas.
+  Future<void> _ofrecerAvisosExactos() async {
+    const clave = 'ofrecioAvisosExactos';
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool(clave) == true) return;
+      // Espera a que se resuelva el permiso de notificaciones.
+      await Future<void>.delayed(const Duration(seconds: 2));
+      if (!await AvisosReserva.permitidas() ||
+          await AvisosReserva.exactosPermitidos()) {
+        return;
+      }
+      await prefs.setBool(clave, true);
+      if (!mounted) return;
+      final permitir = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Avisos a tiempo'),
+          content: const Text(
+            'Para que el aviso "tu reserva está por vencer" llegue justo a '
+            'tiempo, permite "Alarmas y recordatorios" para GeoPark. Sin '
+            'esto, Android puede retrasarlo unos minutos.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Ahora no'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Permitir'),
+            ),
+          ],
+        ),
+      );
+      if (permitir == true) {
+        await AvisosReserva.pedirExactos();
+        // Reprograma el aviso de esta reserva ya con alarma exacta.
+        _sincronizarAviso();
+      }
+    } catch (e) {
+      debugPrint('No se pudo ofrecer avisos exactos: $e');
     }
   }
 
@@ -363,6 +414,7 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
       reservas.add(reserva);
     });
     _escucharReservaVigente();
+    _ofrecerAvisosExactos();
 
     // ✅ NOTIFICACIÓN: Reserva confirmada
     _agregarNotificacion(

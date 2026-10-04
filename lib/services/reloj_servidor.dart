@@ -27,4 +27,12 @@ class RelojServidor {
 
   static DateTime ahora() =>
       DateTime.now().add(Duration(milliseconds: _desfaseMs));
+
+  /// Cuánto va adelantado el servidor respecto al reloj del celular.
+  static Duration get desfase => Duration(milliseconds: _desfaseMs);
+
+  /// Convierte un instante del servidor al reloj del celular (para lo que
+  /// dispara el propio Android, como las alarmas de los avisos).
+  static DateTime enRelojDelCelular(DateTime instanteServidor) =>
+      instanteServidor.subtract(desfase);
 }

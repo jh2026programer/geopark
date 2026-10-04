@@ -5,6 +5,31 @@ import '../services/auth_service.dart';
 import '../services/configuracion_service.dart';
 import '../theme/paleta.dart';
 
+/// Selector de hora del horario. Solo el reloj: el modo de escribir la hora
+/// no cabía en pantallas pequeñas o con letra grande (p. ej. Huawei Mate 9)
+/// y mostraba un error de diseño. La letra se limita por la misma razón.
+Future<TimeOfDay?> mostrarSelectorHora(
+  BuildContext context, {
+  required String titulo,
+  required TimeOfDay inicial,
+}) {
+  return showTimePicker(
+    context: context,
+    helpText: titulo,
+    initialTime: inicial,
+    initialEntryMode: TimePickerEntryMode.dialOnly,
+    builder: (context, hijo) {
+      final medios = MediaQuery.of(context);
+      return MediaQuery(
+        data: medios.copyWith(
+          textScaler: medios.textScaler.clamp(maxScaleFactor: 1.15),
+        ),
+        child: hijo!,
+      );
+    },
+  );
+}
+
 /// Tarjeta de Ajustes (super_admin) para el horario del parqueadero:
 /// apertura, cierre y días. Fuera del horario no se puede reservar.
 class AjusteHorario extends StatefulWidget {
@@ -28,10 +53,10 @@ class _AjusteHorarioState extends State<AjusteHorario> {
     required bool apertura,
   }) async {
     final actual = apertura ? h.aperturaMin : h.cierreMin;
-    final elegida = await showTimePicker(
-      context: context,
-      helpText: apertura ? 'Hora de apertura' : 'Hora de cierre',
-      initialTime: TimeOfDay(hour: (actual ~/ 60) % 24, minute: actual % 60),
+    final elegida = await mostrarSelectorHora(
+      context,
+      titulo: apertura ? 'Hora de apertura' : 'Hora de cierre',
+      inicial: TimeOfDay(hour: (actual ~/ 60) % 24, minute: actual % 60),
     );
     if (elegida == null) return;
     final minutos = elegida.hour * 60 + elegida.minute;

@@ -9,8 +9,8 @@ class AppInfo {
   static const siglas = 'UTS';
   static const sede = 'Campus Bucaramanga';
 
-  /// Dónde queda el parqueadero (se muestra en Inicio). POR CONFIRMAR con
-  /// el equipo: venía así de la app original.
+  /// Dónde queda el parqueadero (se muestra en Inicio). Confirmado por el
+  /// equipo el 04/10/2026.
   static const lugarParqueadero = 'Edificio F - AkROS';
   static const descripcion =
       'Reserva de espacios en el parqueadero de motocicletas, con cálculo '
