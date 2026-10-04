@@ -9,8 +9,7 @@ class PlacaMoto {
 
   static final _formato = RegExp(r'^[A-Z]{3}[0-9]{2}[A-Z]$');
 
-  static const mensajeError =
-      'La placa debe tener 3 letras, 2 números y 1 letra (ej. JHD65W)';
+  static const mensajeError = 'Placa inválida';
 
   /// "jhd-65w" -> "JHD65W".
   static String normalizar(String texto) =>

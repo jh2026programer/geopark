@@ -220,8 +220,8 @@ class Documentos {
     ),
     (
       '¿Cómo cambio mi placa o mi nombre?',
-      'En Perfil → Editar. La placa debe tener 3 letras, 2 números y 1 letra '
-          '(por ejemplo JHD65W).',
+      'En Perfil → Editar. Escribe la placa tal como aparece en tu moto, '
+          'con o sin guion (por ejemplo ABC-12D).',
     ),
     (
       'Olvidé mi contraseña',

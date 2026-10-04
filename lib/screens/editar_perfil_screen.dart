@@ -356,13 +356,13 @@ class _EditarPerfilScreenState extends State<EditarPerfilScreen> {
                           etiqueta: 'PLACA DE MOTOCICLETA',
                           icono: Icons.two_wheeler,
                           controller: placaController,
-                          hint: 'Ej. JHD65W',
+                          hint: 'Ej. ABC-12D',
                           formateadores: PlacaMoto.formateadores,
                           capitalizacion: TextCapitalization.characters,
                         ),
                         const SizedBox(height: 4),
                         const Text(
-                          '3 letras, 2 números y 1 letra (JHD65W o JHD-65W)',
+                          'Escríbela tal como aparece en tu moto',
                           style: TextStyle(
                             color: Color(0xFF3D6E9E),
                             fontSize: 10,

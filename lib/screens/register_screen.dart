@@ -288,10 +288,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       label: 'PLACA DE MOTOCICLETA',
                       icon: Icons.two_wheeler,
                       controller: placaController,
-                      hint: 'Ej. JHD65W',
+                      hint: 'Ej. ABC-12D',
                       formateadores: PlacaMoto.formateadores,
                       capitalizacion: TextCapitalization.characters,
-                      ayuda: '3 letras, 2 números y 1 letra (JHD65W o JHD-65W)',
+                      ayuda: 'Escríbela tal como aparece en tu moto',
                     ),
                     const SizedBox(height: 14),
                     _buildField(
