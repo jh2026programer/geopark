@@ -9,7 +9,11 @@ import '../services/reserva_service.dart';
 import '../services/usuario_service.dart';
 import 'admin_reservas_screen.dart';
 import 'admin_qr_screen.dart';
+import 'centro_control_screen.dart';
 import 'gestion_screen.dart';
+import 'operacion_screen.dart';
+import 'reportes_screen.dart';
+import '../widgets/selector_tema.dart';
 import '../theme/paleta.dart';
 
 class AdminHomePage extends StatefulWidget {
@@ -41,6 +45,7 @@ class _AdminHomePageState extends State<AdminHomePage>
   /// Las secciones de gestión (cuentas, espacios) solo se muestran al
   /// super_admin; es el mismo panel de admin.
   bool _esSuperAdmin = false;
+  bool _rolCargado = false;
 
   @override
   void initState() {
@@ -84,9 +89,15 @@ class _AdminHomePageState extends State<AdminHomePage>
     if (uid == null) return;
     try {
       final rol = await _usuarioService.obtenerRol(uid);
-      if (mounted) setState(() => _esSuperAdmin = rol == RolUsuario.superAdmin);
+      if (mounted) {
+        setState(() {
+          _esSuperAdmin = rol == RolUsuario.superAdmin;
+          _rolCargado = true;
+        });
+      }
     } catch (e) {
       print("❌ Error leyendo el rol: $e");
+      if (mounted) setState(() => _rolCargado = true);
     }
   }
 
@@ -189,21 +200,37 @@ class _AdminHomePageState extends State<AdminHomePage>
 
   @override
   Widget build(BuildContext context) {
-    final List<Widget> pages = [
-      AdminInicioScreen(
-        key: ValueKey('admin_inicio_${_reservasHoy}_$_espaciosLibres'),
-        onCerrarSesion: _cerrarSesionReal,
-        espaciosLibres: _espaciosLibres,
-        espaciosOcupados: _espaciosOcupados,
-        reservasHoy: _reservasHoy,
-        totalEspacios: _totalEspacios,
-        isLoading: _isLoading,
-        onNavegar: _onItemTapped,
-      ),
-      const AdminReservasScreen(),
-      const AdminQRScreen(),
-      if (_esSuperAdmin) const GestionScreen(),
-    ];
+    final List<Widget> pages = _esSuperAdmin
+        ? [
+            // Super_admin: Centro de control · Operación · Reportes · Gestión.
+            CentroControlScreen(
+              onCerrarSesion: _cerrarSesionReal,
+              onIrA: (destino) => _onItemTapped(switch (destino) {
+                DestinoPanel.operacion => 1,
+                DestinoPanel.reportes => 2,
+                DestinoPanel.gestion => 3,
+              }),
+            ),
+            const OperacionScreen(),
+            const ReportesScreen(completo: true),
+            const GestionScreen(),
+          ]
+        : [
+            // Admin: Inicio · Reservas · Escanear · Reporte del día.
+            AdminInicioScreen(
+              key: ValueKey('admin_inicio_${_reservasHoy}_$_espaciosLibres'),
+              onCerrarSesion: _cerrarSesionReal,
+              espaciosLibres: _espaciosLibres,
+              espaciosOcupados: _espaciosOcupados,
+              reservasHoy: _reservasHoy,
+              totalEspacios: _totalEspacios,
+              isLoading: _isLoading,
+              onNavegar: _onItemTapped,
+            ),
+            const AdminReservasScreen(),
+            const AdminQRScreen(),
+            const ReportesScreen(completo: false),
+          ];
 
     return WillPopScope(
       onWillPop: () async {
@@ -255,7 +282,9 @@ class _AdminHomePageState extends State<AdminHomePage>
       },
       child: Scaffold(
         backgroundColor: context.paleta.fondo,
-        body: pages[_selectedIndex],
+        body: _rolCargado
+            ? pages[_selectedIndex]
+            : const Center(child: CircularProgressIndicator()),
         // ✅ MENÚ DE NAVEGACIÓN REDISEÑADO - Mismo estilo que usuario
         bottomNavigationBar: BottomNavigationBar(
           currentIndex: _selectedIndex,
@@ -279,29 +308,51 @@ class _AdminHomePageState extends State<AdminHomePage>
             fontWeight: FontWeight.w500,
             fontSize: 10,
           ),
-          items: [
-            const BottomNavigationBarItem(
-              icon: Icon(Icons.home_outlined),
-              activeIcon: Icon(Icons.home),
-              label: 'Inicio',
-            ),
-            const BottomNavigationBarItem(
-              icon: Icon(Icons.list_alt_outlined),
-              activeIcon: Icon(Icons.list_alt),
-              label: 'Reservas',
-            ),
-            const BottomNavigationBarItem(
-              icon: Icon(Icons.qr_code_scanner_outlined),
-              activeIcon: Icon(Icons.qr_code_scanner),
-              label: 'Escanear',
-            ),
-            if (_esSuperAdmin)
-              const BottomNavigationBarItem(
-                icon: Icon(Icons.admin_panel_settings_outlined),
-                activeIcon: Icon(Icons.admin_panel_settings),
-                label: 'Gestión',
-              ),
-          ],
+          items: _esSuperAdmin
+              ? const [
+                  BottomNavigationBarItem(
+                    icon: Icon(Icons.space_dashboard_outlined),
+                    activeIcon: Icon(Icons.space_dashboard),
+                    label: 'Control',
+                  ),
+                  BottomNavigationBarItem(
+                    icon: Icon(Icons.qr_code_scanner_outlined),
+                    activeIcon: Icon(Icons.qr_code_scanner),
+                    label: 'Operación',
+                  ),
+                  BottomNavigationBarItem(
+                    icon: Icon(Icons.insights_outlined),
+                    activeIcon: Icon(Icons.insights),
+                    label: 'Reportes',
+                  ),
+                  BottomNavigationBarItem(
+                    icon: Icon(Icons.admin_panel_settings_outlined),
+                    activeIcon: Icon(Icons.admin_panel_settings),
+                    label: 'Gestión',
+                  ),
+                ]
+              : const [
+                  BottomNavigationBarItem(
+                    icon: Icon(Icons.home_outlined),
+                    activeIcon: Icon(Icons.home),
+                    label: 'Inicio',
+                  ),
+                  BottomNavigationBarItem(
+                    icon: Icon(Icons.list_alt_outlined),
+                    activeIcon: Icon(Icons.list_alt),
+                    label: 'Reservas',
+                  ),
+                  BottomNavigationBarItem(
+                    icon: Icon(Icons.qr_code_scanner_outlined),
+                    activeIcon: Icon(Icons.qr_code_scanner),
+                    label: 'Escanear',
+                  ),
+                  BottomNavigationBarItem(
+                    icon: Icon(Icons.insights_outlined),
+                    activeIcon: Icon(Icons.insights),
+                    label: 'Reporte',
+                  ),
+                ],
         ),
       ),
     );
@@ -453,28 +504,41 @@ class AdminInicioScreen extends StatelessWidget {
                                         ),
                                       ],
                                     ),
-                                    GestureDetector(
-                                      onTap: onCerrarSesion,
-                                      child: Container(
-                                        width: 34,
-                                        height: 34,
-                                        decoration: BoxDecoration(
-                                          color: context.paleta.error
-                                              .withOpacity(0.12),
-                                          border: Border.all(
-                                            color: context.paleta.error
-                                                .withOpacity(0.2),
+                                    Row(
+                                      children: [
+                                        IconButton(
+                                          tooltip: 'Apariencia',
+                                          icon: Icon(
+                                            Icons.palette_outlined,
+                                            color: context.paleta.texto,
+                                            size: 20,
                                           ),
-                                          borderRadius: BorderRadius.circular(
-                                            11,
+                                          onPressed: () =>
+                                              mostrarSelectorTema(context),
+                                        ),
+                                        GestureDetector(
+                                          onTap: onCerrarSesion,
+                                          child: Container(
+                                            width: 34,
+                                            height: 34,
+                                            decoration: BoxDecoration(
+                                              color: context.paleta.error
+                                                  .withOpacity(0.12),
+                                              border: Border.all(
+                                                color: context.paleta.error
+                                                    .withOpacity(0.2),
+                                              ),
+                                              borderRadius:
+                                                  BorderRadius.circular(11),
+                                            ),
+                                            child: Icon(
+                                              Icons.logout,
+                                              color: context.paleta.errorTexto,
+                                              size: 17,
+                                            ),
                                           ),
                                         ),
-                                        child: Icon(
-                                          Icons.logout,
-                                          color: context.paleta.errorTexto,
-                                          size: 17,
-                                        ),
-                                      ),
+                                      ],
                                     ),
                                   ],
                                 ),
@@ -506,7 +570,7 @@ class AdminInicioScreen extends StatelessWidget {
                                       ),
                                       const SizedBox(width: 5),
                                       Text(
-                                        'Admin · Acceso total',
+                                        'Admin · Entrada del parqueadero',
                                         style: TextStyle(
                                           color: context.paleta.naranja,
                                           fontSize: 9,

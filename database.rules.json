@@ -101,6 +101,18 @@
         },
         "expiraEn": {
           ".validate": "newData.isNumber() && newData.val() <= now + 1860000"
+        },
+        "entradaPor": {
+          ".validate": "newData.isString() && newData.val() === auth.uid"
+        },
+        "salidaPor": {
+          ".validate": "newData.isString() && newData.val() === auth.uid"
+        },
+        "canceladaPor": {
+          ".validate": "newData.isString() && newData.val() === auth.uid"
+        },
+        "finalizadaEn": {
+          ".validate": "newData.isNumber() && newData.val() === now"
         }
       }
     },

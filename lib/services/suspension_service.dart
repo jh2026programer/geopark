@@ -93,6 +93,8 @@ class SuspensionService {
         final espacioId = datos['espacio']?.toString();
         cambios.addAll({
           'reservas/$reservaId/estado': EstadoReserva.canceladaAdmin.valor,
+          'reservas/$reservaId/canceladaPor': superAdminId,
+          'reservas/$reservaId/finalizadaEn': ServerValue.timestamp,
           'reservasVigentes/$uid': null,
           if (espacioId != null && espacioId.isNotEmpty) ...{
             'espacios/$espacioId/estado': EstadoEspacio.disponible.valor,

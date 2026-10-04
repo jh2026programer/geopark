@@ -50,6 +50,10 @@ class Reserva {
     this.distanciaEstimada,
     this.tiempoEstimadoLlegada,
     this.llegadaConTrafico,
+    this.entradaPor,
+    this.salidaPor,
+    this.canceladaPor,
+    this.finalizadaEn,
   });
 
   /// Formato `RES-<millisecondsSinceEpoch>`. También es la clave del nodo.
@@ -90,6 +94,15 @@ class Reserva {
   final int? distanciaEstimada;
   final int? tiempoEstimadoLlegada;
   final bool? llegadaConTrafico;
+
+  /// UID del admin que validó la entrada / la salida, y de quien canceló
+  /// (el propio usuario o un admin). Las reservas anteriores no los tienen.
+  final String? entradaPor;
+  final String? salidaPor;
+  final String? canceladaPor;
+
+  /// Cuándo terminó (completada, cancelada o expirada), hora del servidor.
+  final DateTime? finalizadaEn;
 
   String get id => numeroReserva;
 
@@ -134,6 +147,10 @@ class Reserva {
       llegadaConTrafico: map['llegadaConTrafico'] is bool
           ? map['llegadaConTrafico'] as bool
           : null,
+      entradaPor: map['entradaPor']?.toString(),
+      salidaPor: map['salidaPor']?.toString(),
+      canceladaPor: map['canceladaPor']?.toString(),
+      finalizadaEn: _desdeMilisegundos(map['finalizadaEn']),
     );
   }
 

@@ -62,6 +62,12 @@ reserva = {
                   f" && newData.child('expiraEn').val() === data.child('expiraEn').val())"),
     "estado": {".validate": "newData.isString() && newData.val().matches(/^(activa|en_curso|completada|cancelada|cancelada_admin|expirada)$/)"},
     "expiraEn": {".validate": f"newData.isNumber() && newData.val() <= now + {MAX_PLAZO_MS}"},
+    # Trazabilidad: cada quien solo puede registrarse a sí mismo, y la hora
+    # de fin es la del servidor.
+    "entradaPor": {".validate": "newData.isString() && newData.val() === auth.uid"},
+    "salidaPor": {".validate": "newData.isString() && newData.val() === auth.uid"},
+    "canceladaPor": {".validate": "newData.isString() && newData.val() === auth.uid"},
+    "finalizadaEn": {".validate": "newData.isNumber() && newData.val() === now"},
 }
 
 # ---------- reservasVigentes/$uid (una reserva activa/en curso por cuenta) ----------

@@ -5,6 +5,8 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:geopark/config/documentos.dart';
 import 'package:geopark/screens/admin_home_screen.dart';
+import 'package:geopark/screens/centro_control_screen.dart';
+import 'package:geopark/screens/reportes_screen.dart';
 import 'package:geopark/screens/ayuda_soporte_screen.dart';
 import 'package:geopark/screens/configuracion_screen.dart';
 import 'package:geopark/screens/documento_screen.dart';
@@ -13,12 +15,17 @@ import 'package:geopark/screens/inicio_screen.dart';
 import 'package:geopark/screens/login_screen.dart';
 import 'package:geopark/screens/notificaciones_screen.dart';
 import 'package:geopark/screens/olvide_contrasena_screen.dart';
+import 'package:geopark/screens/operacion_screen.dart';
 import 'package:geopark/screens/perfil_screen.dart';
 import 'package:geopark/screens/qr_screen.dart';
 import 'package:geopark/screens/register_screen.dart';
 import 'package:geopark/screens/ruta_screen.dart';
 import 'package:geopark/services/reloj_servidor.dart';
 import 'package:geopark/theme/tema.dart';
+
+import 'datos_ejemplo.dart';
+
+final _datos = DatosEjemplo();
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -130,6 +137,27 @@ class _Menu extends StatelessWidget {
           isLoading: false,
           onNavegar: (_) {},
         ),
+      ),
+      'Super: centro de control': (_) => CentroControlScreen(
+        onIrA: (_) {},
+        onCerrarSesion: () {},
+        fuentes: FuentesCentroControl(
+          espacios: Stream.value(_datos.espacios),
+          reservas: Stream.value(_datos.reservas),
+          usuarios: Stream.value(_datos.usuarios),
+          suspensiones: Stream.value(_datos.suspensiones),
+          historial: Stream.value(_datos.historial),
+        ),
+      ),
+      'Super: operación': (_) => const OperacionScreen(),
+      'Super: reportes': (_) => ReportesScreen(
+        completo: true,
+        cargarReservas: () async => _datos.reservas,
+        cargarUsuarios: () async => _datos.usuarios,
+      ),
+      'Admin: reporte del día': (_) => ReportesScreen(
+        completo: false,
+        cargarReservas: () async => _datos.reservas,
       ),
     };
     return Scaffold(

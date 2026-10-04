@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 
 import '../models/espacio.dart';
@@ -25,6 +26,9 @@ class AuditoriaService {
     : _root = (db ?? FirebaseDatabase.instance).ref();
 
   final DatabaseReference _root;
+
+  /// Quien hace la operación (el super_admin con la sesión abierta).
+  String? get _superAdminActual => FirebaseAuth.instance.currentUser?.uid;
 
   DatabaseReference get _historial => _root.child('historialAuditoria');
 
@@ -157,6 +161,8 @@ class AuditoriaService {
         estado == EstadoReserva.enCurso.valor) {
       cambios['reservas/$reservaId/estado'] =
           EstadoReserva.canceladaAdmin.valor;
+      cambios['reservas/$reservaId/canceladaPor'] = _superAdminActual;
+      cambios['reservas/$reservaId/finalizadaEn'] = ServerValue.timestamp;
     }
     // Libera la reserva vigente de la cuenta solo si apunta a esta.
     final uid = datos['usuarioId']?.toString();

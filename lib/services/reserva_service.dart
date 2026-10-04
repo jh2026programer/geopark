@@ -1,5 +1,6 @@
 import 'dart:developer' as developer;
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 
 import '../models/espacio.dart';
@@ -232,9 +233,14 @@ class ReservaService {
         : EstadoReserva.cancelada;
     return _root.update({
       'reservas/$reservaId/estado': estado.valor,
+      if (_uidActual != null) 'reservas/$reservaId/canceladaPor': _uidActual,
+      'reservas/$reservaId/finalizadaEn': ServerValue.timestamp,
       ..._rutasFinalizar(espacioId, usuarioId),
     });
   }
+
+  /// Quien hace la operación (para registrar quién validó o canceló).
+  String? get _uidActual => FirebaseAuth.instance.currentUser?.uid;
 
   /// Si la reserva sigue `activa`, libera el espacio, la marca como
   /// `expirada` (atómico) y devuelve `true`. En cualquier otro caso (p. ej.
@@ -299,6 +305,7 @@ class ReservaService {
   ) {
     return _root.update({
       'reservas/$reservaId/estado': EstadoReserva.expirada.valor,
+      'reservas/$reservaId/finalizadaEn': ServerValue.timestamp,
       ..._rutasFinalizar(espacioId, usuarioId),
     });
   }
@@ -323,6 +330,7 @@ class ReservaService {
       'reservas/$reservaId/horaEntrada': ahora.toIso8601String(),
       'reservas/$reservaId/estado': EstadoReserva.enCurso.valor,
       'reservas/$reservaId/fecha': _fechaTexto(ahora),
+      if (_uidActual != null) 'reservas/$reservaId/entradaPor': _uidActual,
     });
   }
 
@@ -342,6 +350,8 @@ class ReservaService {
       'reservas/$reservaId/estado': EstadoReserva.completada.valor,
       'reservas/$reservaId/tiempoTotal': tiempoTotal,
       'reservas/$reservaId/fecha': _fechaTexto(ahora),
+      if (_uidActual != null) 'reservas/$reservaId/salidaPor': _uidActual,
+      'reservas/$reservaId/finalizadaEn': ServerValue.timestamp,
     });
   }
 

@@ -98,3 +98,35 @@ class _Opcion extends StatelessWidget {
     );
   }
 }
+
+/// Hoja inferior con el selector de tema (para el panel de administración,
+/// que no tiene pantalla de Configuración).
+Future<void> mostrarSelectorTema(BuildContext context) {
+  return showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (context) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+              child: Text(
+                'Apariencia',
+                style: TextStyle(
+                  color: context.paleta.texto,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            const SelectorTema(),
+          ],
+        ),
+      ),
+    ),
+  );
+}

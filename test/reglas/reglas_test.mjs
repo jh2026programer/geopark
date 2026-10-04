@@ -63,6 +63,8 @@ async function sembrar() {
       'S1-005': espacio(5, { estado: 2, usuarioId: 'u5', reservaId: 'R5', expiraEn: ahora - 1 * MIN }),
       'S1-006': espacio(6, { estado: 2, usuarioId: 'u6', reservaId: 'R6', expiraEn: ahora + 10 * MIN }),
       'S1-007': espacio(7),
+      'S1-008': espacio(8, { estado: 2, usuarioId: 'u8b', reservaId: 'R7', expiraEn: ahora + 10 * MIN }),
+      'S1-009': espacio(9, { estado: 2, usuarioId: 'u9b', reservaId: 'R8', expiraEn: ahora + 10 * MIN }),
     },
     reservas: {
       R2: reserva('est2', 'S1-002', 'activa', ahora + 10 * MIN),
@@ -70,6 +72,9 @@ async function sembrar() {
       R4: reserva('u4', 'S1-004', 'en_curso', ahora - 30 * MIN),
       R5: reserva('u5', 'S1-005', 'activa', ahora - 1 * MIN),
       R6: reserva('u6', 'S1-006', 'activa', ahora + 10 * MIN),
+      R7: reserva('u8b', 'S1-008', 'activa', ahora + 10 * MIN),
+      R8: reserva('u9b', 'S1-009', 'activa', ahora + 10 * MIN),
+      R4b: reserva('u4b', 'S2-001', 'en_curso', ahora - 30 * MIN),
     },
     // Una reserva vigente por cuenta. u7 tiene un puntero huérfano (su reserva
     // ya no existe).
@@ -201,6 +206,14 @@ async function main() {
     actualizar('', { 'reservas/R6/estado': 'en_curso', 'espacios/S1-006/estado': 1, 'espacios/S1-006/expiraEn': null }, 'adm'));
   await caso('admin registra salida', true, () =>
     actualizar('', { 'reservas/R4/estado': 'completada', ...liberar('S1-004', 'u4') }, 'adm'));
+  await caso('admin registra entrada con su uid (entradaPor)', true, () =>
+    actualizar('', { 'reservas/R7/estado': 'en_curso', 'reservas/R7/entradaPor': 'adm', 'espacios/S1-008/estado': 1, 'espacios/S1-008/expiraEn': null }, 'adm'));
+  await caso('admin registra entrada a nombre de otro admin', false, () =>
+    actualizar('', { 'reservas/R8/estado': 'en_curso', 'reservas/R8/entradaPor': 'sup', 'espacios/S1-009/estado': 1, 'espacios/S1-009/expiraEn': null }, 'adm'));
+  await caso('fin con la hora del servidor', true, () =>
+    actualizar('', { 'reservas/R4b/finalizadaEn': { '.sv': 'timestamp' } }, 'adm'));
+  await caso('fin con una hora inventada', false, () =>
+    actualizar('', { 'reservas/R4b/finalizadaEn': 123 }, 'adm'));
   await caso('admin cancela una reserva (cancelada_admin)', true, () =>
     actualizar('', { 'reservas/R1/estado': 'cancelada_admin', ...liberar('S1-001', 'est1') }, 'adm'));
   await caso('estado de reserva inventado', false, () => actualizar('reservas/R6', { estado: 'pausada' }, 'adm'));

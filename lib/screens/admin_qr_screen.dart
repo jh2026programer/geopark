@@ -458,18 +458,14 @@ class _AdminQRScreenState extends State<AdminQRScreen>
                                 children: [
                                   Icon(
                                     Icons.qr_code_scanner,
-                                    color: context.paleta.texto.withOpacity(
-                                      0.54,
-                                    ),
+                                    color: Colors.white.withOpacity(0.54),
                                     size: 40,
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
                                     'Apunta la cámara al QR',
                                     style: TextStyle(
-                                      color: context.paleta.texto.withOpacity(
-                                        0.5,
-                                      ),
+                                      color: Colors.white.withOpacity(0.5),
                                       fontSize: 11,
                                       fontWeight: FontWeight.w500,
                                     ),
