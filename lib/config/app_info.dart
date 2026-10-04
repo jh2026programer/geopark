@@ -12,9 +12,11 @@ class AppInfo {
       'Reserva de espacios en el parqueadero de motocicletas, con cálculo '
       'del tiempo de llegada según tu ubicación y el tráfico.';
 
-  /// Correo y teléfono de soporte de GeoPark. Vacíos = no se muestran (hasta
-  /// que el equipo defina un canal real; no se publican datos inventados).
-  static const correoSoporte = '';
+  /// Correo y teléfono de soporte de GeoPark. Vacíos = no se muestran.
+  ///
+  /// PROVISIONAL: este correo aún no existe; el equipo definirá el canal real
+  /// (p. ej. un Gmail de GeoPark o un buzón institucional) y se cambia aquí.
+  static const correoSoporte = 'soporte.geopark@uts.edu.co';
   static const telefonoSoporte = '';
 
   static bool get hayCorreoSoporte => correoSoporte.isNotEmpty;
