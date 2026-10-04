@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../models/horario.dart';
 import '../services/configuracion_service.dart';
 import '../models/espacio.dart';
 import '../models/reserva.dart';
@@ -58,6 +59,12 @@ class _ReservarScreenState extends State<ReservarScreen>
   bool get _estaSuspendido =>
       _suspension?.vigenteEn(RelojServidor.ahora()) ?? false;
 
+  /// Fuera del horario del parqueadero no se puede reservar (lo impiden
+  /// también las reglas del servidor).
+  bool get _cerrado =>
+      !ConfiguracionService.horario.abiertoEn(RelojServidor.ahora());
+  StreamSubscription<HorarioParqueadero>? _suscripcionHorario;
+
   String? _seleccionadoId;
   bool isLoading = false;
 
@@ -111,10 +118,14 @@ class _ReservarScreenState extends State<ReservarScreen>
     // libera los espacios con reservas vencidas (el listener refleja el
     // cambio).
     _expirarVencidas();
-    _timerVencidas = Timer.periodic(
-      const Duration(minutes: 1),
-      (_) => _expirarVencidas(),
-    );
+    _timerVencidas = Timer.periodic(const Duration(minutes: 1), (_) {
+      _expirarVencidas();
+      // Por si el parqueadero abrió o cerró mientras se ve la pantalla.
+      if (mounted) setState(() {});
+    });
+    _suscripcionHorario = _configuracion.escucharHorario().listen((_) {
+      if (mounted) setState(() {});
+    }, onError: (_) {});
   }
 
   Future<void> _expirarVencidas() async {
@@ -131,6 +142,7 @@ class _ReservarScreenState extends State<ReservarScreen>
     WidgetsBinding.instance.removeObserver(this);
     _timerVencidas?.cancel();
     _suscripcionSuspension?.cancel();
+    _suscripcionHorario?.cancel();
     _suscripcion?.cancel();
     super.dispose();
   }
@@ -236,6 +248,13 @@ class _ReservarScreenState extends State<ReservarScreen>
       final ahora = RelojServidor.ahora();
       final numeroReserva = 'RES-${ahora.millisecondsSinceEpoch}';
       await _suspensionService.verificarQuePuedeReservar(widget.userId);
+      final horario = await _configuracion.leerHorario();
+      if (!horario.abiertoEn(RelojServidor.ahora())) {
+        if (!mounted) return;
+        setState(() {});
+        _mostrarDialogo('Parqueadero cerrado', _textoCerrado(horario));
+        return;
+      }
       // Duración vigente, la que el super_admin configuró en la app.
       final duracion = await _configuracion.leerDuracionReserva();
       final fechaExpiracion = ahora.toUtc().add(duracion);
@@ -317,6 +336,13 @@ class _ReservarScreenState extends State<ReservarScreen>
       );
       return;
     }
+    if (_cerrado) {
+      _mostrarDialogo(
+        'Parqueadero cerrado',
+        _textoCerrado(ConfiguracionService.horario),
+      );
+      return;
+    }
     if (widget.hayReservaActiva) {
       _mostrarDialogo('Reserva activa', 'Ya tienes una reserva activa');
       return;
@@ -380,6 +406,12 @@ class _ReservarScreenState extends State<ReservarScreen>
     );
   }
 
+  String _textoCerrado(HorarioParqueadero h) {
+    final abre = h.textoProximaApertura(RelojServidor.ahora());
+    return 'Horario: ${h.textoDias.toLowerCase()}, ${h.textoHoras}.'
+        '${abre.isEmpty ? '' : '\n$abre.'}';
+  }
+
   void _mostrarDialogo(String titulo, String mensaje) {
     showDialog(
       context: context,
@@ -420,7 +452,15 @@ class _ReservarScreenState extends State<ReservarScreen>
               children: [
                 _buildTopbar(disponibles),
                 if (_estaSuspendido) _buildAvisoSuspension(),
-                if (_calculandoLlegada)
+                if (_cerrado)
+                  Expanded(
+                    child: _mensajeLlegada(
+                      icono: Icons.lock_clock_outlined,
+                      titulo: 'El parqueadero está cerrado',
+                      texto: _textoCerrado(ConfiguracionService.horario),
+                    ),
+                  )
+                else if (_calculandoLlegada)
                   Expanded(
                     child: _mensajeLlegada(
                       icono: null,

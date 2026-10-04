@@ -280,6 +280,32 @@ async function main() {
   await caso('auditoría de una suspensión (sin espacio)', true, () =>
     escribir('historialAuditoria/L6', { accion: 'suspender_cuenta', superAdminId: 'sup', motivo: 'No llegó varias veces', timestamp: ahora, usuarioId: 's1' }, 'sup'));
 
+  console.log('\n— horario del parqueadero —');
+  // Hora de Colombia (UTC-5) ahora, igual que en las reglas.
+  const msCol = Date.now() - 5 * 60 * MIN;
+  const minuto = Math.floor((msCol % 86400000) / 60000);
+  const diaSem = (Math.floor(msCol / 86400000) + 4) % 7;
+  const dias = (abierto) => Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [`d${d}`, abierto(d)]));
+  const todoElDia = { aperturaMin: 0, cierreMin: 1440, dias: dias(() => true) };
+  await caso('admin cambia el horario', false, () => escribir('configuracion/horario', todoElDia, 'adm'));
+  await caso('super_admin pone un horario (abierto ahora)', true, () => escribir('configuracion/horario', todoElDia, 'sup'));
+  await caso('super_admin pone un horario que cierra antes de abrir', false, () =>
+    escribir('configuracion/horario', { aperturaMin: 800, cierreMin: 600, dias: dias(() => true) }, 'sup'));
+  await caso('super_admin pone un día inválido', false, () =>
+    escribir('configuracion/horario', { ...todoElDia, dias: { d9: true } }, 'sup'));
+  await caso('dentro del horario: puede reservar', true, () => escribir('reservasVigentes/h1', 'RH1', 'h1'));
+  await escribir('configuracion/horario', { aperturaMin: 0, cierreMin: 1440, dias: dias((d) => d !== diaSem) }, 'sup');
+  await caso('hoy no abre: no puede reservar', false, () => escribir('reservasVigentes/h2', 'RH2', 'h2'));
+  const cerradoAhora = minuto < 1430
+    ? { aperturaMin: minuto + 5, cierreMin: minuto + 10 }
+    : { aperturaMin: 0, cierreMin: Math.max(1, minuto - 5) };
+  await escribir('configuracion/horario', { ...cerradoAhora, dias: dias(() => true) }, 'sup');
+  await caso('fuera de la hora: no puede reservar', false, () => escribir('reservasVigentes/h3', 'RH3', 'h3'));
+  await caso('auditoría del cambio de horario', true, () =>
+    escribir('historialAuditoria/L8', { accion: 'cambiar_horario', superAdminId: 'sup', motivo: 'Horario: L-V → todos los días', timestamp: ahora }, 'sup'));
+  await borrar('configuracion/horario', 'sup');
+  await caso('sin horario configurado: no restringe', true, () => escribir('reservasVigentes/h4', 'RH4', 'h4'));
+
   const fallas = resultados.filter((p) => !p).length;
   console.log(`\n${resultados.length - fallas}/${resultados.length} casos correctos`);
   process.exit(fallas === 0 ? 0 : 1);

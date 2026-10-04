@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
 import '../services/configuracion_service.dart';
 import '../theme/paleta.dart';
+import '../widgets/ajuste_horario.dart';
 
-/// Ajustes del parqueadero (solo `super_admin`): hoy, la duración de la
-/// reserva, igual para todos y sin recompilar la app.
+/// Ajustes del parqueadero (solo `super_admin`): la duración de la reserva y
+/// el horario, iguales para todos y sin recompilar la app.
 class AjustesScreen extends StatefulWidget {
   const AjustesScreen({super.key});
 
@@ -160,7 +161,9 @@ class _AjustesScreenState extends State<AjustesScreen> {
                             selectedColor: _azul,
                             backgroundColor: context.paleta.superficie,
                             labelStyle: TextStyle(
-                              color: context.paleta.texto,
+                              color: valor == opcion
+                                  ? context.paleta.sobrePrimario
+                                  : context.paleta.texto,
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                             ),
@@ -195,6 +198,8 @@ class _AjustesScreenState extends State<AjustesScreen> {
                   ],
                 ),
               ),
+              const SizedBox(height: 14),
+              const AjusteHorario(),
             ],
           );
         },

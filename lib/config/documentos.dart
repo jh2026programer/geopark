@@ -180,7 +180,8 @@ class Documentos {
     ),
     (
       '¿Por qué no me deja reservar?',
-      'Puede ser porque: tienes la ubicación apagada o en modo aproximado; tu '
+      'Puede ser porque: el parqueadero está cerrado (fuera del horario); '
+          'tienes la ubicación apagada o en modo aproximado; tu '
           'tiempo de llegada es mayor a $minutos minutos; ya tienes una '
           'reserva activa; tu cuenta está suspendida; o no hay espacios '
           'disponibles.',

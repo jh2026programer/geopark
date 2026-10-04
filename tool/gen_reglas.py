@@ -75,13 +75,23 @@ reserva = {
 FINAL = ("(newData.parent().parent().child('reservas').child(data.val()).child('estado').val() !== 'activa'"
          " && newData.parent().parent().child('reservas').child(data.val()).child('estado').val() !== 'en_curso')")
 SUSP = "root.child('suspensiones').child($uid)"
+# Horario (hora de Colombia = UTC-5, sin horario de verano). Si nunca se
+# configuró, no restringe.
+HOR = "root.child('configuracion').child('horario')"
+MS_DIA = "((now - 18000000) % 86400000)"
+DIA_SEMANA = "(((now - 18000000 - ((now - 18000000) % 86400000)) / 86400000 + 4) % 7)"
+EN_HORARIO = (f"(!{HOR}.exists() || ({MS_DIA} >= {HOR}.child('aperturaMin').val() * 60000"
+              f" && {MS_DIA} < {HOR}.child('cierreMin').val() * 60000 && ("
+              + " || ".join(f"({DIA_SEMANA} === {d} && {HOR}.child('dias').child('d{d}').val() === true)"
+                            for d in range(7))
+              + ")))")
 NO_SUSPENDIDO = (f"(!{SUSP}.exists() || ({SUSP}.child('indefinida').val() !== true"
                  f" && {SUSP}.child('hasta').val() <= now))")
 vigente = {
     ".read": f"{AUTH} && (auth.uid === $uid || {ADMIN})",
     ".write": (f"{AUTH} && ({SUPER}"
                # reclamar: solo el dueño y solo si está libre
-               f" || (auth.uid === $uid && !data.exists() && newData.isString() && {NO_SUSPENDIDO})"
+               f" || (auth.uid === $uid && !data.exists() && newData.isString() && {NO_SUSPENDIDO} && {EN_HORARIO})"
                # liberar: cualquiera, solo si la reserva apuntada ya terminó
                f" || (!newData.exists() && (!data.exists() || {FINAL})))"),
 }
@@ -109,6 +119,21 @@ configuracion = {
     "duracionReservaMin": {".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 30"},
     "actualizadoPor": {".validate": "newData.isString()"},
     "actualizadoEn": {".validate": "newData.isNumber()"},
+    # Horario en minutos desde medianoche (hora de Colombia) y días d0..d6
+    # (0 = domingo).
+    "horario": {
+        ".validate": ("newData.hasChildren(['aperturaMin', 'cierreMin', 'dias'])"
+                      " && newData.child('aperturaMin').isNumber() && newData.child('cierreMin').isNumber()"
+                      " && newData.child('aperturaMin').val() >= 0"
+                      " && newData.child('cierreMin').val() > newData.child('aperturaMin').val()"
+                      " && newData.child('cierreMin').val() <= 1440"),
+        "aperturaMin": {".validate": True},
+        "cierreMin": {".validate": True},
+        "dias": {
+            "$dia": {".validate": "$dia.matches(/^d[0-6]$/) && newData.isBoolean()"},
+        },
+        "$otro": {".validate": False},
+    },
     "$otro": {".validate": False},
 }
 
@@ -137,7 +162,7 @@ reglas = {"rules": {
         ".read": SUPER,
         "$logId": {
             ".write": f"{SUPER} && !data.exists()",
-            ".validate": "newData.hasChildren(['accion', 'superAdminId', 'motivo', 'timestamp']) && newData.child('accion').val().matches(/^(forzar_estado|crear_espacio|eliminar_espacio|inhabilitar_espacio|habilitar_espacio|suspender_cuenta|revocar_suspension|cambiar_duracion)$/) && newData.child('superAdminId').val() === auth.uid && newData.child('motivo').isString() && newData.child('motivo').val().length > 0",
+            ".validate": "newData.hasChildren(['accion', 'superAdminId', 'motivo', 'timestamp']) && newData.child('accion').val().matches(/^(forzar_estado|crear_espacio|eliminar_espacio|inhabilitar_espacio|habilitar_espacio|suspender_cuenta|revocar_suspension|cambiar_duracion|cambiar_horario)$/) && newData.child('superAdminId').val() === auth.uid && newData.child('motivo').isString() && newData.child('motivo').val().length > 0",
         },
     },
 }}

@@ -96,6 +96,12 @@ class _AdminHomePageState extends State<AdminHomePage>
           _rolCargado = true;
         });
       }
+      if (rol == RolUsuario.superAdmin) {
+        // Si nunca se configuró el horario, se guarda el de por defecto.
+        ConfiguracionService().asegurarHorario().catchError(
+          (e) => debugPrint('No se pudo crear el horario: $e'),
+        );
+      }
     } catch (e) {
       print("❌ Error leyendo el rol: $e");
       if (mounted) setState(() => _rolCargado = true);

@@ -12,6 +12,23 @@
       "actualizadoEn": {
         ".validate": "newData.isNumber()"
       },
+      "horario": {
+        ".validate": "newData.hasChildren(['aperturaMin', 'cierreMin', 'dias']) && newData.child('aperturaMin').isNumber() && newData.child('cierreMin').isNumber() && newData.child('aperturaMin').val() >= 0 && newData.child('cierreMin').val() > newData.child('aperturaMin').val() && newData.child('cierreMin').val() <= 1440",
+        "aperturaMin": {
+          ".validate": true
+        },
+        "cierreMin": {
+          ".validate": true
+        },
+        "dias": {
+          "$dia": {
+            ".validate": "$dia.matches(/^d[0-6]$/) && newData.isBoolean()"
+          }
+        },
+        "$otro": {
+          ".validate": false
+        }
+      },
       "$otro": {
         ".validate": false
       }
@@ -84,7 +101,7 @@
     "reservasVigentes": {
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || (auth != null && (root.child('usuarios').child(auth.uid).child('rol').val() === 'admin' || root.child('usuarios').child(auth.uid).child('rol').val() === 'super_admin')))",
-        ".write": "auth != null && ((auth != null && root.child('usuarios').child(auth.uid).child('rol').val() === 'super_admin') || (auth.uid === $uid && !data.exists() && newData.isString() && (!root.child('suspensiones').child($uid).exists() || (root.child('suspensiones').child($uid).child('indefinida').val() !== true && root.child('suspensiones').child($uid).child('hasta').val() <= now))) || (!newData.exists() && (!data.exists() || (newData.parent().parent().child('reservas').child(data.val()).child('estado').val() !== 'activa' && newData.parent().parent().child('reservas').child(data.val()).child('estado').val() !== 'en_curso'))))"
+        ".write": "auth != null && ((auth != null && root.child('usuarios').child(auth.uid).child('rol').val() === 'super_admin') || (auth.uid === $uid && !data.exists() && newData.isString() && (!root.child('suspensiones').child($uid).exists() || (root.child('suspensiones').child($uid).child('indefinida').val() !== true && root.child('suspensiones').child($uid).child('hasta').val() <= now)) && (!root.child('configuracion').child('horario').exists() || (((now - 18000000) % 86400000) >= root.child('configuracion').child('horario').child('aperturaMin').val() * 60000 && ((now - 18000000) % 86400000) < root.child('configuracion').child('horario').child('cierreMin').val() * 60000 && (((((now - 18000000 - ((now - 18000000) % 86400000)) / 86400000 + 4) % 7) === 0 && root.child('configuracion').child('horario').child('dias').child('d0').val() === true) || ((((now - 18000000 - ((now - 18000000) % 86400000)) / 86400000 + 4) % 7) === 1 && root.child('configuracion').child('horario').child('dias').child('d1').val() === true) || ((((now - 18000000 - ((now - 18000000) % 86400000)) / 86400000 + 4) % 7) === 2 && root.child('configuracion').child('horario').child('dias').child('d2').val() === true) || ((((now - 18000000 - ((now - 18000000) % 86400000)) / 86400000 + 4) % 7) === 3 && root.child('configuracion').child('horario').child('dias').child('d3').val() === true) || ((((now - 18000000 - ((now - 18000000) % 86400000)) / 86400000 + 4) % 7) === 4 && root.child('configuracion').child('horario').child('dias').child('d4').val() === true) || ((((now - 18000000 - ((now - 18000000) % 86400000)) / 86400000 + 4) % 7) === 5 && root.child('configuracion').child('horario').child('dias').child('d5').val() === true) || ((((now - 18000000 - ((now - 18000000) % 86400000)) / 86400000 + 4) % 7) === 6 && root.child('configuracion').child('horario').child('dias').child('d6').val() === true))))) || (!newData.exists() && (!data.exists() || (newData.parent().parent().child('reservas').child(data.val()).child('estado').val() !== 'activa' && newData.parent().parent().child('reservas').child(data.val()).child('estado').val() !== 'en_curso'))))"
       }
     },
     "reservas": {
@@ -120,7 +137,7 @@
       ".read": "(auth != null && root.child('usuarios').child(auth.uid).child('rol').val() === 'super_admin')",
       "$logId": {
         ".write": "(auth != null && root.child('usuarios').child(auth.uid).child('rol').val() === 'super_admin') && !data.exists()",
-        ".validate": "newData.hasChildren(['accion', 'superAdminId', 'motivo', 'timestamp']) && newData.child('accion').val().matches(/^(forzar_estado|crear_espacio|eliminar_espacio|inhabilitar_espacio|habilitar_espacio|suspender_cuenta|revocar_suspension|cambiar_duracion)$/) && newData.child('superAdminId').val() === auth.uid && newData.child('motivo').isString() && newData.child('motivo').val().length > 0"
+        ".validate": "newData.hasChildren(['accion', 'superAdminId', 'motivo', 'timestamp']) && newData.child('accion').val().matches(/^(forzar_estado|crear_espacio|eliminar_espacio|inhabilitar_espacio|habilitar_espacio|suspender_cuenta|revocar_suspension|cambiar_duracion|cambiar_horario)$/) && newData.child('superAdminId').val() === auth.uid && newData.child('motivo').isString() && newData.child('motivo').val().length > 0"
       }
     }
   }

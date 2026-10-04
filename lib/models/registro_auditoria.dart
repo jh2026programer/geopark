@@ -11,7 +11,8 @@ enum AccionAuditoria {
   habilitarEspacio('habilitar_espacio', 'Espacio habilitado'),
   suspenderCuenta('suspender_cuenta', 'Cuenta suspendida'),
   revocarSuspension('revocar_suspension', 'Suspensión revocada'),
-  cambiarDuracion('cambiar_duracion', 'Duración de reserva');
+  cambiarDuracion('cambiar_duracion', 'Duración de reserva'),
+  cambiarHorario('cambiar_horario', 'Horario del parqueadero');
 
   const AccionAuditoria(this.valor, this.etiqueta);
 

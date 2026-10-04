@@ -2,13 +2,14 @@ import 'dart:async';
 
 import 'package:firebase_database/firebase_database.dart';
 
+import '../models/horario.dart';
 import '../models/registro_auditoria.dart';
 
 /// Parámetros que el `super_admin` cambia desde la app
 /// (`configuracion/`), sin recompilar.
 ///
 /// Hoy: la duración de la reserva (plazo para llegar y validar el ingreso
-/// con el QR), igual para todos los usuarios.
+/// con el QR), igual para todos los usuarios, y el horario del parqueadero.
 class ConfiguracionService {
   ConfiguracionService({FirebaseDatabase? db})
     : _root = (db ?? FirebaseDatabase.instance).ref();
@@ -23,6 +24,12 @@ class ConfiguracionService {
 
   static int _duracionMin = duracionPorDefectoMin;
   static StreamSubscription<DatabaseEvent>? _suscripcion;
+  static HorarioParqueadero _horario = HorarioParqueadero.porDefecto;
+  static StreamSubscription<DatabaseEvent>? _suscripcionHorario;
+
+  /// Último horario conocido (el de Firebase si ya se leyó; si no, el de
+  /// por defecto).
+  static HorarioParqueadero get horario => _horario;
 
   /// Última duración conocida (la de Firebase si ya se leyó; si no, 10 min).
   static Duration get duracionReserva => Duration(minutes: _duracionMin);
@@ -42,6 +49,65 @@ class ConfiguracionService {
           // Si falla (p. ej. sin sesión), se reintenta en el próximo iniciar().
           onError: (_) => _suscripcion = null,
         );
+    _suscripcionHorario ??= (db ?? FirebaseDatabase.instance)
+        .ref('configuracion/horario')
+        .onValue
+        .listen(
+          (evento) =>
+              _horario = HorarioParqueadero.fromMap(evento.snapshot.value),
+          onError: (_) => _suscripcionHorario = null,
+        );
+  }
+
+  /// Horario en vivo (para las pantallas que lo muestran).
+  Stream<HorarioParqueadero> escucharHorario() => _root
+      .child('configuracion/horario')
+      .onValue
+      .map(
+        (evento) =>
+            _horario = HorarioParqueadero.fromMap(evento.snapshot.value),
+      );
+
+  /// Horario vigente leído del servidor en este momento (al reservar).
+  Future<HorarioParqueadero> leerHorario() async {
+    try {
+      final snapshot = await _root.child('configuracion/horario').get();
+      _horario = HorarioParqueadero.fromMap(snapshot.value);
+    } catch (_) {
+      // Sin conexión: se usa el último conocido.
+    }
+    return _horario;
+  }
+
+  /// Si nunca se configuró el horario, guarda el de por defecto (lunes a
+  /// viernes, 6:00 a. m. a 10:00 p. m.) para que la app y las reglas lo
+  /// apliquen. Lo llama el panel del super_admin.
+  Future<void> asegurarHorario() async {
+    final snapshot = await _root.child('configuracion/horario').get();
+    if (snapshot.exists) return;
+    await _root
+        .child('configuracion/horario')
+        .set(HorarioParqueadero.porDefecto.toMap());
+  }
+
+  /// Guarda el horario y lo registra en la auditoría (un solo `update()`).
+  Future<void> guardarHorario({
+    required HorarioParqueadero nuevo,
+    required HorarioParqueadero anterior,
+    required String superAdminId,
+  }) {
+    final logId = _root.child('historialAuditoria').push().key!;
+    return _root.update({
+      'configuracion/horario': nuevo.toMap(),
+      'configuracion/actualizadoPor': superAdminId,
+      'configuracion/actualizadoEn': ServerValue.timestamp,
+      'historialAuditoria/$logId': {
+        'accion': AccionAuditoria.cambiarHorario.valor,
+        'superAdminId': superAdminId,
+        'motivo': 'Horario: $anterior → $nuevo',
+        'timestamp': ServerValue.timestamp,
+      },
+    });
   }
 
   /// Duración vigente leída del servidor en este momento (al reservar).

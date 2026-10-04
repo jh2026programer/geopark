@@ -1,4 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import '../config/app_info.dart';
+import '../models/horario.dart';
+import '../services/configuracion_service.dart';
+import '../services/reloj_servidor.dart';
 import 'notificaciones_screen.dart';
 import 'configuracion_screen.dart';
 import 'ayuda_soporte_screen.dart';
@@ -43,14 +49,39 @@ class _InicioScreenState extends State<InicioScreen> {
     return 'Buenas noches';
   }
 
+  /// "Cierra en 3h 20min" / "Cerrado" según el horario configurado.
   String getHoraCierre() {
-    final ahora = DateTime.now();
-    final cierre = DateTime(ahora.year, ahora.month, ahora.day, 22, 0);
-    if (ahora.isAfter(cierre)) return 'Cerrado';
-    final diferencia = cierre.difference(ahora);
-    final horas = diferencia.inHours;
-    final minutos = diferencia.inMinutes % 60;
-    return 'Cierra ${horas}h ${minutos}min';
+    final falta = ConfiguracionService.horario.faltaParaCerrar(
+      RelojServidor.ahora(),
+    );
+    if (falta == null) return 'Cerrado';
+    final horas = falta.inHours;
+    final minutos = falta.inMinutes % 60;
+    return horas > 0
+        ? 'Cierra en ${horas}h ${minutos}min'
+        : 'Cierra en ${minutos}min';
+  }
+
+  // Horario en vivo (lo cambia el super_admin) y reloj para "cierra en".
+  StreamSubscription<HorarioParqueadero>? _horario;
+  Timer? _reloj;
+
+  @override
+  void initState() {
+    super.initState();
+    _horario = ConfiguracionService().escucharHorario().listen((_) {
+      if (mounted) setState(() {});
+    }, onError: (_) {});
+    _reloj = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _horario?.cancel();
+    _reloj?.cancel();
+    super.dispose();
   }
 
   @override
@@ -495,8 +526,8 @@ class _InicioScreenState extends State<InicioScreen> {
                       _infoCard(
                         icon: Icons.access_time,
                         title: 'Horario',
-                        value: '6:00 AM - 10:00 PM',
-                        subtitle: 'Lunes a Viernes',
+                        value: ConfiguracionService.horario.textoHoras,
+                        subtitle: ConfiguracionService.horario.textoDias,
                         iconColor: context.paleta.primario,
                         iconBg: context.paleta.primario.withOpacity(0.15),
                       ),
@@ -505,7 +536,7 @@ class _InicioScreenState extends State<InicioScreen> {
                         icon: Icons.location_on,
                         title: 'Ubicación',
                         value: 'Parqueadero UTS',
-                        subtitle: 'Edificio F - AkROS',
+                        subtitle: AppInfo.lugarParqueadero,
                         iconColor: context.paleta.exito,
                         iconBg: context.paleta.exito.withOpacity(0.15),
                       ),

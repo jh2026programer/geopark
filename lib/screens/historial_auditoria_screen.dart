@@ -53,6 +53,7 @@ class HistorialAuditoriaScreen extends StatelessWidget {
       Icons.timer_outlined,
       context.paleta.morado,
     ),
+    AccionAuditoria.cambiarHorario => (Icons.schedule, context.paleta.morado),
   };
 
   @override
