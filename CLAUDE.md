@@ -159,7 +159,7 @@ Orden por dependencias. Al cerrar cada fase: `flutter analyze` + `flutter build 
 6. ✅ Coordenadas de la entrada: 7.105830, -73.123216. (Opción (c) descartada.)
 7. ⬜ Avisar al chat de documentación: opción (c) descartada; duración fija configurable + requisito de llegada con tráfico; dominios estudiante/docente; super_admin crea cuentas (SRS y F-DC 124).
 8. ⬜ Antes del F-DC 125: unificar el nombre de la institución en el F-DC 124 y quitar la frase suelta "Esta separación queda mucho más limpia…".
-9. ⬜ Al final: crear un repositorio privado en GitHub (entregable).
+9. ✅ Repositorio privado en GitHub creado el 16/11/2026: https://github.com/jh2026programer/geopark (rama `main`, remoto `origin`). Los `.docx` y `FDC-125/` están en `.gitignore` (tienen cédulas de los autores); `secretos.dart` nunca se versionó.
 
 ## Estado real de Firebase (capturas del usuario, 24/09/2026)
 
