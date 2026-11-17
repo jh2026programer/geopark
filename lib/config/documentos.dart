@@ -129,8 +129,9 @@ class Documentos {
     secciones: [
       SeccionDocumento(
         'Datos de tu cuenta',
-        'Nombres, apellidos, correo institucional, placa de la moto, tipo de '
-            'cuenta, fecha de registro y último acceso. Se usan para '
+        'Nombres, apellidos, correo institucional, placa, marca y color de la '
+            'moto, tipo de cuenta, fecha de registro, último acceso y fecha en '
+            'que aceptaste esta política. Se usan para '
             'identificarte en la entrada del parqueadero y administrar las '
             'reservas.',
       ),
@@ -151,7 +152,7 @@ class Documentos {
       ),
       SeccionDocumento(
         'Quién ve tus datos',
-        'El personal de administración ve tu nombre, placa y reservas para '
+        'El personal de administración ve tu nombre, datos de la moto y reservas para '
             'validar la entrada y la salida. La administración general de la '
             'app ve además las cuentas y el historial de acciones '
             'administrativas. Los datos se guardan en Firebase (Google).',

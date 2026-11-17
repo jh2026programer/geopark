@@ -17,6 +17,10 @@ class _AdminQRScreenState extends State<AdminQRScreen>
     with SingleTickerProviderStateMixin {
   MobileScannerController cameraController = MobileScannerController();
   bool _escaneado = false;
+
+  /// Mientras se consulta y se escribe en Firebase (antes la cámara se
+  /// quedaba quieta sin ninguna señal de que estaba trabajando).
+  bool _procesando = false;
   bool _torchOn = false;
   late AnimationController _scanAnimationController;
   late Animation<double> _scanAnimation;
@@ -47,7 +51,10 @@ class _AdminQRScreenState extends State<AdminQRScreen>
   Future<void> _procesarQR(String valor) async {
     if (_escaneado) return;
 
-    setState(() => _escaneado = true);
+    setState(() {
+      _escaneado = true;
+      _procesando = true;
+    });
     cameraController.stop();
 
     try {
@@ -102,8 +109,13 @@ class _AdminQRScreenState extends State<AdminQRScreen>
         );
       }
     } catch (e) {
-      print("Error: $e");
-      _mostrarError('Error', 'Ocurrió un error al procesar el QR');
+      debugPrint('Error procesando el QR: $e');
+      _mostrarError(
+        'Error',
+        'No se pudo validar el QR. Revisa la conexión e inténtalo de nuevo.',
+      );
+    } finally {
+      if (mounted) setState(() => _procesando = false);
     }
   }
 
@@ -125,7 +137,8 @@ class _AdminQRScreenState extends State<AdminQRScreen>
 
   Future<void> _marcarEntrada(Reserva reserva) async {
     try {
-      final ahora = DateTime.now();
+      // Hora del servidor, como el resto de la app.
+      final ahora = RelojServidor.ahora();
 
       await _reservaService.registrarEntrada(
         reservaId: reserva.id,
@@ -144,13 +157,18 @@ class _AdminQRScreenState extends State<AdminQRScreen>
         Colors.green,
       );
     } catch (e) {
-      _mostrarError('Error', 'No se pudo registrar la entrada: $e');
+      debugPrint('No se pudo registrar la entrada: $e');
+      _mostrarError(
+        'Error',
+        'No se pudo registrar la entrada. Revisa la conexión e inténtalo de '
+            'nuevo.',
+      );
     }
   }
 
   Future<void> _marcarSalida(Reserva reserva) async {
     try {
-      final ahora = DateTime.now();
+      final ahora = RelojServidor.ahora();
 
       final horaEntrada = reserva.horaEntrada;
       String tiempoTotal = "Desconocido";
@@ -179,7 +197,12 @@ class _AdminQRScreenState extends State<AdminQRScreen>
         Colors.orange,
       );
     } catch (e) {
-      _mostrarError('Error', 'No se pudo registrar la salida: $e');
+      debugPrint('No se pudo registrar la salida: $e');
+      _mostrarError(
+        'Error',
+        'No se pudo registrar la salida. Revisa la conexión e inténtalo de '
+            'nuevo.',
+      );
     }
   }
 
@@ -393,6 +416,35 @@ class _AdminQRScreenState extends State<AdminQRScreen>
                           }
                         },
                       ),
+                      if (_procesando)
+                        Positioned.fill(
+                          child: ColoredBox(
+                            color: Colors.black54,
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const CircularProgressIndicator(
+                                  color: Colors.white,
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  'Validando…',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 14,
+                                    shadows: [
+                                      Shadow(
+                                        color: Colors.black.withOpacity(0.5),
+                                        blurRadius: 4,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                       // Overlay con grid y línea de escaneo
                       Container(
                         decoration: BoxDecoration(

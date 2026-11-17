@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../config/documentos.dart';
 import '../utils/correo_institucional.dart';
+import '../utils/moto.dart';
 import '../utils/nombres.dart';
 import '../utils/placa.dart';
 import '../widgets/boton_volver.dart';
@@ -8,6 +10,7 @@ import '../models/usuario.dart';
 import '../services/auth_service.dart';
 import '../services/usuario_service.dart';
 import '../theme/paleta.dart';
+import 'documento_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -21,6 +24,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final TextEditingController apellidosController = TextEditingController();
   final TextEditingController emailController = TextEditingController();
   final TextEditingController placaController = TextEditingController();
+  final TextEditingController marcaController = TextEditingController();
+  final TextEditingController colorController = TextEditingController();
   final TextEditingController passwordController = TextEditingController();
   final TextEditingController confirmPasswordController =
       TextEditingController();
@@ -28,6 +33,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool isLoading = false;
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
+  bool _aceptoPolitica = false;
   final _authService = AuthService();
   final _usuarioService = UsuarioService();
 
@@ -42,6 +48,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
         apellidosController.text.trim().isEmpty ||
         emailController.text.trim().isEmpty ||
         placaController.text.trim().isEmpty ||
+        marcaController.text.trim().isEmpty ||
+        colorController.text.trim().isEmpty ||
         passwordController.text.isEmpty ||
         confirmPasswordController.text.isEmpty) {
       _mostrarError('Por favor completa todos los campos.');
@@ -56,9 +64,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return;
     }
 
-    final errorPlaca = PlacaMoto.validar(placaController.text);
-    if (errorPlaca != null) {
-      _mostrarError(errorPlaca);
+    final errorMoto =
+        PlacaMoto.validar(placaController.text) ??
+        DatosMoto.validarMarca(marcaController.text) ??
+        DatosMoto.validarColor(colorController.text);
+    if (errorMoto != null) {
+      _mostrarError(errorMoto);
       return;
     }
 
@@ -76,6 +87,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     if (passwordController.text.length < 6) {
       _mostrarError('La contraseña debe tener mínimo 6 caracteres');
+      return;
+    }
+
+    if (!_aceptoPolitica) {
+      _mostrarError(
+        'Para crear la cuenta debes aceptar los términos y el tratamiento '
+        'de tus datos.',
+      );
       return;
     }
 
@@ -97,11 +116,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
           apellidos: apellidos,
           email: emailController.text.trim(),
           placa: PlacaMoto.normalizar(placaController.text),
+          marca: DatosMoto.normalizar(marcaController.text),
+          color: DatosMoto.normalizar(colorController.text),
           fechaRegistro: DateTime.now(),
           // Todo registro nuevo es estudiante; solo un super_admin puede
           // cambiar el rol desde la app.
           rol: RolUsuario.usuario,
         ),
+        aceptoPolitica: true,
       );
 
       if (!mounted) return;
@@ -299,6 +321,24 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ),
                     const SizedBox(height: 14),
                     _buildField(
+                      label: 'MARCA DE LA MOTO',
+                      icon: Icons.sell_outlined,
+                      controller: marcaController,
+                      hint: 'Ej. Yamaha',
+                      capitalizacion: TextCapitalization.words,
+                      formateadores: DatosMoto.formateadores,
+                    ),
+                    const SizedBox(height: 14),
+                    _buildField(
+                      label: 'COLOR DE LA MOTO',
+                      icon: Icons.palette_outlined,
+                      controller: colorController,
+                      hint: 'Ej. Negro',
+                      capitalizacion: TextCapitalization.words,
+                      formateadores: DatosMoto.formateadores,
+                    ),
+                    const SizedBox(height: 14),
+                    _buildField(
                       label: 'CONTRASEÑA',
                       icon: Icons.lock_outline,
                       controller: passwordController,
@@ -327,7 +367,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       },
                       isObscure: _obscureConfirmPassword,
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 16),
+                    _buildAutorizacion(),
+                    const SizedBox(height: 20),
 
                     // Botón crear cuenta
                     SizedBox(
@@ -411,6 +453,74 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  /// Autorización del tratamiento de datos, obligatoria para registrarse.
+  Widget _buildAutorizacion() {
+    Widget enlace(String texto, Documento documento) => GestureDetector(
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => DocumentoScreen(documento: documento),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Text(
+          texto,
+          style: TextStyle(
+            color: context.paleta.primarioClaro,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            decoration: TextDecoration.underline,
+            decorationColor: context.paleta.primarioClaro,
+          ),
+        ),
+      ),
+    );
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Checkbox(
+          value: _aceptoPolitica,
+          activeColor: context.paleta.primario,
+          checkColor: context.paleta.sobrePrimario,
+          visualDensity: VisualDensity.compact,
+          onChanged: (valor) =>
+              setState(() => _aceptoPolitica = valor ?? false),
+        ),
+        const SizedBox(width: 4),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              GestureDetector(
+                onTap: () => setState(() => _aceptoPolitica = !_aceptoPolitica),
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    'Autorizo el tratamiento de mis datos personales y de mi '
+                    'ubicación para usar GeoPark, y acepto los términos de uso.',
+                    style: TextStyle(
+                      color: context.paleta.textoSecundario,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+              ),
+              Wrap(
+                spacing: 16,
+                children: [
+                  enlace('Términos de uso', Documentos.terminos),
+                  enlace('Política de privacidad', Documentos.privacidad),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 

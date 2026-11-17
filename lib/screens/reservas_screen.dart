@@ -66,36 +66,40 @@ class _ReservasScreenState extends State<ReservasScreen> {
 
   /// Cancelación pedida por el usuario desde la pantalla QR abierta aquí.
   /// Devuelve `true` si se canceló.
-  Future<bool> _cancelarReserva({
+  /// No espera la respuesta del servidor para avisar (con mala señal la
+  /// pantalla parecía congelada); si el servidor la rechaza, se avisa y la
+  /// lista vuelve a mostrar la reserva.
+  Future<void> _cancelarReserva({
     required String reservaId,
     required String espacioId,
   }) async {
-    var cancelada = false;
+    final mensajero = ScaffoldMessenger.of(context);
+    final envio = _reservaService.cancelarReserva(
+      reservaId: reservaId,
+      espacioId: espacioId,
+      usuarioId: _authService.usuarioActual?.uid ?? '',
+    );
+    mensajero.showSnackBar(
+      const SnackBar(
+        content: Text('✅ Reserva cancelada'),
+        backgroundColor: Colors.green,
+      ),
+    );
     try {
-      await _reservaService.cancelarReserva(
-        reservaId: reservaId,
-        espacioId: espacioId,
-        usuarioId: _authService.usuarioActual?.uid ?? '',
-      );
-      cancelada = true;
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('✅ Reserva cancelada'),
-            backgroundColor: Colors.green,
-          ),
-        );
-      }
+      await envio;
     } catch (e) {
-      print("Error al cancelar: $e");
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
-        );
-      }
+      debugPrint('No se pudo cancelar la reserva: $e');
+      mensajero.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'No se pudo cancelar la reserva. Revisa tu conexión e inténtalo '
+            'de nuevo.',
+          ),
+          backgroundColor: Colors.red,
+        ),
+      );
     }
-    _cargarReservas();
-    return cancelada;
+    if (mounted) _cargarReservas();
   }
 
   /// Abre el QR de [reserva] en una ruta propia. Cuando la reserva se cancela
@@ -130,13 +134,13 @@ class _ReservasScreenState extends State<ReservasScreen> {
             'fechaExpiracion': reserva['fechaExpiracion'],
           },
         ],
-        onCancelarReserva: () async {
-          final cancelada = await _cancelarReserva(
+        onCancelarReserva: () {
+          // Se cierra al instante; si el servidor la rechaza, se avisa.
+          cerrarQR();
+          _cancelarReserva(
             reservaId: reserva['id'].toString(),
             espacioId: reserva['espacio'].toString(),
           );
-          // Si falló, el QR sigue abierto para reintentar.
-          if (cancelada) cerrarQR();
         },
         onReservaFinalizada: (_) {
           cerrarQR();

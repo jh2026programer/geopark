@@ -376,7 +376,7 @@ class _ConfiguracionScreenState extends State<ConfiguracionScreen>
                             nueva: nuevaPass,
                           );
 
-                          if (mounted) {
+                          if (context.mounted) {
                             Navigator.pop(context);
                             _mostrarMensaje(
                               '✅ Contraseña actualizada correctamente',

@@ -125,6 +125,11 @@ async function main() {
   await caso('registro con placa de formato inválido', false, () => escribir('usuarios/nuevo5', registro({ placa: 'ABC123' }), 'nuevo5'));
   await caso('registro con placa en minúsculas', false, () => escribir('usuarios/nuevo5', registro({ placa: 'jhd65w' }), 'nuevo5'));
   await caso('registro con placa con guion (la app la guarda sin guion)', false, () => escribir('usuarios/nuevo5', registro({ placa: 'JHD-65W' }), 'nuevo5'));
+  await caso('registro con marca, color y autorización con hora del servidor', true, () => escribir('usuarios/nuevo6', registro({ marca: 'Yamaha', color: 'Negro', aceptoPoliticaEn: { '.sv': 'timestamp' } }), 'nuevo6'));
+  await caso('autorización con fecha inventada', false, () => escribir('usuarios/nuevo5', registro({ aceptoPoliticaEn: 123 }), 'nuevo5'));
+  await caso('registro con marca de 1 letra', false, () => escribir('usuarios/nuevo5', registro({ marca: 'Y' }), 'nuevo5'));
+  await caso('registro con color vacío', false, () => escribir('usuarios/nuevo5', registro({ color: '' }), 'nuevo5'));
+  await caso('estudiante cambia marca y color de su moto', true, () => actualizar('usuarios/est1', { marca: 'AKT', color: 'Rojo' }, 'est1'));
   await caso('registro con apellidos de 1 letra', false, () => escribir('usuarios/nuevo5', registro({ apellidos: 'R' }), 'nuevo5'));
   await caso('estudiante cambia su placa a una válida', true, () => actualizar('usuarios/est1', { placa: 'AAA11B' }, 'est1'));
   await caso('estudiante cambia su placa a una inválida', false, () => actualizar('usuarios/est1', { placa: 'cualquiera' }, 'est1'));

@@ -5,6 +5,7 @@ import '../models/usuario.dart';
 import '../services/reserva_service.dart';
 import '../services/usuario_service.dart';
 import '../theme/paleta.dart';
+import '../utils/moto.dart';
 
 class AdminReservasScreen extends StatefulWidget {
   const AdminReservasScreen({super.key});
@@ -27,15 +28,20 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
   @override
   void initState() {
     super.initState();
-    _cargarReservas();
-    _suscripcion = _reservaService
-        .escucharReservas()
-        .skip(1)
-        .listen(
-          (_) => _cargarReservas(mostrarCarga: false),
-          onError: (e) => print("Error escuchando reservas: $e"),
-        );
+    // Antes cada cambio volvía a descargar todas las reservas (dos veces los
+    // mismos datos) y dos cargas seguidas podían terminar en desorden y
+    // dejar la lista vieja. Ahora se usa lo que trae el listener.
+    _suscripcion = _reservaService.escucharReservas().listen(
+      _mostrarReservas,
+      onError: (e) {
+        debugPrint('Error escuchando reservas: $e');
+        if (mounted) setState(() => _isLoading = false);
+      },
+    );
   }
+
+  /// Para descartar resultados de una carga anterior que termine tarde.
+  int _version = 0;
 
   @override
   void dispose() {
@@ -43,13 +49,18 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
     super.dispose();
   }
 
-  Future<void> _cargarReservas({bool mostrarCarga = true}) async {
-    if (!mounted) return;
-    if (mostrarCarga) setState(() => _isLoading = true);
-
+  /// Deslizar hacia abajo para recargar.
+  Future<void> _cargarReservas() async {
     try {
-      final reservas = await _reservaService.obtenerReservas();
+      await _mostrarReservas(await _reservaService.obtenerReservas());
+    } catch (e) {
+      debugPrint('Error cargando reservas: $e');
+    }
+  }
 
+  Future<void> _mostrarReservas(List<Reserva> reservas) async {
+    final version = ++_version;
+    try {
       final List<Map<String, dynamic>> reservasList = [];
 
       for (final reserva in reservas) {
@@ -89,6 +100,7 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
             'estudiante': _textoONulo(usuario?.nombre) ?? 'Usuario',
             'correo': usuario?.email ?? '',
             'placa': _textoONulo(usuario?.placa) ?? 'No registrada',
+            'moto': DatosMoto.texto(usuario?.marca ?? '', usuario?.color ?? ''),
             'horaInicio': reserva.horaInicio,
             'horaFin':
                 salida?.toIso8601String().split('T')[1].substring(0, 5) ??
@@ -109,13 +121,13 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
             : (a['numero'] as int).compareTo(b['numero'] as int);
       });
 
-      if (!mounted) return;
+      if (!mounted || version != _version) return;
       setState(() {
         _reservas = reservasList;
         _isLoading = false;
       });
     } catch (e) {
-      print("Error cargando reservas: $e");
+      debugPrint('Error cargando reservas: $e');
       if (mounted) setState(() => _isLoading = false);
     }
   }
@@ -146,13 +158,15 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
             backgroundColor: Colors.green,
           ),
         );
-        _cargarReservas(); // Recargar lista
       }
     } catch (e) {
+      debugPrint('No se pudo cancelar la reserva: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error al cancelar: $e'),
+          const SnackBar(
+            content: Text(
+              'No se pudo cancelar. Revisa la conexión e inténtalo de nuevo.',
+            ),
             backgroundColor: Colors.red,
           ),
         );
@@ -415,6 +429,7 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
                       estudiante: r['estudiante'],
                       correo: r['correo'],
                       placa: r['placa'],
+                      moto: r['moto'],
                       horaInicio: r['horaInicio'],
                       estado: r['estado'],
                       isActiva: isActiva,
@@ -471,6 +486,7 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
     required String estudiante,
     required String correo,
     required String placa,
+    required String moto,
     required String horaInicio,
     required String estado,
     required bool isActiva,
@@ -559,6 +575,10 @@ class _AdminReservasScreenState extends State<AdminReservasScreen> {
                 _infoRow(Icons.email_outlined, 'Correo', correo),
                 const SizedBox(height: 6),
                 _infoRow(Icons.two_wheeler, 'Placa', placa),
+                if (moto.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  _infoRow(Icons.sell_outlined, 'Moto', moto),
+                ],
                 const SizedBox(height: 6),
                 _infoRow(
                   Icons.access_time,

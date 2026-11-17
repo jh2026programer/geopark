@@ -51,17 +51,37 @@ class _QRScreenState extends State<QRScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    if (widget.reservas.isNotEmpty) {
-      _reservaId = widget.reservas.last['numeroReserva'];
-      _fechaExpiracion = widget.reservas.last['fechaExpiracion'];
-      // Si ya se registró la entrada, no hay temporizador de ingreso que
-      // correr (si no, al abrir esta pantalla tarde se "expiraría").
-      _esModoSalida =
-          widget.reservas.last['estado'] == EstadoReserva.enCurso.valor;
-      _escucharCambiosReserva();
-      _calcularTiempoRestante();
-      _iniciarTimer();
-    }
+    if (widget.reservas.isNotEmpty) _iniciarCon(widget.reservas.last);
+  }
+
+  void _iniciarCon(Map<String, String> reserva) {
+    _reservaId = reserva['numeroReserva'];
+    _fechaExpiracion = reserva['fechaExpiracion'];
+    // Si ya se registró la entrada, no hay temporizador de ingreso que
+    // correr (si no, al abrir esta pantalla tarde se "expiraría").
+    _esModoSalida = reserva['estado'] == EstadoReserva.enCurso.valor;
+    _escucharCambiosReserva();
+    _calcularTiempoRestante();
+    _iniciarTimer();
+  }
+
+  /// La pantalla puede seguir abierta mientras cambia la reserva (se cancela,
+  /// vuelve a aparecer porque falló la cancelación, o se reserva desde otro
+  /// celular): el contador y el listener se rehacen para la reserva nueva.
+  @override
+  void didUpdateWidget(covariant QRScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final nueva = widget.reservas.isEmpty ? null : widget.reservas.last;
+    if (nueva?['numeroReserva'] == _reservaId) return;
+    _timer?.cancel();
+    _reservaSubscription?.cancel();
+    _reservaSubscription = null;
+    _reservaId = null;
+    _fechaExpiracion = null;
+    _esModoSalida = false;
+    _cancelacionPropia = false;
+    _segundosRestantes = 0;
+    if (nueva != null) _iniciarCon(nueva);
   }
 
   void _escucharCambiosReserva() {

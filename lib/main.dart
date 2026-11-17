@@ -36,6 +36,11 @@ void main() async {
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
+  /// Se crea una sola vez: si se pedía de nuevo en cada reconstrucción (p. ej.
+  /// al cambiar el tema), el `StreamBuilder` se volvía a suscribir, mostraba
+  /// la carga y la pantalla de inicio se destruía y volvía a crear.
+  static final Stream<User?> _sesion = AuthService().cambiosDeSesion();
+
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<ThemeMode>(
@@ -58,7 +63,7 @@ class MyApp extends StatelessWidget {
         child: child!,
       ),
       home: StreamBuilder<User?>(
-        stream: AuthService().cambiosDeSesion(),
+        stream: _sesion,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.active) {
             final user = snapshot.data;
@@ -67,34 +72,54 @@ class MyApp extends StatelessWidget {
             }
 
             // ✅ Verificar si es admin desde Firebase
-            return FutureBuilder<bool>(
-              future: UsuarioService().tieneAccesoAdmin(user.uid),
-              builder: (context, adminSnapshot) {
-                if (adminSnapshot.connectionState == ConnectionState.waiting) {
-                  return const Scaffold(
-                    body: Center(child: CircularProgressIndicator()),
-                  );
-                }
-
-                final esAdmin = adminSnapshot.data ?? false;
-
-                if (esAdmin) {
-                  return const AdminHomePage(onCerrarSesion: cerrarSesion);
-                } else {
-                  return MyHomePage(
-                    userId: user.uid,
-                    email: user.email ?? '',
-                    onCerrarSesion: cerrarSesion,
-                  );
-                }
-              },
-            );
+            return _PanelSegunRol(key: ValueKey(user.uid), user: user);
           }
           return const Scaffold(
             body: Center(child: CircularProgressIndicator()),
           );
         },
       ),
+    );
+  }
+}
+
+/// Decide el panel según el rol. La consulta se guarda: antes se repetía en
+/// cada reconstrucción (p. ej. al cambiar el tema), y mientras tanto la
+/// pantalla de inicio se destruía y volvía a cargar desde cero.
+class _PanelSegunRol extends StatefulWidget {
+  const _PanelSegunRol({super.key, required this.user});
+
+  final User user;
+
+  @override
+  State<_PanelSegunRol> createState() => _PanelSegunRolState();
+}
+
+class _PanelSegunRolState extends State<_PanelSegunRol> {
+  late final Future<bool> _esAdmin = UsuarioService().tieneAccesoAdmin(
+    widget.user.uid,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<bool>(
+      future: _esAdmin,
+      builder: (context, adminSnapshot) {
+        if (adminSnapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+
+        if (adminSnapshot.data ?? false) {
+          return const AdminHomePage(onCerrarSesion: cerrarSesion);
+        }
+        return MyHomePage(
+          userId: widget.user.uid,
+          email: widget.user.email ?? '',
+          onCerrarSesion: cerrarSesion,
+        );
+      },
     );
   }
 }

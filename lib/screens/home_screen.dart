@@ -36,7 +36,6 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
   int _selectedIndex = 0;
   List<Map<String, String>> reservas = [];
   bool _isLoading = true;
-  bool _isLoadingCancel = false;
   String _nombre = '';
 
   /// Primer nombre + primer apellido, para el saludo de Inicio.
@@ -438,56 +437,87 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
     });
   }
 
+  /// Cancela la reserva vigente. La pantalla se actualiza al instante:
+  /// Firebase aplica el cambio en el celular de inmediato y lo envía al
+  /// servidor. Antes se esperaba la respuesta del servidor y, con mala señal,
+  /// el QR se quedaba quieto hasta cambiar de pestaña. Si el servidor la
+  /// rechaza, la reserva vuelve a aparecer y se avisa.
   Future<void> _cancelarReserva() async {
-    if (reservas.isEmpty) return;
+    if (reservas.isEmpty || _cancelandoReserva) return;
 
     final reserva = reservas.last;
     final espacio = reserva['espacio'];
     final codigo = reserva['codigo'] ?? espacio;
     final numeroReserva = reserva['numeroReserva'];
+    if (espacio == null || numeroReserva == null) return;
 
-    setState(() => _isLoadingCancel = true);
     _cancelandoReserva = true;
+    final envio = _reservaService.cancelarReserva(
+      reservaId: numeroReserva,
+      espacioId: espacio,
+      usuarioId: widget.userId,
+    );
+
+    setState(() => reservas.clear());
+    _escucharReservaVigente();
+    final mensajero = ScaffoldMessenger.of(context);
+    mensajero.showSnackBar(
+      const SnackBar(
+        content: Text('✅ Reserva cancelada'),
+        backgroundColor: Colors.green,
+      ),
+    );
+    // Si el servidor tarda (sin señal), se avisa que falta enviarla.
+    final aviso = Timer(const Duration(seconds: 6), () {
+      if (!mounted) return;
+      mensajero.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Sin conexión estable: la cancelación se enviará apenas haya '
+            'señal. No cierres la app.',
+          ),
+          duration: Duration(seconds: 6),
+        ),
+      );
+    });
 
     try {
-      await _reservaService.cancelarReserva(
-        reservaId: numeroReserva!,
-        espacioId: espacio!,
-        usuarioId: widget.userId,
+      await envio;
+      aviso.cancel();
+      _agregarNotificacion(
+        '❌ Reserva cancelada',
+        'Has cancelado tu reserva del espacio $codigo.',
+        tipo: 'cancelada',
       );
-
       _cargarCupos();
-
-      if (mounted) {
-        setState(() {
-          reservas.clear();
-        });
-        _escucharReservaVigente();
-
-        // ✅ NOTIFICACIÓN: Reserva cancelada
-        _agregarNotificacion(
-          '❌ Reserva cancelada',
-          'Has cancelado tu reserva del espacio $codigo.',
-          tipo: 'cancelada',
-        );
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('✅ Reserva cancelada'),
-            backgroundColor: Colors.green,
-          ),
-        );
-      }
     } catch (e) {
-      print("Error al cancelar: $e");
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
-        );
-      }
+      aviso.cancel();
+      debugPrint('No se pudo cancelar la reserva: $e');
+      await _volverAMostrar(numeroReserva);
+      mensajero.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'No se pudo cancelar la reserva. Revisa tu conexión e inténtalo '
+            'de nuevo.',
+          ),
+          backgroundColor: Colors.red,
+        ),
+      );
     } finally {
       _cancelandoReserva = false;
-      if (mounted) setState(() => _isLoadingCancel = false);
+    }
+  }
+
+  /// Si la cancelación falló, vuelve a mostrar la reserva (si sigue vigente).
+  Future<void> _volverAMostrar(String reservaId) async {
+    try {
+      final reserva = await _reservaService.obtenerReserva(reservaId);
+      if (!mounted || reserva == null || !reserva.estaVigente) return;
+      if (reservas.isNotEmpty) return;
+      setState(() => reservas = [_reservaAMapa(reserva)]);
+      _escucharReservaVigente();
+    } catch (e) {
+      debugPrint('No se pudo volver a leer la reserva: $e');
     }
   }
 

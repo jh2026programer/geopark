@@ -41,6 +41,8 @@ class Usuario {
     required this.nombre,
     required this.email,
     required this.placa,
+    this.marca = '',
+    this.color = '',
     this.nombres = '',
     this.apellidos = '',
     this.rol = RolUsuario.usuario,
@@ -61,6 +63,10 @@ class Usuario {
   final String apellidos;
   final String email;
   final String placa;
+
+  /// Marca y color de la moto (vacíos en cuentas anteriores y en el personal).
+  final String marca;
+  final String color;
   final RolUsuario rol;
   final DateTime? fechaRegistro;
   final DateTime? ultimoAcceso;
@@ -79,6 +85,8 @@ class Usuario {
       nombre: map['nombre']?.toString() ?? '',
       email: map['email']?.toString() ?? '',
       placa: map['placa']?.toString() ?? '',
+      marca: map['marca']?.toString() ?? '',
+      color: map['color']?.toString() ?? '',
       nombres: map['nombres']?.toString() ?? '',
       apellidos: map['apellidos']?.toString() ?? '',
       rol: RolUsuario.fromValor(map['rol']),
@@ -92,6 +100,8 @@ class Usuario {
       'nombre': nombre,
       'email': email,
       'placa': placa,
+      if (marca.isNotEmpty) 'marca': marca,
+      if (color.isNotEmpty) 'color': color,
       if (nombres.isNotEmpty) 'nombres': nombres,
       if (apellidos.isNotEmpty) 'apellidos': apellidos,
       'rol': rol.valor,

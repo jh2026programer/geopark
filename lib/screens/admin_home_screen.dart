@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/espacio.dart';
+import '../models/horario.dart';
 import '../models/usuario.dart';
 import '../services/auth_service.dart';
 import '../services/configuracion_service.dart';
@@ -33,6 +34,7 @@ class _AdminHomePageState extends State<AdminHomePage>
   int _espaciosLibres = 0;
   int _espaciosOcupados = 0;
   int _reservasHoy = 0;
+  int _reservasVigentes = 0;
   // Capacidad = cantidad de nodos en `espacios/`.
   int _totalEspacios = 0;
   bool _isLoading = true;
@@ -132,8 +134,11 @@ class _AdminHomePageState extends State<AdminHomePage>
     if (!mounted) return;
 
     try {
-      final hoy = DateTime.now();
-      final fechaHoy = '${hoy.day}/${hoy.month}/${hoy.year}';
+      // "Hoy" en hora de Colombia: antes se comparaba el texto de la fecha
+      // escrito por el celular que reservó, que no coincide si ese celular
+      // tiene otra zona horaria, y las reservas activas de antes de la
+      // medianoche dejaban de contarse.
+      final hoy = HorarioParqueadero.enColombia(RelojServidor.ahora());
 
       // Ambas lecturas se lanzan en paralelo.
       final espaciosFuture = _espacioService.obtenerEspacios();
@@ -143,6 +148,7 @@ class _AdminHomePageState extends State<AdminHomePage>
 
       int libres = 0, ocupados = 0;
       int reservasHoyCount = 0;
+      int vigentes = 0;
 
       // Manejar espacios
       // Los espacios fuera de servicio no cuentan en la capacidad.
@@ -155,9 +161,12 @@ class _AdminHomePageState extends State<AdminHomePage>
         }
       }
 
-      // Contar reservas activas hoy
       for (final reserva in reservas) {
-        if (reserva.fecha == fechaHoy && reserva.estaVigente) {
+        if (reserva.estaVigente) vigentes++;
+        final dia = HorarioParqueadero.enColombia(reserva.fechaReserva);
+        if (dia.year == hoy.year &&
+            dia.month == hoy.month &&
+            dia.day == hoy.day) {
           reservasHoyCount++;
         }
       }
@@ -171,6 +180,7 @@ class _AdminHomePageState extends State<AdminHomePage>
           _espaciosLibres = libres;
           _espaciosOcupados = ocupados;
           _reservasHoy = reservasHoyCount;
+          _reservasVigentes = vigentes;
           _totalEspacios = enServicio.length;
           _isLoading = false;
         });
@@ -250,11 +260,14 @@ class _AdminHomePageState extends State<AdminHomePage>
         : [
             // Admin: Inicio · Reservas · Escanear · Reporte del día.
             AdminInicioScreen(
-              key: ValueKey('admin_inicio_${_reservasHoy}_$_espaciosLibres'),
+              key: ValueKey(
+                'admin_inicio_${_reservasHoy}_${_reservasVigentes}_$_espaciosLibres',
+              ),
               onCerrarSesion: _cerrarSesionReal,
               espaciosLibres: _espaciosLibres,
               espaciosOcupados: _espaciosOcupados,
               reservasHoy: _reservasHoy,
+              reservasVigentes: _reservasVigentes,
               totalEspacios: _totalEspacios,
               isLoading: _isLoading,
               onNavegar: _onItemTapped,
@@ -397,6 +410,9 @@ class AdminInicioScreen extends StatelessWidget {
   final int espaciosLibres;
   final int espaciosOcupados;
   final int reservasHoy;
+
+  /// Reservas activas o en curso en este momento.
+  final int reservasVigentes;
   final int totalEspacios;
   final bool isLoading;
   final Function(int) onNavegar;
@@ -407,6 +423,7 @@ class AdminInicioScreen extends StatelessWidget {
     required this.espaciosLibres,
     required this.espaciosOcupados,
     required this.reservasHoy,
+    this.reservasVigentes = 0,
     required this.totalEspacios,
     required this.isLoading,
     required this.onNavegar,
@@ -691,7 +708,7 @@ class AdminInicioScreen extends StatelessWidget {
                           icon: Icons.list_alt,
                           title: 'Ver reservas activas',
                           subtitle: 'Gestionar reservas en curso',
-                          count: reservasHoy,
+                          count: reservasVigentes,
                           iconBg: context.paleta.primario.withOpacity(0.2),
                           iconColor: context.paleta.primarioClaro,
                           onTap: () => onNavegar(1),

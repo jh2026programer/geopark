@@ -290,17 +290,18 @@ class _InicioScreenState extends State<InicioScreen> {
                             ],
                           ),
                           const SizedBox(height: 14),
-                          // Chips
-                          Row(
+                          // Chips (bajan de línea si no caben: "Cierra en
+                          // 11h 19min" desbordaba la pantalla).
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
                             children: [
                               _buildChip(
                                 Icons.fiber_manual_record,
                                 'En vivo',
                                 isLive: true,
                               ),
-                              const SizedBox(width: 8),
                               _buildChip(Icons.access_time, horaCierre),
-                              const SizedBox(width: 8),
                               _buildChip(Icons.shield_outlined, 'Seguro'),
                             ],
                           ),
@@ -654,6 +655,7 @@ class _InicioScreenState extends State<InicioScreen> {
         borderRadius: BorderRadius.circular(99),
       ),
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
             icon,

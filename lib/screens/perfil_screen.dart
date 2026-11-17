@@ -15,6 +15,7 @@ import 'editar_perfil_screen.dart';
 import 'notificaciones_screen.dart';
 import 'ayuda_soporte_screen.dart';
 import '../theme/paleta.dart';
+import '../utils/moto.dart';
 
 class PerfilScreen extends StatefulWidget {
   final String nombre;
@@ -170,6 +171,9 @@ class _PerfilScreenState extends State<PerfilScreen> {
   bool get _suspendida =>
       _suspension?.vigenteEn(RelojServidor.ahora()) ?? false;
 
+  String get _textoMoto =>
+      DatosMoto.texto(_usuario?.marca ?? '', _usuario?.color ?? '');
+
   void _actualizarPerfil(String nombre, String nombreCorto, String placa) {
     setState(() {
       _nombre = nombre;
@@ -190,6 +194,8 @@ class _PerfilScreenState extends State<PerfilScreen> {
           apellidos: _usuario?.apellidos ?? '',
           correo: widget.correo,
           placa: _placa,
+          marca: _usuario?.marca ?? '',
+          color: _usuario?.color ?? '',
           onGuardar: _actualizarPerfil,
         ),
       ),
@@ -332,6 +338,15 @@ class _PerfilScreenState extends State<PerfilScreen> {
                           label: 'Placa registrada',
                           value: _placa.isEmpty ? 'Sin registrar' : _placa,
                         ),
+                        if (_textoMoto.isNotEmpty) ...[
+                          Divider(height: 1, color: context.paleta.divisor),
+                          _infoRow(
+                            icon: Icons.sell_outlined,
+                            iconColor: context.paleta.primarioClaro,
+                            label: 'Motocicleta',
+                            value: _textoMoto,
+                          ),
+                        ],
                         Divider(height: 1, color: context.paleta.divisor),
                         _infoRow(
                           icon: Icons.badge,

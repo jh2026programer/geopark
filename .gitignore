@@ -54,3 +54,7 @@ database-debug.log
 
 # Claves privadas (ver lib/config/secretos.example.dart)
 lib/config/secretos.dart
+
+# Documentos del trabajo de grado (tienen datos personales; no van al repositorio)
+*.docx
+/FDC-125/

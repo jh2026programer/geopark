@@ -4,8 +4,7 @@ class AppInfo {
   AppInfo._();
 
   static const nombreApp = 'GeoPark';
-  static const institucion =
-      'Institución Universitaria Tecnológica de Santander';
+  static const institucion = 'Institución Universitaria de Santander';
   static const siglas = 'UTS';
   static const sede = 'Campus Bucaramanga';
 

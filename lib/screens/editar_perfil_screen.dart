@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../utils/correo_institucional.dart';
+import '../utils/moto.dart';
 import '../utils/nombres.dart';
 import '../utils/placa.dart';
 import '../services/auth_service.dart';
@@ -16,6 +17,8 @@ class EditarPerfilScreen extends StatefulWidget {
   final String apellidos;
   final String correo;
   final String placa;
+  final String marca;
+  final String color;
 
   /// Recibe el nombre completo, el nombre corto (saludo) y la placa.
   final void Function(String nombre, String nombreCorto, String placa)
@@ -28,6 +31,8 @@ class EditarPerfilScreen extends StatefulWidget {
     this.apellidos = '',
     required this.correo,
     required this.placa,
+    this.marca = '',
+    this.color = '',
     required this.onGuardar,
   });
 
@@ -39,6 +44,8 @@ class _EditarPerfilScreenState extends State<EditarPerfilScreen> {
   late TextEditingController nombresController;
   late TextEditingController apellidosController;
   late TextEditingController placaController;
+  late TextEditingController marcaController;
+  late TextEditingController colorController;
   bool _isLoading = false;
   final _authService = AuthService();
   final _usuarioService = UsuarioService();
@@ -52,6 +59,8 @@ class _EditarPerfilScreenState extends State<EditarPerfilScreen> {
     nombresController = TextEditingController(text: nombres);
     apellidosController = TextEditingController(text: apellidos);
     placaController = TextEditingController(text: widget.placa);
+    marcaController = TextEditingController(text: widget.marca);
+    colorController = TextEditingController(text: widget.color);
   }
 
   @override
@@ -59,6 +68,8 @@ class _EditarPerfilScreenState extends State<EditarPerfilScreen> {
     nombresController.dispose();
     apellidosController.dispose();
     placaController.dispose();
+    marcaController.dispose();
+    colorController.dispose();
     super.dispose();
   }
 
@@ -66,7 +77,9 @@ class _EditarPerfilScreenState extends State<EditarPerfilScreen> {
     final error =
         NombrePersona.validar(nombresController.text, 'nombres') ??
         NombrePersona.validar(apellidosController.text, 'apellidos') ??
-        PlacaMoto.validar(placaController.text);
+        PlacaMoto.validar(placaController.text) ??
+        DatosMoto.validarMarca(marcaController.text) ??
+        DatosMoto.validarColor(colorController.text);
     if (error != null) {
       _mostrarError(error);
       return;
@@ -89,6 +102,8 @@ class _EditarPerfilScreenState extends State<EditarPerfilScreen> {
         nombres: nombres,
         apellidos: apellidos,
         placa: nuevaPlaca,
+        marca: DatosMoto.normalizar(marcaController.text),
+        color: DatosMoto.normalizar(colorController.text),
       );
 
       // Notificar a Perfil e Inicio (saludo).
@@ -374,6 +389,24 @@ class _EditarPerfilScreenState extends State<EditarPerfilScreen> {
                             color: context.paleta.textoTenue,
                             fontSize: 10,
                           ),
+                        ),
+                        const SizedBox(height: 12),
+                        _campo(
+                          etiqueta: 'MARCA DE LA MOTO',
+                          icono: Icons.sell_outlined,
+                          controller: marcaController,
+                          hint: 'Ej. Yamaha',
+                          capitalizacion: TextCapitalization.words,
+                          formateadores: DatosMoto.formateadores,
+                        ),
+                        const SizedBox(height: 12),
+                        _campo(
+                          etiqueta: 'COLOR DE LA MOTO',
+                          icono: Icons.palette_outlined,
+                          controller: colorController,
+                          hint: 'Ej. Negro',
+                          capitalizacion: TextCapitalization.words,
+                          formateadores: DatosMoto.formateadores,
                         ),
                         const SizedBox(height: 24),
                         // Botón Guardar

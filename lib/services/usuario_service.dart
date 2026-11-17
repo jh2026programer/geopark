@@ -59,22 +59,31 @@ class UsuarioService {
       _usuarios.child(uid).child('rol').set(rol.valor);
 
   /// Escribe el nodo completo del usuario (sobrescribe lo que haya).
-  Future<void> crearUsuario(Usuario usuario) =>
-      _usuarios.child(usuario.id).set(usuario.toMap());
+  /// Con [aceptoPolitica], guarda además cuándo aceptó el tratamiento de
+  /// datos, con la hora del servidor (Ley 1581 de 2012).
+  Future<void> crearUsuario(Usuario usuario, {bool aceptoPolitica = false}) =>
+      _usuarios.child(usuario.id).set({
+        ...usuario.toMap(),
+        if (aceptoPolitica) 'aceptoPoliticaEn': ServerValue.timestamp,
+      });
 
   /// Guarda nombres, apellidos (y el nombre completo que se arma con ellos)
-  /// y la placa, ya normalizados.
+  /// y los datos de la moto, ya normalizados.
   Future<void> actualizarPerfil(
     String uid, {
     required String nombres,
     required String apellidos,
     required String placa,
+    required String marca,
+    required String color,
   }) {
     return _usuarios.child(uid).update({
       'nombres': nombres,
       'apellidos': apellidos,
       'nombre': '$nombres $apellidos',
       'placa': placa,
+      'marca': marca,
+      'color': color,
     });
   }
 

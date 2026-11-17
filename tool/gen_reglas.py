@@ -107,6 +107,10 @@ usuario = {
     # Placa de moto colombiana: 3 letras, 2 números y 1 letra, en mayúsculas
     # y sin guion (la app la normaliza). Vacía para el personal.
     "placa": {".validate": "newData.isString() && (newData.val() === '' || newData.val().matches(/^[A-Z]{3}[0-9]{2}[A-Z]$/))"},
+    "marca": {".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 30"},
+    "color": {".validate": "newData.isString() && newData.val().length >= 3 && newData.val().length <= 30"},
+    # Cuándo aceptó el tratamiento de datos: hora del servidor; no se cambia.
+    "aceptoPoliticaEn": {".validate": "newData.isNumber() && (newData.val() === now || newData.val() === data.val())"},
     "nombre": {".validate": "newData.isString() && newData.val().length <= 120"},
     "nombres": {".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 60"},
     "apellidos": {".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 60"},
