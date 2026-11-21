@@ -72,11 +72,10 @@ class _AdminQRScreenState extends State<AdminQRScreen>
 
       // El QR solo identifica la reserva; lo que se escribe sale de la BD.
       // Si el QR dice otra cosa, fue alterado: se rechaza.
-      final espacioNoCoincide =
-          qr.espacioId != null && qr.espacioId != reserva.espacioId;
-      final usuarioNoCoincide =
-          qr.usuarioId != null && qr.usuarioId != reserva.usuarioId;
-      if (espacioNoCoincide || usuarioNoCoincide) {
+      if (!qr.coincideCon(
+        espacioId: reserva.espacioId,
+        usuarioId: reserva.usuarioId,
+      )) {
         _mostrarError(
           'QR inválido',
           'Los datos del código no coinciden con la reserva registrada',

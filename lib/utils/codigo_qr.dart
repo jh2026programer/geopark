@@ -60,4 +60,10 @@ class CodigoQrReserva {
       usuarioId: datos['UID'],
     );
   }
+
+  /// `true` si el espacio y el usuario del QR (cuando los trae) son los de la
+  /// reserva guardada. Si no coinciden, el código fue alterado.
+  bool coincideCon({required String espacioId, required String usuarioId}) =>
+      (this.espacioId == null || this.espacioId == espacioId) &&
+      (this.usuarioId == null || this.usuarioId == usuarioId);
 }
