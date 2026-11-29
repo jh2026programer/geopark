@@ -44,9 +44,16 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
 
   // Variables para cupos
   int _espaciosLibres = 0;
-  int _espaciosOcupados = 0;
   // Capacidad = cantidad de nodos en `espacios/`.
   int _totalEspacios = 0;
+
+  // Los cupos se escuchan en vivo: antes se leían una sola vez (al abrir la
+  // app, al volver a ella o tras las acciones propias) y no cambiaban cuando
+  // otro celular reservaba.
+  StreamSubscription<List<Espacio>>? _espaciosSubscription;
+  List<Espacio> _espacios = [];
+  Timer? _timerVencidas;
+  bool _expirando = false;
 
   // ✅ NOTIFICACIONES - Inicializar como lista DINÁMICA
   List<Map<String, dynamic>> notificaciones = [];
@@ -75,7 +82,7 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
     ConfiguracionService.iniciar();
     _cargarDatosUsuario();
     _cargarReservaActiva();
-    _cargarCupos();
+    _escucharEspacios();
     _cargarNotificaciones();
     _escucharPunteroVigente();
   }
@@ -85,6 +92,8 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _reservaSubscription?.cancel();
     _punteroSubscription?.cancel();
+    _espaciosSubscription?.cancel();
+    _timerVencidas?.cancel();
     super.dispose();
   }
 
@@ -288,35 +297,42 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
     return 'Ahora mismo';
   }
 
-  Future<void> _cargarCupos() async {
-    try {
-      var espacios = await _espacioService.obtenerEspacios();
-      // Expiración perezosa: si había reservas vencidas, se liberan y se
-      // vuelve a leer para contar los cupos ya actualizados.
-      if (await _reservaService.expirarVencidas(espacios) > 0) {
-        espacios = await _espacioService.obtenerEspacios();
-      }
-
-      int libres = 0;
-      int ocupados = 0;
-
+  void _escucharEspacios() {
+    _espaciosSubscription = _espacioService.escucharEspacios().listen((
+      espacios,
+    ) {
+      if (!mounted) return;
+      _espacios = espacios;
       // Los espacios fuera de servicio no cuentan en la capacidad.
-      final enServicio = espacios.where((e) => !e.fueraDeServicio).toList();
-      for (final espacio in enServicio) {
-        if (espacio.estado == EstadoEspacio.disponible) {
-          libres++;
-        } else if (espacio.estado == EstadoEspacio.ocupado) {
-          ocupados++;
-        }
-      }
-
+      final enServicio = espacios.where((e) => !e.fueraDeServicio);
       setState(() {
-        _espaciosLibres = libres;
-        _espaciosOcupados = ocupados;
+        _espaciosLibres = enServicio
+            .where((e) => e.estado == EstadoEspacio.disponible)
+            .length;
         _totalEspacios = enServicio.length;
       });
+      _cargarCupos();
+    }, onError: (e) => debugPrint('Error escuchando los cupos: $e'));
+    // Mientras la app está abierta, cada minuto se liberan las reservas
+    // vencidas (de cualquier usuario) que encuentre; el listener refleja el
+    // cambio.
+    _timerVencidas = Timer.periodic(
+      const Duration(minutes: 1),
+      (_) => _cargarCupos(),
+    );
+  }
+
+  /// Expiración perezosa sobre los últimos espacios recibidos (sin volver a
+  /// descargarlos). Los cupos se actualizan solos por el listener.
+  Future<void> _cargarCupos() async {
+    if (_expirando || _espacios.isEmpty) return;
+    _expirando = true;
+    try {
+      await _reservaService.expirarVencidas(_espacios);
     } catch (e) {
-      print("Error cargando cupos: $e");
+      debugPrint('Error revisando reservas vencidas: $e');
+    } finally {
+      _expirando = false;
     }
   }
 
